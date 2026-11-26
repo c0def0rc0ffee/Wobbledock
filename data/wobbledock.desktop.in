@@ -1,0 +1,22 @@
+# <summary>
+# Launcher entry template for Wobbledock.
+# </summary>
+# <remarks>
+# "@WOBBLEDOCK_EXEC@" is replaced with the absolute, real path of the installed
+# binary when the entry is installed, because KWin matches a program to its
+# entry by that path. The X-KDE-Wayland-Interfaces line is what lets the dock
+# see which windows are open and which applications are starting; without
+# it the dock shows launchers only. The entry is shown in the application
+# menu, which is how the dock is started the first time. Whatever installs
+# this file strips these comment lines first. The icon is named, not given
+# as a path: the desktop finds wobbledock.svg in its icon folders, where the
+# same installer puts it.
+# </remarks>
+[Desktop Entry]
+Type=Application
+Name=Wobbledock
+Comment=An animated application dock
+Exec=@WOBBLEDOCK_EXEC@
+Icon=wobbledock
+Categories=Utility;
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activation_feedback

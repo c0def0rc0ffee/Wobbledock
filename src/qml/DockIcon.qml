@@ -1,0 +1,147 @@
+/**
+ * <summary>One icon in the dock, with its running mark and its clicks.</summary>
+ * <remarks>
+ * Position and size are set from outside by Dock.qml, and so is the slide
+ * along the dock when icons are reordered. The icon does two things to
+ * itself. It lifts and fades a little while it is the one being dragged.
+ * And it swings: it owns the swing's state, asks for frames while it is
+ * moving, and draws the lean by rotating its picture, though it is only
+ * ever pushed from outside, by the dock's tracker. Only the picture
+ * rotates; the running mark and the click area stay still.
+ *
+ * The picture is rasterised once at its largest size (see IconItem) so
+ * neither zooming nor swinging repaints it. The running mark sits in the
+ * strip's padding on the side of the icon nearest the screen edge and does
+ * not scale with the zoom. Clicks are reported as signals and acted on by
+ * the dock, so this file knows nothing about the task manager.
+ * </remarks>
+ */
+import QtQuick
+import Wobbledock
+
+Item {
+    id: icon
+
+    /** <summary>What to draw: an icon object from the task manager, or an icon theme name.</summary> */
+    required property var source
+    /** <summary>Largest size this icon is ever drawn at, in logical pixels.</summary> */
+    required property real maxSize
+    /** <summary>Whether the application has at least one window open. Shows the mark.</summary> */
+    property bool running: false
+    /** <summary>Whether the application is at the front. Widens and brightens the mark.</summary> */
+    property bool active: false
+    /** <summary>Whether this icon is the one being dragged to a new place. Lifts and fades it a little.</summary> */
+    property bool dragged: false
+    /** <summary>Whether the dock is on the top edge. Puts the running mark above the icon and lifts a dragged icon downwards.</summary> */
+    property bool atTop: false
+    /** <summary>Pixels between this icon and the edge of the surface on its screen edge side. Limits how far the icon may be drawn leaning.</summary> */
+    property real edgeRoom: 14
+    /** <summary>True while the icon is swinging, so the dock can draw it in front of its neighbours.</summary> */
+    readonly property bool swinging: !swing.atRest
+    /**
+     * <summary>The lean actually drawn, in degrees clockwise.</summary>
+     * <remarks>
+     * The swing's own angle, held within whatever keeps the corner nearest
+     * the screen edge on the surface for the icon's present size (PLAN.md
+     * section 12.4), and reversed on a top dock so that a positive swing
+     * always leans the free end to the right.
+     * </remarks>
+     */
+    readonly property real shownAngle: {
+        const safe = Math.asin(Math.min(1, edgeRoom / Math.max(1, width / 2))) * 180 / Math.PI;
+        const held = Math.max(-safe, Math.min(safe, swing.angle));
+        return atTop ? -held : held;
+    }
+
+    /**
+     * <summary>Pushes the icon so that it swings.</summary>
+     * <param name="direction">Above zero pushes to the right, below zero to the left.</param>
+     */
+    function kick(direction) {
+        swing.kick(direction);
+    }
+
+    /** <summary>The settings object, for the swing's four numbers.</summary> */
+    required property QtObject settings
+
+    SwingController {
+        id: swing
+        periodMs: icon.settings.swingPeriod
+        damping: icon.settings.swingDamping
+        kickDegrees: icon.settings.swingLean
+        maxDegrees: icon.settings.swingLimit
+    }
+
+    FrameAnimation {
+        // Asks for frames only while the icon is moving, so a still dock
+        // draws nothing.
+        running: !swing.atRest
+        onTriggered: swing.advance(frameTime * 1000)
+    }
+    /** <summary>The application's launcher address, empty when it belongs to no installed application.</summary> */
+    property url launcherUrl
+
+    opacity: dragged ? 0.85 : 1
+    transform: Translate {
+        // Always away from the screen edge.
+        y: icon.dragged ? (icon.atTop ? 10 : -10) : 0
+
+        Behavior on y {
+            NumberAnimation {
+                duration: 100
+            }
+        }
+    }
+
+    /** <summary>Left button released on the icon.</summary> */
+    signal leftClicked
+    /** <summary>Middle button released on the icon.</summary> */
+    signal middleClicked
+
+    Item {
+        // Only the picture swings. The running mark and the click area are
+        // outside this item and stay put.
+        anchors.fill: parent
+        transform: Rotation {
+            origin.x: icon.width / 2
+            origin.y: icon.atTop ? 0 : icon.height
+            angle: icon.shownAngle
+        }
+
+        IconItem {
+            anchors.fill: parent
+            source: icon.source
+            maxSize: icon.maxSize
+        }
+    }
+
+    Rectangle {
+        visible: icon.running
+        anchors.horizontalCenter: parent.horizontalCenter
+        // Always on the side nearest the screen edge.
+        y: icon.atTop ? -height - 2 : parent.height + 2
+        width: icon.active ? 16 : 5
+        height: 3
+        radius: 1.5
+        color: icon.active ? "#3daee9" : "#d0ffffff"
+
+        Behavior on width {
+            NumberAnimation {
+                duration: 120
+            }
+        }
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        // Gives way as soon as the pointer moves far enough to be a drag,
+        // so reordering an icon never also launches it.
+        gesturePolicy: TapHandler.DragThreshold
+        onTapped: icon.leftClicked()
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.MiddleButton
+        onTapped: icon.middleClicked()
+    }
+}

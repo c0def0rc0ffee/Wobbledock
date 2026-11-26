@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  <summary>
+  The banner for the top of the README: the icon beside the name and one
+  line saying what Wobbledock is.
+  </summary>
+  <remarks>
+  On its own black panel so that it looks the same on a light page and a dark
+  one. The lettering is ordinary text in whatever plain sans serif face the
+  viewer has, not outlines, so it stays sharp and can be read by a screen
+  reader; the exact letter shapes therefore vary a little from one machine to
+  the next. The mark is wobbledock.svg drawn again at eleven sixteenths of its
+  size, without its black disc because the panel is already black; see that
+  file for the formula behind the dots.
+  </remarks>
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="960" height="240" role="img" aria-label="Wobbledock, an animated application dock for KDE Plasma">
+  <title>Wobbledock</title>
+  <rect x="0" y="0" width="960" height="240" rx="28" fill="#000000"/>
+  <circle cx="140.00" cy="65.00" r="13.06" fill="#f57c00"/>
+  <circle cx="163.86" cy="70.45" r="12.64" fill="#f57c00"/>
+  <circle cx="183.00" cy="85.71" r="11.44" fill="#f57c00"/>
+  <circle cx="193.62" cy="107.76" r="9.72" fill="#f57c00"/>
+  <circle cx="193.62" cy="132.24" r="7.81" fill="#f57c00"/>
+  <circle cx="183.00" cy="154.29" r="6.09" fill="#f57c00"/>
+  <circle cx="163.86" cy="169.55" r="4.89" fill="#f57c00"/>
+  <circle cx="140.00" cy="175.00" r="4.47" fill="#f57c00"/>
+  <circle cx="116.14" cy="169.55" r="4.89" fill="#f57c00"/>
+  <circle cx="97.00" cy="154.29" r="6.09" fill="#f57c00"/>
+  <circle cx="86.38" cy="132.24" r="7.81" fill="#f57c00"/>
+  <circle cx="86.38" cy="107.76" r="9.72" fill="#f57c00"/>
+  <circle cx="97.00" cy="85.71" r="11.44" fill="#f57c00"/>
+  <circle cx="116.14" cy="70.45" r="12.64" fill="#f57c00"/>
+  <circle cx="140" cy="120" r="24.75" fill="#f57c00"/>
+  <text x="250" y="128" font-family="'Noto Sans', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="#ffffff">Wobbledock</text>
+  <text x="254" y="178" font-family="'Noto Sans', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="28" fill="#f57c00">An animated application dock for KDE Plasma</text>
+</svg>

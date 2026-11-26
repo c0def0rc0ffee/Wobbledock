@@ -1,0 +1,126 @@
+# Things that will catch you out
+
+Each one cost time to find. The reason is given so the rule is not softened later.
+Measurements behind them are in the work record, which is kept outside this repository.
+
+## The desktop and the window list
+
+1. **The dock sees no windows unless KWin trusts the binary.** KWin gives the window
+   list only to a program whose installed launcher entry asks for it, and it matches
+   the entry to the program by the binary's real path. Move the binary and the
+   permission is lost until the entry is rewritten. `dev/run.sh` copies the binary to
+   one stable path for this reason. See `data/wobbledock.desktop.in`.
+2. **Qt's primary screen is not the user's.** On Wayland it is simply the first screen
+   the compositor announced. The user's choice comes from Plasma's
+   `kde_output_order_v1` protocol. See `src/OutputOrder.h`.
+3. **Setting the screen on the Qt window is not enough.** A layer shell surface also
+   needs the layer shell library told which screen, or it appears on Qt's primary.
+   See `src/ScreenFollower.cpp`.
+4. **A layer shell surface cannot change screen while it exists.** Hide it, move it,
+   show it.
+5. **A popup window menu loses clicks.** Opened from a surface that takes no keyboard
+   focus, its items did not fire reliably. The menu is therefore drawn inside the
+   dock's own surface. See `src/qml/DockMenu.qml`.
+
+## Building
+
+6. **Enable C as well as C++.** The generated Wayland protocol glue is a C file. With
+   only C++ enabled it is silently left out and the link fails on
+   `kde_output_order_v1_interface`.
+7. **Never build inside the project folder.** It is synced between machines and a
+   build tree embeds absolute paths. The dev scripts build under the cache directory
+   and CMake refuses an in source build.
+8. **Do not add `plasma-workspace-dev` to the build packages on a whim.** On a desktop
+   that is not fully up to date it upgrades part of the running Plasma and leaves the
+   rest behind.
+9. **A package list refresh can fail for reasons that are not ours.** One dead third
+   party source makes `apt-get update` return an error. The install script warns and
+   carries on.
+
+## The program
+
+10. **The settings file watcher must be put back after every change.** Many editors
+    save by writing a new file and renaming it over the old one. The watch stays
+    listed but points at the old file and never fires again. See
+    `DockSettings::watchFile`.
+11. **Qt tells a changed settings file by size and modification time.** Two saves of
+    identical size inside the same clock tick look like one. No person does this; a
+    test can.
+12. **Hover events stop while a mouse button is held.** During a drag the zoom is fed
+    from the drag handler, not the hover handler.
+13. **Icons must only animate their position while reordering.** At any other time
+    they follow the zoom exactly, or the zoom feels rubbery.
+14. **The launcher list has one owner, the settings file.** The task manager library
+    saves nothing. The list is handed to it once at start; after that its changes are
+    written back. Never bind the two together both ways.
+15. **A development build must not register itself to start at login.** `dev/run.sh`
+    sets `WOBBLEDOCK_NO_AUTOSTART`.
+
+## Testing
+
+16. **The frame meter cannot tell a short pause from a slow frame.** Gaps under a
+    quarter of a second with nothing being drawn are counted as frames. Measure with
+    the zoom sweep running so drawing is continuous.
+17. **The pretend pointer proves the program's wiring, not the compositor.** Only a
+    person at the mouse proves a real click or drag.
+18. **Tests written by the author of the code pass too easily.** A test audit that
+    breaks the code on purpose is what showed which tests could not fail.
+
+## Milestone 2: placement, autohide and the settings window
+
+19. **A hidden dock is slid out from under the pointer's own coordinates.** Its hover
+    test can read true while nothing is visible there, which would show it again at
+    once. Only a showing dock may count as having the pointer over it. See the
+    `AutoHideController` in `src/qml/Dock.qml`.
+20. **The edge strip belongs to the window, not the dock.** It must not slide with the
+    dock, or a hidden dock takes its own way back with it.
+21. **The input region has three states**, and getting any of them wrong either
+    swallows clicks meant for other windows or leaves the dock unreachable: the whole
+    surface while the menu is open, the edge strip alone while hidden, and otherwise
+    the dock's rectangle moved by the slide, plus the strip. See `src/qml/Main.qml`.
+22. **A window declared inside another in QML becomes its child.** The dock is a layer
+    shell surface and cannot have an ordinary window as a child, so the settings
+    window is given no parent window.
+23. **Do not destroy a window from inside its own closing handler.** The settings
+    window is unloaded a moment later.
+24. **A slider stops following its binding once dragged.** The settings window puts
+    its sliders right by hand when a value changes from elsewhere.
+25. **A scrolling area does not bring a focused control into view.** Without help, Tab
+    can put the focus on a control the user cannot see.
+26. **Choices that exclude one another need a button group**, not just bindings that
+    happen to keep one ticked. Without the group a screen reader hears unrelated
+    buttons and the arrow keys do nothing.
+27. **Nothing may be explained only in a tooltip.** A tooltip is never seen from the
+    keyboard.
+28. **Reserved space of zero is not minus one.** Zero reserves nothing but keeps clear
+    of other panels; minus one ignores them. The dock uses zero.
+29. **A window's "active" state is not proof it takes typing.** It is the precondition.
+30. **A picture a window draws of itself has no window background.** Light text for a
+    dark desktop looks faint in it, which says nothing about how it reads on screen.
+
+## Milestone 3: the swing
+
+31. **Rotate the picture, not the icon.** Rotating the whole icon swings its running
+    mark and its click area with it. See `src/qml/DockIcon.qml`.
+32. **QML rotates clockwise.** On a bottom dock that leans the free end right; on a top
+    dock the free end is the other end, so the angle is reversed there.
+33. **A pointer on a boundary must not push two icons over and over.** The tracker
+    gives every icon a slot with no space between slots, and a boundary only counts
+    once passed by 3 pixels. See `swingTrack` in `src/qml/Dock.qml`.
+34. **Only the pointer moving may push.** A window opening changes which icon is under
+    a still pointer; that is not a push.
+35. **An icon's corner dips towards the screen edge as it leans.** What is drawn is
+    held to the angle that keeps the corner on the surface for the icon's size.
+36. **The speed limit must hold after every advance, not only after a push.** Found by
+    a test written from the plan: an icon held at its limit and pushed inwards could
+    otherwise pass through upright faster than any push allows.
+37. **Qt reads almost any word as true.** Only an empty value, 0 and false are false,
+    so "no" and "off" would mean yes. Yes or no settings are read by `cleanYesNo` in
+    `src/DockSettings.cpp`, which is strict.
+38. **A swing cannot change shape in mid air.** New numbers from the settings are
+    taken up the next time the icon is still.
+39. **Never still the swing on a guess.** Only a present key equal to zero in the
+    desktop's file counts as "animations off". Checked against Plasma 6.6 on 26th
+    November 2026: with the animation speed at Instant the key is written as 0, and
+    at the default speed the key is removed from the file altogether.
+40. **Do not write a plural as "swing(s)".** Use two whole strings.

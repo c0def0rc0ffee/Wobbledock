@@ -1,0 +1,50 @@
+# Wobbledock backlog
+
+**Do not build anything on this list without asking.** These are ideas parked for
+later. Order is not priority.
+
+## Dock behaviour
+
+- Hide only when a window overlaps the dock. (Plain autohide already exists.)
+- Dock on the left and right screen edges. (The top edge already exists.)
+- Alignment along the edge: start, centre, end.
+- More than one dock.
+- A dock on each screen. (Choosing the screen already exists.)
+- Separators and spacers between icons.
+- Drag and drop from the application menu or a file manager to pin.
+- Drop a file on an icon to open it with that application.
+- Folders and stacks that fan out.
+
+## Appearance
+
+- Skins: a documented, original skin format for the dock background and indicators.
+- Follow the Plasma colour scheme and blur.
+- Icon reflections, bounce on launch, attention animation.
+- Labels above the icon under the pointer.
+
+## Windows
+
+- Window previews on hover.
+- A list of windows when an application has several.
+- Badges (unread counts) and progress on icons.
+- Per virtual desktop and per activity filtering.
+
+## Docklets
+
+- Clock, calendar, weather, battery, bin, system monitor.
+- A documented way to add third party docklets.
+
+## Tabbed docks
+
+- A tabbed dock holding groups of shortcuts, files and docklets.
+
+## Application
+
+- (Done: the settings window now exists.)
+- Starting Wobbledock a second time opens the settings window. This is also the only way someone who cannot use a pointer could reach the settings, since the dock itself is pointer only.
+- Working the dock itself from the keyboard.
+- A setting for the autohide delays.
+- Translations.
+- Package formats other than `.deb`.
+- X11 session support.
+- Other Wayland desktops that offer layer shell and a window list.

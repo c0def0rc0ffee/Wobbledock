@@ -1,0 +1,335 @@
+/**
+ * <summary>
+ * The dock's settings: reads and writes the plain text settings file and
+ * offers each value to QML.
+ * </summary>
+ * <remarks>
+ * The file is an INI file with one group, "Dock". It is the single owner of
+ * the pinned launcher list (PLAN.md section 5.4): nothing else stores it.
+ * Every value is checked on the way in, so a hand edited file can never put
+ * the dock in a broken state; a value out of range is pulled back into
+ * range, a value that is not a number becomes the default, and a word that
+ * is not one of the choices on offer becomes the default choice (PLAN.md
+ * section 11.3 for the three placement keys). The two effects, zoom and
+ * swing, each have a yes or no key, read strictly: only true, yes, on and 1
+ * mean yes and only false, no, off and 0 mean no, where Qt's own reading
+ * would take nearly any word as yes (PLAN.md sections 12.5 and 12.11). The
+ * older "start with the session" key is still read Qt's way, which was left
+ * alone so as not to change how existing files are understood. The swing's
+ * four numbers are keys too, and every range a slider needs is offered as a
+ * read only property. A change made through a setter is written to the file
+ * at once. The "start with the
+ * session" setting is carried out here too, by keeping an autostart entry
+ * in step with it; that entry is switched off by marking it hidden, never
+ * by removing it.
+ * </remarks>
+ */
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QUrl>
+
+class QFileSystemWatcher;
+
+/** <summary>The settings object shared by the whole program. Created once in main.</summary> */
+class DockSettings : public QObject
+{
+    Q_OBJECT
+
+    /** <summary>Pinned launchers in dock order, as launcher addresses. Always sanitised.</summary> */
+    Q_PROPERTY(QStringList launchers READ launchers WRITE setLaunchers NOTIFY launchersChanged)
+    /** <summary>Icon size at rest, in pixels. Kept within minimumBase and maximumBase.</summary> */
+    Q_PROPERTY(qreal baseSize READ baseSize WRITE setBaseSize NOTIFY baseSizeChanged)
+    /** <summary>Icon size under the pointer, in pixels. Never below baseSize, never above maximumMax.</summary> */
+    Q_PROPERTY(qreal maxSize READ maxSize WRITE setMaxSize NOTIFY maxSizeChanged)
+    /** <summary>Distance from the pointer at which an icon is back at rest, in pixels.</summary> */
+    Q_PROPERTY(qreal spread READ spread WRITE setSpread NOTIFY spreadChanged)
+    /** <summary>Whether the dock starts when the user logs in.</summary> */
+    Q_PROPERTY(bool startWithSession READ startWithSession WRITE setStartWithSession NOTIFY startWithSessionChanged)
+    /** <summary>How the dock sits with windows: "reserve", "front" or "autohide". Always one of those, in lower case.</summary> */
+    Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
+    /** <summary>Which edge of the screen the dock is on: "bottom" or "top". Always one of those, in lower case.</summary> */
+    Q_PROPERTY(QString edge READ edge WRITE setEdge NOTIFY edgeChanged)
+    /** <summary>Name of the screen the dock should be on, as the desktop reports it. Empty means the first screen in the desktop's own order.</summary> */
+    Q_PROPERTY(QString screen READ screen WRITE setScreen NOTIFY screenChanged)
+    /** <summary>Smallest icon size allowed at rest, for a slider's lower end.</summary> */
+    Q_PROPERTY(qreal baseMinimum READ baseMinimum CONSTANT)
+    /** <summary>Largest icon size allowed at rest.</summary> */
+    Q_PROPERTY(qreal baseMaximum READ baseMaximum CONSTANT)
+    /** <summary>Largest icon size allowed under the pointer. Its lower end is baseSize, which moves.</summary> */
+    Q_PROPERTY(qreal maxMaximum READ maxMaximum CONSTANT)
+    /** <summary>Smallest zoom spread allowed.</summary> */
+    Q_PROPERTY(qreal spreadMinimum READ spreadMinimum CONSTANT)
+    /** <summary>Largest zoom spread allowed.</summary> */
+    Q_PROPERTY(qreal spreadMaximum READ spreadMaximum CONSTANT)
+    /** <summary>Whether icons swing as the pointer passes over them. On unless switched off.</summary> */
+    Q_PROPERTY(bool swing READ swing WRITE setSwing NOTIFY swingChanged)
+    /** <summary>Whether icons grow under the pointer. On unless switched off. With it off, maxSize and spread are kept but not used.</summary> */
+    Q_PROPERTY(bool zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
+    /** <summary>How far one push from rest would lean an icon with no damping, in degrees.</summary> */
+    Q_PROPERTY(qreal swingLean READ swingLean WRITE setSwingLean NOTIFY swingLeanChanged)
+    /** <summary>How long one full swing there and back takes, in milliseconds.</summary> */
+    Q_PROPERTY(qreal swingPeriod READ swingPeriod WRITE setSwingPeriod NOTIFY swingPeriodChanged)
+    /** <summary>How soon a swing settles: lower keeps going longer.</summary> */
+    Q_PROPERTY(qreal swingDamping READ swingDamping WRITE setSwingDamping NOTIFY swingDampingChanged)
+    /** <summary>The furthest an icon may ever lean, in degrees. Never below swingLean.</summary> */
+    Q_PROPERTY(qreal swingLimit READ swingLimit WRITE setSwingLimit NOTIFY swingLimitChanged)
+    /** <summary>Lower end of swingLean, for a slider.</summary> */
+    Q_PROPERTY(qreal swingLeanMinimum READ swingLeanMinimum CONSTANT)
+    /** <summary>Upper end of swingLean.</summary> */
+    Q_PROPERTY(qreal swingLeanMaximum READ swingLeanMaximum CONSTANT)
+    /** <summary>Lower end of swingPeriod.</summary> */
+    Q_PROPERTY(qreal swingPeriodMinimum READ swingPeriodMinimum CONSTANT)
+    /** <summary>Upper end of swingPeriod.</summary> */
+    Q_PROPERTY(qreal swingPeriodMaximum READ swingPeriodMaximum CONSTANT)
+    /** <summary>Lower end of swingDamping.</summary> */
+    Q_PROPERTY(qreal swingDampingMinimum READ swingDampingMinimum CONSTANT)
+    /** <summary>Upper end of swingDamping.</summary> */
+    Q_PROPERTY(qreal swingDampingMaximum READ swingDampingMaximum CONSTANT)
+    /** <summary>Upper end of swingLimit. Its lower end is swingLean, which moves.</summary> */
+    Q_PROPERTY(qreal swingLimitMaximum READ swingLimitMaximum CONSTANT)
+    /** <summary>The settings file as a file address, so QML can open it in an editor.</summary> */
+    Q_PROPERTY(QUrl fileUrl READ fileUrl CONSTANT)
+
+public:
+    // Defaults and bounds, all in logical pixels. A value from the file or a
+    // setter outside its bounds is pulled to the nearest bound, never refused.
+    static constexpr qreal defaultBase = 48.0;
+    static constexpr qreal defaultMax = 96.0;
+    static constexpr qreal defaultSpread = 150.0;
+    static constexpr qreal minimumBase = 16.0;
+    static constexpr qreal maximumBase = 128.0;
+    static constexpr qreal maximumMax = 256.0;
+    static constexpr qreal minimumSpread = 20.0;
+    static constexpr qreal maximumSpread = 600.0;
+    // The swing's numbers: degrees, milliseconds, a plain ratio, degrees.
+    static constexpr qreal defaultSwingLean = 14.0;
+    static constexpr qreal minimumSwingLean = 2.0;
+    static constexpr qreal maximumSwingLean = 30.0;
+    static constexpr qreal defaultSwingPeriod = 700.0;
+    static constexpr qreal minimumSwingPeriod = 300.0;
+    static constexpr qreal maximumSwingPeriod = 2000.0;
+    static constexpr qreal defaultSwingDamping = 0.18;
+    static constexpr qreal minimumSwingDamping = 0.02;
+    static constexpr qreal maximumSwingDamping = 0.6;
+    static constexpr qreal defaultSwingLimit = 16.0;
+    static constexpr qreal maximumSwingLimit = 45.0;
+
+    /**
+     * <summary>Loads the settings, creating the file with defaults if it does not exist.</summary>
+     * <param name="filePath">Where the settings file lives. Its folder is created if needed.</param>
+     * <param name="autostartPath">
+     * Where the autostart entry lives, or empty to leave session start alone
+     * entirely. Tests and development runs pass empty.
+     * </param>
+     * <param name="execPath">Absolute path of the program to start with the session. Only used with autostartPath.</param>
+     * <param name="parent">Usual QObject parent.</param>
+     */
+    explicit DockSettings(const QString &filePath, const QString &autostartPath = QString(), const QString &execPath = QString(),
+                          QObject *parent = nullptr);
+
+    /** <summary>The usual place for the settings file: wobbledock/wobbledockrc under the user's configuration folder.</summary> */
+    static QString defaultFilePath();
+    /**
+     * <summary>Where the settings file lived when the product was called TuxDock.</summary>
+     * <remarks>Only ever read from, by carryOver. Nothing is written or removed there.</remarks>
+     */
+    static QString legacyFilePath();
+
+    /**
+     * <summary>Copies an old settings file to a new place, once.</summary>
+     * <param name="newPath">Where the settings file lives now.</param>
+     * <param name="oldPath">Where it lived under the product's old name.</param>
+     * <returns>True when a copy was made.</returns>
+     * <remarks>
+     * Does nothing when the new file already exists, so it can only ever
+     * take effect on the first start after the rename, and nothing when the
+     * old one does not exist. The old file is left exactly as it was. Call
+     * it before constructing the settings object, which would otherwise
+     * create the new file with defaults and so make the copy too late. The
+     * new file's folder is created before the copy is tried, so a copy that
+     * fails can leave an empty folder behind; that is harmless, since the
+     * settings object would create the same folder a moment later.
+     * </remarks>
+     */
+    static bool carryOver(const QString &newPath, const QString &oldPath);
+
+    /** <summary>The usual place for the autostart entry: autostart/wobbledock.desktop under the user's configuration folder.</summary> */
+    static QString defaultAutostartPath();
+
+    QStringList launchers() const { return m_launchers; }
+    qreal baseSize() const { return m_base; }
+    qreal maxSize() const { return m_max; }
+    qreal spread() const { return m_spread; }
+    bool startWithSession() const { return m_startWithSession; }
+    QString mode() const { return m_mode; }
+    bool swing() const { return m_swing; }
+    bool zoom() const { return m_zoom; }
+    qreal swingLean() const { return m_swingLean; }
+    qreal swingPeriod() const { return m_swingPeriod; }
+    qreal swingDamping() const { return m_swingDamping; }
+    qreal swingLimit() const { return m_swingLimit; }
+    qreal swingLeanMinimum() const { return minimumSwingLean; }
+    qreal swingLeanMaximum() const { return maximumSwingLean; }
+    qreal swingPeriodMinimum() const { return minimumSwingPeriod; }
+    qreal swingPeriodMaximum() const { return maximumSwingPeriod; }
+    qreal swingDampingMinimum() const { return minimumSwingDamping; }
+    qreal swingDampingMaximum() const { return maximumSwingDamping; }
+    qreal swingLimitMaximum() const { return maximumSwingLimit; }
+    qreal baseMinimum() const { return minimumBase; }
+    qreal baseMaximum() const { return maximumBase; }
+    qreal maxMaximum() const { return maximumMax; }
+    qreal spreadMinimum() const { return minimumSpread; }
+    qreal spreadMaximum() const { return maximumSpread; }
+    QString edge() const { return m_edge; }
+    QString screen() const { return m_screen; }
+    QUrl fileUrl() const { return QUrl::fromLocalFile(m_filePath); }
+
+    /**
+     * <summary>Replaces the pinned launchers and saves.</summary>
+     * <param name="launchers">The new list. Sanitised before it is stored, so what is read back may differ.</param>
+     */
+    void setLaunchers(const QStringList &launchers);
+    /**
+     * <summary>Sets the resting icon size and saves.</summary>
+     * <param name="size">Wanted size. Pulled into range; maxSize is raised with it if it would fall below.</param>
+     */
+    void setBaseSize(qreal size);
+    /**
+     * <summary>Sets the zoomed icon size and saves.</summary>
+     * <param name="size">Wanted size. Never stored below baseSize or above maximumMax.</param>
+     */
+    void setMaxSize(qreal size);
+    /**
+     * <summary>Sets the zoom spread and saves.</summary>
+     * <param name="spread">Wanted distance. Pulled into range.</param>
+     */
+    void setSpread(qreal spread);
+    /**
+     * <summary>Turns starting with the session on or off, saves, and updates the autostart entry.</summary>
+     * <param name="start">True to start at login.</param>
+     */
+    void setStartWithSession(bool start);
+
+    /**
+     * <summary>Sets how the dock sits with windows and saves.</summary>
+     * <param name="mode">"reserve", "front" or "autohide", in any letter case and with spaces around it. Anything else means "reserve".</param>
+     */
+    void setMode(const QString &mode);
+    /**
+     * <summary>Sets which edge the dock is on and saves.</summary>
+     * <param name="edge">"bottom" or "top", in any letter case and with spaces around it. Anything else means "bottom".</param>
+     */
+    void setEdge(const QString &edge);
+    /**
+     * <summary>Sets the screen the dock should be on and saves.</summary>
+     * <param name="screen">A screen's name, kept exactly apart from spaces around it, or empty for the desktop's first screen. Not checked against the screens connected.</param>
+     */
+    void setScreen(const QString &screen);
+
+    /**
+     * <summary>Switches the swing on or off and saves.</summary>
+     * <param name="swing">True for icons to swing as the pointer passes.</param>
+     */
+    void setSwing(bool swing);
+    /**
+     * <summary>Switches the zoom on or off and saves.</summary>
+     * <param name="zoom">True for icons to grow under the pointer.</param>
+     */
+    void setZoom(bool zoom);
+    /**
+     * <summary>Sets how far one push leans an icon and saves.</summary>
+     * <param name="degrees">Wanted lean. Pulled into range; swingLimit is raised with it if it would fall below. Not a finite number means the default.</param>
+     */
+    void setSwingLean(qreal degrees);
+    /**
+     * <summary>Sets how long one full swing takes and saves.</summary>
+     * <param name="milliseconds">Wanted time. Pulled into range. Not a finite number means the default.</param>
+     */
+    void setSwingPeriod(qreal milliseconds);
+    /**
+     * <summary>Sets how soon a swing settles and saves.</summary>
+     * <param name="damping">Wanted damping. Pulled into range. Not a finite number means the default.</param>
+     */
+    void setSwingDamping(qreal damping);
+    /**
+     * <summary>Sets the furthest an icon may ever lean and saves.</summary>
+     * <param name="degrees">Wanted limit. Never stored below swingLean or above the maximum. Not a finite number means the default, then held to the same bounds.</param>
+     */
+    void setSwingLimit(qreal degrees);
+
+    /**
+     * <summary>Puts the sizes and the placement back to their defaults and saves.</summary>
+     * <remarks>
+     * Covers the icon size, the size under the pointer, the zoom spread, the
+     * edge, the screen, the way of sitting with windows, and both effects:
+     * zoom and swing go back to on and the swing's four numbers to their
+     * defaults. Deliberately
+     * leaves the pinned launchers and their order alone, because losing
+     * those cannot be undone by pressing a button again, and leaves "start
+     * with the session" alone too (PLAN.md section 11.6). Each value that
+     * really changes is announced once.
+     * </remarks>
+     */
+    Q_INVOKABLE void resetSizesAndPlacement();
+
+    /**
+     * <summary>Reads the file again and announces whatever changed.</summary>
+     * <remarks>Used when the file is edited while the dock runs. Reading back the dock's own write changes nothing and announces nothing.</remarks>
+     */
+    void reload();
+
+    /**
+     * <summary>Starts watching the file so that edits made in an editor take effect at once.</summary>
+     * <remarks>Needs a running application object, which is why it is not done in the constructor: the tests have none.</remarks>
+     */
+    void watchFile();
+
+Q_SIGNALS:
+    /**
+     * <summary>One change signal per property, each emitted only when its value really changed.</summary>
+     * <remarks>Two fire as a side effect of another setter: maxSizeChanged when setBaseSize has to raise the zoomed size to keep it at or above the resting size, and swingLimitChanged when setSwingLean has to raise the limit to keep it at or above the lean.</remarks>
+     */
+    void launchersChanged();
+    void baseSizeChanged();
+    void maxSizeChanged();
+    void spreadChanged();
+    void startWithSessionChanged();
+    void modeChanged();
+    void edgeChanged();
+    void screenChanged();
+    void swingChanged();
+    void zoomChanged();
+    void swingLeanChanged();
+    void swingPeriodChanged();
+    void swingDampingChanged();
+    void swingLimitChanged();
+
+private:
+    /** <summary>Writes every value to the file.</summary> */
+    void save() const;
+    /** <summary>Writes the autostart entry to match startWithSession. Does nothing when no autostart path was given.</summary> */
+    void applyAutostart() const;
+
+    QString m_filePath;
+    QString m_autostartPath;
+    QString m_execPath;
+    QFileSystemWatcher *m_watcher = nullptr;
+
+    QStringList m_launchers;
+    qreal m_base = defaultBase;
+    qreal m_max = defaultMax;
+    qreal m_spread = defaultSpread;
+    bool m_startWithSession = true;
+    QString m_mode = QStringLiteral("reserve");
+    QString m_edge = QStringLiteral("bottom");
+    QString m_screen;
+    bool m_swing = true;
+    bool m_zoom = true;
+    qreal m_swingLean = defaultSwingLean;
+    qreal m_swingPeriod = defaultSwingPeriod;
+    qreal m_swingDamping = defaultSwingDamping;
+    qreal m_swingLimit = defaultSwingLimit;
+};

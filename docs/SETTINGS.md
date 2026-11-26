@@ -1,0 +1,59 @@
+# Settings
+
+Choose Settings from the dock's right click menu. Every change takes effect and is saved as you make it. Open settings file, at the foot of the window, opens the file itself.
+
+The settings window is built to be worked from the keyboard alone once it is open, but that has not yet been checked by hand (see [MANUAL-CHECKS.md](MANUAL-CHECKS.md)).
+
+## The settings file
+
+The settings live in a plain text file, `~/.config/wobbledock/wobbledockrc`, in one group, `[Dock]`. The dock writes it every time it starts, so a missing or out of range value is put right where you can see it.
+
+Edits to the file are read while the dock runs, whether or not the settings window is open. This is covered by unit tests but not yet checked by hand.
+
+| Key | Meaning | Range | Default |
+|---|---|---|---|
+| `launchers` | Pinned launchers, in dock order | | file manager, browser, Konsole, System Settings |
+| `baseSize` | Icon size at rest, in pixels | 16 to 128 | 48 |
+| `maxSize` | Icon size under the pointer, in pixels | `baseSize` to 256 | 96 |
+| `spread` | How far from the pointer icons are still enlarged, in pixels | 20 to 600 | 150 |
+| `startWithSession` | Keep an entry that starts the dock when you log in | `true` or `false` | `true` |
+| `mode` | How the dock sits with windows | `reserve`, `front`, `autohide` | `reserve` |
+| `edge` | Which edge of the screen | `bottom`, `top` | `bottom` |
+| `screen` | Which screen, by the name the desktop gives it | a screen name, or empty | empty, the desktop's first screen |
+| `zoom` | Icons grow under the pointer | yes or no | yes |
+| `swing` | Icons swing as the pointer passes | yes or no | yes |
+| `swingLean` | How far one push leans an icon, in degrees | 2 to 30 | 14 |
+| `swingPeriod` | How long one full swing takes, in milliseconds | 300 to 2000 | 700 |
+| `swingDamping` | How soon a swing settles; lower keeps going longer | 0.02 to 0.6 | 0.18 |
+| `swingLimit` | The most an icon may ever lean, in degrees. Settings file only | `swingLean` to 45 | 16 |
+
+## How values are read
+
+- A number outside its range is pulled back into it. A value that is not a number becomes the default.
+- A word that is not one of the choices becomes the default choice.
+- `zoom` and `swing` accept `true`, `yes`, `on` and `1` for yes, and `false`, `no`, `off` and `0` for no, in any letter case. Anything else becomes the default.
+- `startWithSession` is read more loosely: only `false`, `0` or an empty value switch it off. `no` and `off` count as on, so write `false`.
+- Raising `swingLean` above `swingLimit` carries the limit up with it.
+- A screen name that matches no connected screen is kept. The dock is designed to use the desktop's first screen until that screen is plugged in; this has not yet been checked by hand.
+
+## Zoom and swing
+
+Zoom and swing are independent: either, both or neither may be on. With zoom off the icons stay one size, and `maxSize` and `spread` are kept but not used.
+
+If animations are switched off for the whole desktop (System Settings, animation speed at Instant), the swing is meant not to run, whatever `swing` says, and your setting is kept for when they are switched back on. The settings window then greys out the swing switch and says why. Wobbledock reads this from Plasma's own settings when it starts and each time the settings window opens, so a change made while the dock runs is picked up the next time Settings is opened.
+
+## The three modes
+
+- `reserve`, "Keep its own space": windows resize to leave room, and the dock is always visible.
+- `front`, "Stay in front": windows use the whole screen, and the dock is always visible, drawn over them.
+- `autohide`, "Hide when not in use": windows use the whole screen. The dock slides off its edge when not in use and comes back when the pointer rests on that edge.
+
+**If an autohiding dock will not come back**, set `mode=reserve` in the settings file and save. It should reappear straight away.
+
+## Defaults
+
+Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, and the zoom and swing. Your pinned applications are not changed.
+
+## Starting at login
+
+With `startWithSession` on, the dock keeps an entry in your autostart folder; switching it off marks that entry hidden rather than removing it. A dock started by `dev/run.sh` never writes that entry, whatever this setting says. A dock started from the application menu does.
