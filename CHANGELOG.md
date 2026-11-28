@@ -2,6 +2,13 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 2.1.0, 27/11/2026
+
+- Drag an application onto the dock to pin it. The icons part to show where it will land, and it lands there. An application already on the dock moves to the new place. An autohiding dock comes out for the drag and stays while it is held.
+- Only installed applications can be pinned this way. A launcher on the Desktop counts when it stands for an installed application. Anything else is refused, and the desktop shows its no entry pointer.
+- A Background setting: how solid the strip behind the icons is, from nothing to solid.
+- A setting to show only pinned applications, leaving out those that are running but not pinned.
+
 ## 2.0.2, 26/11/2026
 
 - The licence text now travels with the program: `LICENSE` in the zip, and a copyright file in the `.deb`.

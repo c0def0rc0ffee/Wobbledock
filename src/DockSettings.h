@@ -90,6 +90,10 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal swingDampingMaximum READ swingDampingMaximum CONSTANT)
     /** <summary>Upper end of swingLimit. Its lower end is swingLean, which moves.</summary> */
     Q_PROPERTY(qreal swingLimitMaximum READ swingLimitMaximum CONSTANT)
+    /** <summary>How solid the strip behind the icons is, as a whole number of per cent from 0 (not drawn) to 100. The icons are not affected.</summary> */
+    Q_PROPERTY(qreal backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundOpacityChanged)
+    /** <summary>Whether applications that are running but not pinned get an icon. On unless switched off. Pinned applications always have one.</summary> */
+    Q_PROPERTY(bool showRunning READ showRunning WRITE setShowRunning NOTIFY showRunningChanged)
     /** <summary>The settings file as a file address, so QML can open it in an editor.</summary> */
     Q_PROPERTY(QUrl fileUrl READ fileUrl CONSTANT)
 
@@ -116,6 +120,11 @@ public:
     static constexpr qreal maximumSwingDamping = 0.6;
     static constexpr qreal defaultSwingLimit = 16.0;
     static constexpr qreal maximumSwingLimit = 45.0;
+    // The strip's opacity, in per cent. The default is what the strip was
+    // before it became a setting.
+    static constexpr qreal defaultBackgroundOpacity = 72.0;
+    static constexpr qreal minimumBackgroundOpacity = 0.0;
+    static constexpr qreal maximumBackgroundOpacity = 100.0;
 
     /**
      * <summary>Loads the settings, creating the file with defaults if it does not exist.</summary>
@@ -171,6 +180,8 @@ public:
     qreal swingPeriod() const { return m_swingPeriod; }
     qreal swingDamping() const { return m_swingDamping; }
     qreal swingLimit() const { return m_swingLimit; }
+    qreal backgroundOpacity() const { return m_backgroundOpacity; }
+    bool showRunning() const { return m_showRunning; }
     qreal swingLeanMinimum() const { return minimumSwingLean; }
     qreal swingLeanMaximum() const { return maximumSwingLean; }
     qreal swingPeriodMinimum() const { return minimumSwingPeriod; }
@@ -240,6 +251,16 @@ public:
      */
     void setZoom(bool zoom);
     /**
+     * <summary>Sets how solid the strip behind the icons is and saves.</summary>
+     * <param name="percent">Wanted opacity in per cent. Rounded to a whole number and pulled into 0 to 100. Not a finite number means the default.</param>
+     */
+    void setBackgroundOpacity(qreal percent);
+    /**
+     * <summary>Switches icons for running applications that are not pinned on or off and saves.</summary>
+     * <param name="show">True to show them, false for pinned applications only.</param>
+     */
+    void setShowRunning(bool show);
+    /**
      * <summary>Sets how far one push leans an icon and saves.</summary>
      * <param name="degrees">Wanted lean. Pulled into range; swingLimit is raised with it if it would fall below. Not a finite number means the default.</param>
      */
@@ -266,7 +287,8 @@ public:
      * Covers the icon size, the size under the pointer, the zoom spread, the
      * edge, the screen, the way of sitting with windows, and both effects:
      * zoom and swing go back to on and the swing's four numbers to their
-     * defaults. Deliberately
+     * defaults. The strip's opacity and the showing of running applications
+     * go back to their defaults as well. Deliberately
      * leaves the pinned launchers and their order alone, because losing
      * those cannot be undone by pressing a button again, and leaves "start
      * with the session" alone too (PLAN.md section 11.6). Each value that
@@ -302,6 +324,8 @@ Q_SIGNALS:
     void screenChanged();
     void swingChanged();
     void zoomChanged();
+    void backgroundOpacityChanged();
+    void showRunningChanged();
     void swingLeanChanged();
     void swingPeriodChanged();
     void swingDampingChanged();
@@ -328,6 +352,8 @@ private:
     QString m_screen;
     bool m_swing = true;
     bool m_zoom = true;
+    qreal m_backgroundOpacity = defaultBackgroundOpacity;
+    bool m_showRunning = true;
     qreal m_swingLean = defaultSwingLean;
     qreal m_swingPeriod = defaultSwingPeriod;
     qreal m_swingDamping = defaultSwingDamping;

@@ -88,6 +88,34 @@ before a release depends on it.
 - [ ] With animations switched off in System Settings the icons themselves do not swing, seen by a person.
 - [ ] Switching animations back on brings the swing back, after the settings window is next opened.
 
+## Dragging an application in
+
+- [x] An application dragged from the application menu onto the dock opens a gap that follows the hand, and lands in it. 27/11/2026, by the owner and in the log.
+- [x] An application already on the dock, dragged in again, moves to the gap with no second copy. 27/11/2026, by the owner and in the log.
+- [x] Something that is not an installed application shows the desktop's no entry pointer, opens no gap and pins nothing. 27/11/2026, by the owner; the refusal is in the log.
+- [x] With "Hide when not in use", a drag held at the dock's edge brings the dock out. 27/11/2026, by the owner and in the log.
+- [x] A launcher on the Desktop that is a link to an installed application pins that application. 27/11/2026, on the owner's word; not in the log.
+- [ ] A hand that waits still at the edge for the hidden dock, then drops without moving, lands under the hand and not at the end. Fixed after the first trial, not tried since.
+- [ ] A drag held still over the dock for more than ten seconds, then moved again: the dock stays and the gap follows. Fixed after the first trial, not tried since.
+- [ ] A drag that leaves without dropping closes the gap.
+- [ ] An application that is running but not pinned, dragged in, becomes pinned and moves to the gap.
+- [ ] A drop next to an application with several windows.
+- [ ] A launcher on the Desktop that is a copy, not a link.
+- [ ] With animations switched off in System Settings the gap jumps open and shut.
+- Known limit: an application that is neither running nor pinned can only be pinned by dragging, so someone who cannot drag cannot pin it.
+- Known limit: a refused drag gives no message beyond the desktop's own pointer.
+
+## Background and running applications
+
+- [x] The Background slider at 0, 50 and 100 per cent: the strip fades, the icons, marks and menu do not. 27/11/2026, on the owner's word.
+- [x] "Show running applications that are not pinned" off: an application that is running and not pinned has no icon; a pinned one that is running keeps its icon and its mark, and a click brings its window forward. 27/11/2026, on the owner's word.
+- [ ] With it off, the strip is as wide as the icons that remain, and zoom, drag to reorder and dragging an application in all work on those icons.
+- [ ] With it off, unpinning a running application makes its icon go at once.
+- [ ] Switching it back on brings the icons back in their old places.
+- [x] Defaults puts the slider back to 72 per cent and the switch back on. 27/11/2026, on the owner's word, before the slider and tick box were made to follow Defaults after being moved by hand; not tried since.
+- [ ] With the strip at 0 per cent over a light wallpaper, the running marks can still be seen, by their dark edge.
+- Known limit: with the switch off, "Pin" in the right click menu can never be reached, so dragging is the only way to pin. The settings window says so beside the switch.
+
 ## Icon
 
 - [ ] The icon shows beside Wobbledock in the application menu.

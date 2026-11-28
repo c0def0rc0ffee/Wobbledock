@@ -143,6 +143,9 @@ void DockSettings::reload()
     const QString screen = settings.value(QStringLiteral("screen")).toString().trimmed();
     const bool swing = cleanYesNo(settings.value(QStringLiteral("swing")).toString(), true);
     const bool zoom = cleanYesNo(settings.value(QStringLiteral("zoom")).toString(), true);
+    const qreal opacity = std::clamp(std::round(readNumber(settings, QStringLiteral("backgroundOpacity"), defaultBackgroundOpacity)),
+                                     minimumBackgroundOpacity, maximumBackgroundOpacity);
+    const bool showRunning = cleanYesNo(settings.value(QStringLiteral("showRunning")).toString(), true);
     const qreal lean = std::clamp(readNumber(settings, QStringLiteral("swingLean"), defaultSwingLean), minimumSwingLean, maximumSwingLean);
     const qreal period =
         std::clamp(readNumber(settings, QStringLiteral("swingPeriod"), defaultSwingPeriod), minimumSwingPeriod, maximumSwingPeriod);
@@ -191,6 +194,14 @@ void DockSettings::reload()
     if (zoom != m_zoom) {
         m_zoom = zoom;
         Q_EMIT zoomChanged();
+    }
+    if (opacity != m_backgroundOpacity) {
+        m_backgroundOpacity = opacity;
+        Q_EMIT backgroundOpacityChanged();
+    }
+    if (showRunning != m_showRunning) {
+        m_showRunning = showRunning;
+        Q_EMIT showRunningChanged();
     }
     if (lean != m_swingLean) {
         m_swingLean = lean;
@@ -359,6 +370,28 @@ void DockSettings::setZoom(bool zoom)
     Q_EMIT zoomChanged();
 }
 
+void DockSettings::setBackgroundOpacity(qreal percent)
+{
+    const qreal clamped = std::clamp(std::round(std::isfinite(percent) ? percent : defaultBackgroundOpacity), minimumBackgroundOpacity,
+                                     maximumBackgroundOpacity);
+    if (clamped == m_backgroundOpacity) {
+        return;
+    }
+    m_backgroundOpacity = clamped;
+    save();
+    Q_EMIT backgroundOpacityChanged();
+}
+
+void DockSettings::setShowRunning(bool show)
+{
+    if (show == m_showRunning) {
+        return;
+    }
+    m_showRunning = show;
+    save();
+    Q_EMIT showRunningChanged();
+}
+
 void DockSettings::setSwingLean(qreal degrees)
 {
     const qreal clamped = std::clamp(std::isfinite(degrees) ? degrees : defaultSwingLean, minimumSwingLean, maximumSwingLean);
@@ -424,6 +457,8 @@ void DockSettings::resetSizesAndPlacement()
     setMode(modeChoices.constFirst());
     setSwing(true);
     setZoom(true);
+    setBackgroundOpacity(defaultBackgroundOpacity);
+    setShowRunning(true);
     // Lean before limit, for the same reason as base before max: with a large
     // lean still in place the default limit would be refused.
     setSwingLean(defaultSwingLean);
@@ -446,6 +481,8 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("screen"), m_screen);
     settings.setValue(QStringLiteral("swing"), m_swing);
     settings.setValue(QStringLiteral("zoom"), m_zoom);
+    settings.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
+    settings.setValue(QStringLiteral("showRunning"), m_showRunning);
     settings.setValue(QStringLiteral("swingLean"), m_swingLean);
     settings.setValue(QStringLiteral("swingPeriod"), m_swingPeriod);
     settings.setValue(QStringLiteral("swingDamping"), m_swingDamping);

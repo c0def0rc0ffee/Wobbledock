@@ -42,6 +42,8 @@ qt_add_qml_module(wobbledock
         AutoHideController.cpp AutoHideController.h
         ScreenList.cpp ScreenList.h
         SwingController.cpp SwingController.h
+        LauncherDrop.cpp LauncherDrop.h
+        PinnedFilter.cpp PinnedFilter.h
     QML_FILES
         qml/Main.qml
         qml/Dock.qml

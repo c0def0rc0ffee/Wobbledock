@@ -124,3 +124,23 @@ Measurements behind them are in the work record, which is kept outside this repo
     November 2026: with the animation speed at Instant the key is written as 0, and
     at the default speed the key is removed from the file altogether.
 40. **Do not write a plural as "swing(s)".** Use two whole strings.
+
+## Milestone 6: dragging an application in, and the two settings
+
+41. **A drag from another program brings no pointer or hover events.** Only drag
+    events arrive, so autohide is told about a drag separately, as if the pointer
+    were over the dock or on its edge.
+42. **The desktop reports a drag's movement, not its staying still.** Never close
+    anything on "no event for a moment": a hand at rest sends nothing. The only
+    timer is a ten second net for a drag lost without a leave.
+43. **The window list will pin a launcher that does not exist.** Every refusal is
+    the dock's own, in `src/LauncherList.cpp`; never pass it an address that has not
+    been through the rule.
+44. **Pin and place is several steps on the window list.** `pinAt` in
+    `src/qml/TaskSource.qml` holds the save until the last one, and must let go of
+    it whatever happens, or nothing is saved again until a restart.
+45. **Row numbers come in two kinds.** The dock numbers the rows it shows; the
+    window list numbers all of them. With running applications switched off the
+    two differ, and only `TaskSource.qml` may turn one into the other.
+46. **A declined drag is what draws the no entry pointer.** The dock cannot set the
+    pointer during a drag; it can only decline, and the desktop draws the rest.

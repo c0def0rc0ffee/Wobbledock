@@ -2,7 +2,8 @@
  * <summary>
  * The dock itself: a row of icons on a rounded strip that swell and swing
  * under the pointer, each if switched on, with the right click menu, drag
- * to reorder and pinning.
+ * to reorder, pinning, and pinning by dragging an application in from
+ * another program.
  * </summary>
  * <remarks>
  * Fills the whole surface, which is as wide as the screen and taller than
@@ -12,10 +13,11 @@
  * it and draws the result. With the zoom switched off the layout is simply
  * given no larger size to grow to. The rows
  * come from TaskSource: pinned launchers and running applications. The
- * sizes and the spread come from the settings object and change live.
+ * sizes, the spread and how solid the strip is come from the settings
+ * object and change live.
  *
- * Five things beyond the zoom live here: the menu, reordering, pinning,
- * the swing tracker and the autohide slide. The right click menu (DockMenu)
+ * Six things beyond the zoom live here: the menu, reordering, pinning,
+ * the swing tracker, the autohide slide and the drop from outside. The right click menu (DockMenu)
  * is opened for whatever row is under the pointer and its choices are
  * passed to TaskSource. Drag to reorder is one handler for the whole dock:
  * the held icon rides under the pointer, each crossing of a slot moves the
@@ -24,11 +26,17 @@
  * through the menu. The swing tracker, further down, decides when an icon
  * is pushed. Autohide is decided by AutoHideController from what
  * this file tells it; this file only slides the dock off its edge and back.
+ * The drop from outside (PLAN.md sections 16.8 and 16.9): a drag from another
+ * program is accepted only when LauncherDrop says it names an installed
+ * application, the icons part to show where it would land, and on the drop
+ * TaskSource pins it there.
  *
  * Two traps. The pointer is tracked in resting row coordinates, which stay
  * valid while zooming only because the zoom is anchored to the pointer.
  * And hover events stop while a mouse button is held, so during a drag the
- * zoom is fed from the drag handler, not the hover handler.
+ * zoom is fed from the drag handler, not the hover handler. A third: a drag
+ * from another program brings no pointer or hover events at all, only drag
+ * events, so the autohide logic is told about it separately.
  * </remarks>
  */
 import QtQuick
@@ -95,8 +103,11 @@ Item {
         // A hidden dock is slid out from under the pointer's own coordinates,
         // so its hover test can read true while nothing is visible there.
         // Only a showing dock may count as having the pointer over it.
-        pointerOverDock: dock.pointerInside && dock.shown
-        pointerOnEdge: dock.pointerOnEdge || dock.demoEdge
+        // A drag from another program over the showing dock holds it up as
+        // the pointer would, and one that reaches the hidden dock's edge strip
+        // brings it out as the pointer would, after the same short wait.
+        pointerOverDock: (dock.pointerInside || dock.externalDrag) && dock.shown
+        pointerOnEdge: dock.pointerOnEdge || dock.demoEdge || (dock.externalDrag && !dock.shown)
         // The settings window holds the dock just as the menu does.
         menuOpen: dock.menuOpen || dock.settingsOpen
         dragging: dock.dragRow >= 0
@@ -115,10 +126,10 @@ Item {
     property bool swingPushed: false
     /**
      * <summary>Whether the tracker is idle: remembering nothing and pushing nothing.</summary>
-     * <remarks>Idle when the pointer is not over the dock, during a drag, while the menu is open, while the dock is hidden, when the swing is switched off, and when the desktop has animations switched off.</remarks>
+     * <remarks>Idle when the pointer is not over the dock, during a drag of either kind, while the menu is open, while the dock is hidden, when the swing is switched off, and when the desktop has animations switched off.</remarks>
      */
     readonly property bool swingIdle: !(pointerInside || !isNaN(demoPointer)) || dragRow >= 0 || menuOpen || !shown || !settings.swing
-        || animationsOff
+        || animationsOff || externalDrag
 
     onSwingIdleChanged: {
         if (swingIdle)
@@ -218,6 +229,117 @@ Item {
      * </remarks>
      */
     readonly property bool reordering: dragRow >= 0 || settle.running
+
+    // ------------------------------------------------------------------
+    // The drop from outside (PLAN.md sections 16.8 and 16.9).
+    // ------------------------------------------------------------------
+
+    /** <summary>True from the moment an accepted drag from another program enters the dock until it leaves or is dropped.</summary> */
+    property bool externalDrag: false
+    /**
+     * <summary>Where a dropped application would land, or -1 when no gap is showing.</summary>
+     * <remarks>Counted in rows as they are now: 0 is before the first icon, the row count is after the last. Only set while the dock is showing.</remarks>
+     */
+    property int gapIndex: -1
+    /** <summary>Where the drag from another program last was, in surface coordinates. Kept so the gap can be placed the moment a hidden dock has come out, before the hand moves again.</summary> */
+    property real externalDragX: 0
+    /** <summary>Whether icons slide when the gap opens, moves and closes. False when the desktop has animations switched off, and the gap then jumps.</summary> */
+    readonly property bool gapSliding: externalDrag && !animationsOff
+    /** <summary>How far the strip grows at each end while the gap is open, so the parted icons stay on it. The layout does not change.</summary> */
+    property real gapSpread: gapReach
+    /** <summary>The same growth without the easing, for the input region, which must be in place at once and only ever grows under a drag.</summary> */
+    readonly property real gapReach: gapIndex >= 0 ? (layout.effectiveBase + layout.gap) / 2 : 0
+
+    /** <summary>The strip grows and shrinks smoothly with the gap, unless the desktop has animations switched off.</summary> */
+    Behavior on gapSpread {
+        enabled: !dock.animationsOff
+        NumberAnimation {
+            duration: 140
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    /**
+     * <summary>How far an icon stands aside for the gap.</summary>
+     * <param name="row">The icon's row number.</param>
+     * <returns>Half a slot to the left for icons before the gap, half a slot to the right for the rest, 0 when no gap is showing.</returns>
+     */
+    function gapShift(row) {
+        if (gapIndex < 0)
+            return 0;
+        const half = (layout.effectiveBase + layout.gap) / 2;
+        return row < gapIndex ? -half : half;
+    }
+
+    /**
+     * <summary>Puts the gap where a drag from another program now is.</summary>
+     * <param name="x">The drag's horizontal position in surface coordinates.</param>
+     * <remarks>
+     * The place is the boundary between slots nearest the drag, on the
+     * resting row, from before the first icon to after the last. A hidden
+     * dock shows no gap; it gets one once it has come out.
+     * </remarks>
+     */
+    function placeGap(x) {
+        externalDragX = x;
+        if (!shown) {
+            gapIndex = -1;
+            return;
+        }
+        const pitch = layout.effectiveBase + layout.gap;
+        const p = x - originX;
+        gapIndex = pitch > 0 ? Math.max(0, Math.min(taskSource.count, Math.round((p + layout.gap / 2) / pitch))) : 0;
+    }
+
+    /** <summary>Ends a drag from another program: the gap closes and the dock is no longer held for it.</summary> */
+    function endExternalDrag() {
+        if (!animationsOff && (externalDrag || gapIndex >= 0))
+            settle.restart();
+        externalDrag = false;
+        gapIndex = -1;
+    }
+
+    /**
+     * <summary>Keeps the gap in step with the dock hiding and coming out.</summary>
+     * <remarks>
+     * A dock that hides takes its gap with it. A dock that comes out under a
+     * drag gets its gap at once, where the drag last was: the hand may be
+     * waiting at the edge without moving, and a drop then must still land
+     * under it and not at the end.
+     * </remarks>
+     */
+    onShownChanged: {
+        if (!shown)
+            gapIndex = -1;
+        else if (externalDrag)
+            placeGap(externalDragX);
+    }
+
+    /** <summary>The tested drop rule, with this session's application folders and Desktop folder.</summary> */
+    LauncherDrop {
+        id: dropRule
+    }
+
+    /**
+     * <summary>A safety net for a drag that is lost without a leave or a drop.</summary>
+     * <remarks>
+     * The desktop reports a drag's movement, not its staying still, so a
+     * short wait would close the gap under a hand at rest. Only if nothing
+     * at all is heard for this long is the drag taken as lost and the dock
+     * tidied up. A drag that then moves again is taken up again by the drop
+     * area.
+     * </remarks>
+     */
+    Timer {
+        id: dragLost
+        interval: 10000
+        running: dock.externalDrag
+        onTriggered: {
+            if (dock.verbose)
+                console.info("DROP lost: no drag event for 10 seconds");
+            dock.endExternalDrag();
+        }
+    }
     /** <summary>When true the menu is not closed for want of a pointer. Only for showing it in a screenshot.</summary> */
     property bool holdMenu: false
 
@@ -245,12 +367,14 @@ Item {
      * the window may give the pointer to; Main.qml decides which: the whole
      * surface while the menu is open, only the thin edge strip while the
      * dock is hidden, and otherwise this rectangle moved by slideY together
-     * with the edge strip.
+     * with the edge strip. While the gap is open it reaches half a slot
+     * further at each end, as the drawn strip does, so a drag over the grown
+     * ends is still over the dock.
      * </remarks>
      */
-    readonly property rect activeRect: Qt.rect(originX + layout.rowLeft - pad,
+    readonly property rect activeRect: Qt.rect(originX + layout.rowLeft - pad - gapReach,
                                                atTop ? 0 : height - edgeMargin - 2 * pad - layout.largestSize,
-                                               layout.rowWidth + 2 * pad,
+                                               layout.rowWidth + 2 * pad + 2 * gapReach,
                                                layout.largestSize + 2 * pad + edgeMargin)
 
     /** <summary>Last real pointer position in resting row coordinates. Kept after the pointer leaves so icons shrink back smoothly.</summary> */
@@ -310,16 +434,106 @@ Item {
         }
     }
 
+    /**
+     * <summary>Takes drags from other programs and pins an installed application where it is dropped.</summary>
+     * <remarks>
+     * The whole decision is made as the drag enters, from the addresses it
+     * carries: LauncherDrop either names an installed application or the
+     * drag is declined, and a declined drag is what makes the desktop show
+     * its "no" pointer. The same check is made again on the drop, since the
+     * disk may have changed in between. The compositor only delivers a drag
+     * inside the input region, so this fills the surface without widening
+     * what the dock takes.
+     * </remarks>
+     */
+    DropArea {
+        anchors.fill: parent
+
+        /**
+         * <summary>The addresses a drag carries, as text.</summary>
+         * <param name="drag">The drag event.</param>
+         * <returns>Its addresses in order; when it has none but carries text, the lines of that text.</returns>
+         */
+        function addressesOf(drag) {
+            if (drag.hasUrls && drag.urls.length > 0)
+                return drag.urls.map(u => String(u));
+            if (drag.hasText)
+                return String(drag.text).split(/\r?\n/);
+            return [];
+        }
+
+        /** <summary>Decides the whole drag as it arrives: declined, or accepted with the gap opened and the dock held.</summary> */
+        onEntered: drag => {
+            const launcher = dropRule.launcherFor(addressesOf(drag));
+            if (launcher === "") {
+                drag.accepted = false;
+                if (dock.verbose)
+                    console.info("DROP declined on enter: nothing in the drag is an installed application");
+                return;
+            }
+            drag.accept(Qt.CopyAction);
+            dock.externalDrag = true;
+            dock.placeGap(drag.x);
+            dragLost.restart();
+            if (dock.verbose)
+                console.info("DROP enter accepted hidden=" + !dock.shown + " gap=" + dock.gapIndex);
+        }
+        /**
+         * <summary>Moves the gap with the drag.</summary>
+         * <remarks>Only an accepted drag reports its position. The drag is marked as in progress again here, in case the safety timer had given it up while the hand was still.</remarks>
+         */
+        onPositionChanged: drag => {
+            dock.externalDrag = true;
+            dock.placeGap(drag.x);
+            dragLost.restart();
+        }
+        /** <summary>The drag left without a drop: the gap closes and the dock is no longer held.</summary> */
+        onExited: {
+            if (dock.verbose)
+                console.info("DROP leave");
+            dock.endExternalDrag();
+        }
+        /** <summary>Checks the drag once more and pins the application at the gap, or does nothing if the check now fails.</summary> */
+        onDropped: drop => {
+            const launcher = dropRule.launcherFor(addressesOf(drop));
+            // A drop on a dock that has not come out yet has no gap: it goes at the end.
+            const place = dock.gapIndex >= 0 ? dock.gapIndex : taskSource.count;
+            dock.endExternalDrag();
+            if (launcher === "") {
+                drop.accepted = false;
+                if (dock.verbose)
+                    console.info("DROP refused: the check failed at the drop");
+                return;
+            }
+            const placed = taskSource.pinAt(launcher, place);
+            drop.accept(Qt.CopyAction);
+            if (dock.verbose)
+                console.info("DROP pinned place=" + place + " placed=" + placed + " rows=" + taskSource.count);
+        }
+    }
+
+    /**
+     * <summary>The dark rounded strip the icons sit on.</summary>
+     * <remarks>
+     * Follows the row as it widens under the zoom, grows at both ends while
+     * the drop gap is open, and is as solid as the settings say. Drawing
+     * only: it takes no input and nothing is laid out from it.
+     * </remarks>
+     */
     Rectangle {
         id: strip
-        x: dock.originX + layout.rowLeft - dock.pad
+        // Grown at both ends while the gap is open; see gapSpread.
+        x: dock.originX + layout.rowLeft - dock.pad - dock.gapSpread
         y: dock.atTop ? dock.edgeMargin : dock.height - dock.edgeMargin - height
-        width: layout.rowWidth + 2 * dock.pad
+        width: layout.rowWidth + 2 * dock.pad + 2 * dock.gapSpread
         height: layout.effectiveBase + 2 * dock.pad
         radius: 16
-        color: "#b8161a20"
+        // The strip's own dark colour and faint light edge, both as solid
+        // as the settings say. 72 per cent is what they were before this
+        // was a setting; at 0 neither is drawn.
+        color: Qt.rgba(0x16 / 255, 0x1a / 255, 0x20 / 255, dock.settings.backgroundOpacity / 100)
         border.width: 1
-        border.color: "#30ffffff"
+        border.color: Qt.rgba(1, 1, 1, Math.min(1, (0x30 / 255) * dock.settings.backgroundOpacity / 72))
     }
 
     TaskSource {
@@ -507,10 +721,20 @@ Item {
         return "rows=" + icons.count + " running=" + running + " launchersOnly=" + (icons.count - running);
     }
 
+    /** <summary>One icon for each row the dock shows.</summary> */
     Repeater {
         id: icons
         model: taskSource.model
 
+        /**
+         * <summary>One row's icon, sized and placed by the layout.</summary>
+         * <remarks>
+         * Its place along the dock is the layout's, except in two cases:
+         * the icon held in a reorder drag rides under the pointer, and
+         * during a drag from another program every icon stands aside for
+         * the gap.
+         * </remarks>
+         */
         DockIcon {
             required property int index
             // The task manager's roles, read by name. Its role names start
@@ -531,15 +755,18 @@ Item {
             // The held icon rides under the pointer; every other icon sits
             // in its slot. While reordering, a change of slot is a slide,
             // not a jump, which is what makes the drag readable.
-            x: dragged ? dock.dragX - width / 2 : dock.originX + (layout.lefts[index] ?? 0)
+            // During a drag from another program the icons also stand
+            // aside for the gap.
+            x: dragged ? dock.dragX - width / 2 : dock.originX + (layout.lefts[index] ?? 0) + dock.gapShift(index)
             // A dragged icon in front of everything, a swinging one in front
             // of its still neighbours, since it leans over them.
             z: dragged ? 2 : swinging ? 1 : 0
             edgeRoom: dock.edgeMargin + dock.pad
             settings: dock.settings
 
+            /** <summary>A change of place is a slide, not a jump, but only while reordering or while the drop gap is moving; at any other time the icon must follow the zoom frame by frame.</summary> */
             Behavior on x {
-                enabled: dock.reordering && !dragged
+                enabled: (dock.reordering || dock.gapSliding) && !dragged
                 SmoothedAnimation {
                     duration: 140
                     velocity: -1

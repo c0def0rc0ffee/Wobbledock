@@ -298,6 +298,68 @@ ApplicationWindow {
                             }
                         }
                     }
+
+                    // Off: only pinned applications have icons. A pinned one
+                    // that is running keeps its icon and its mark.
+                    CheckBox {
+                        id: runningBox
+                        text: qsTr("Show running applications that are not pinned")
+                        Accessible.description: qsTr("When off, only pinned applications have icons. A pinned application that is running keeps its icon and its mark. An application can then only be pinned by dragging it onto the dock.")
+                        Layout.topMargin: 6
+                        checked: win.settings.showRunning
+                        onToggled: win.settings.showRunning = checked
+                    }
+                    // In plain view, not in a tooltip, so it is there for
+                    // someone using the keyboard as well.
+                    Label {
+                        text: qsTr("When this is off, an application can only be pinned by dragging it onto the dock.")
+                        wrapMode: Text.WordWrap
+                        // Already given to a screen reader as the tick box's
+                        // description; without this it would be spoken twice.
+                        Accessible.ignored: true
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 30
+                    }
+                }
+            }
+
+            GroupBox {
+                title: qsTr("Appearance")
+                Layout.fillWidth: true
+
+                GridLayout {
+                    anchors.fill: parent
+                    columns: 3
+                    columnSpacing: 12
+                    rowSpacing: 8
+
+                    Label {
+                        text: qsTr("Background:")
+                        wrapMode: Text.WordWrap
+                        Layout.maximumWidth: win.width / 3
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    }
+                    // How solid the strip behind the icons is. The icons
+                    // themselves are not affected. Steps of 2, so the arrow
+                    // keys cross the range in 50 presses and the default of
+                    // 72 can still be reached.
+                    Slider {
+                        id: opacitySlider
+                        Layout.fillWidth: true
+                        Accessible.name: qsTr("Background opacity, in per cent")
+                        Accessible.description: qsTr("0 is clear, 100 is solid. The icons are not affected.")
+                        from: 0
+                        to: 100
+                        stepSize: 2
+                        snapMode: Slider.SnapAlways
+                        value: win.settings.backgroundOpacity
+                        onMoved: win.settings.backgroundOpacity = value
+                    }
+                    Label {
+                        text: qsTr("%1 per cent").arg(Math.round(win.settings.backgroundOpacity))
+                        Accessible.ignored: true
+                        Layout.minimumWidth: 110
+                    }
                 }
             }
 
@@ -648,7 +710,7 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, and the zoom and swing. Your pinned applications are not changed.")
+                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the showing of running applications, and the zoom and swing. Your pinned applications are not changed.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true
@@ -682,6 +744,14 @@ ApplicationWindow {
         }
         function onSwingDampingChanged() {
             dampingSlider.value = win.settings.swingDamping;
+        }
+        function onBackgroundOpacityChanged() {
+            opacitySlider.value = win.settings.backgroundOpacity;
+        }
+        // A tick box stops following its binding once it has been clicked,
+        // just as a slider does once dragged.
+        function onShowRunningChanged() {
+            runningBox.checked = win.settings.showRunning;
         }
     }
 }

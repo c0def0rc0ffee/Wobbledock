@@ -11,7 +11,9 @@ later. Order is not priority.
 - More than one dock.
 - A dock on each screen. (Choosing the screen already exists.)
 - Separators and spacers between icons.
-- Drag and drop from the application menu or a file manager to pin.
+- (Done: an application can be dragged onto the dock to pin it.) Dragging a file or a folder in is not done.
+- A start button: a button on the dock that opens the desktop's own application menu.
+- A way to pin an application without dragging, for someone who cannot drag.
 - Drop a file on an icon to open it with that application.
 - Folders and stacks that fan out.
 

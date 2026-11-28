@@ -26,12 +26,14 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `swingPeriod` | How long one full swing takes, in milliseconds | 300 to 2000 | 700 |
 | `swingDamping` | How soon a swing settles; lower keeps going longer | 0.02 to 0.6 | 0.18 |
 | `swingLimit` | The most an icon may ever lean, in degrees. Settings file only | `swingLean` to 45 | 16 |
+| `backgroundOpacity` | How solid the strip behind the icons is, in per cent. At 0 it is not drawn. The icons are not affected | 0 to 100, whole numbers | 72 |
+| `showRunning` | Give an icon to applications that are running but not pinned. Pinned ones always have one | yes or no | yes |
 
 ## How values are read
 
 - A number outside its range is pulled back into it. A value that is not a number becomes the default.
 - A word that is not one of the choices becomes the default choice.
-- `zoom` and `swing` accept `true`, `yes`, `on` and `1` for yes, and `false`, `no`, `off` and `0` for no, in any letter case. Anything else becomes the default.
+- `zoom`, `swing` and `showRunning` accept `true`, `yes`, `on` and `1` for yes, and `false`, `no`, `off` and `0` for no, in any letter case. Anything else becomes the default.
 - `startWithSession` is read more loosely: only `false`, `0` or an empty value switch it off. `no` and `off` count as on, so write `false`.
 - Raising `swingLean` above `swingLimit` carries the limit up with it.
 - A screen name that matches no connected screen is kept. The dock is designed to use the desktop's first screen until that screen is plugged in; this has not yet been checked by hand.
@@ -52,7 +54,7 @@ If animations are switched off for the whole desktop (System Settings, animation
 
 ## Defaults
 
-Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, and the zoom and swing. Your pinned applications are not changed.
+Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, the background, the showing of running applications, and the zoom and swing. Your pinned applications are not changed.
 
 ## Starting at login
 

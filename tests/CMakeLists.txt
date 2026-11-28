@@ -23,11 +23,13 @@ wobbledock_add_test(tst_zoomcurve_settled wobbledockcore)
 wobbledock_add_test(tst_autohide wobbledockcore)
 wobbledock_add_test(tst_swing wobbledockcore)
 wobbledock_add_test(tst_launcherlist wobbledocksettings)
+wobbledock_add_test(tst_launcherdrop wobbledocksettings)
 wobbledock_add_test(tst_docksettings wobbledocksettings)
 wobbledock_add_test(tst_docksettings_watch wobbledocksettings)
 wobbledock_add_test(tst_docksettings_placement wobbledocksettings)
 wobbledock_add_test(tst_docksettings_swing wobbledocksettings)
 wobbledock_add_test(tst_docksettings_effects wobbledocksettings)
+wobbledock_add_test(tst_docksettings_appearance wobbledocksettings)
 wobbledock_add_test(tst_desktopmotion wobbledocksettings)
 
 # The swing's QML element is part of the program, not of a library, so its
@@ -37,3 +39,9 @@ find_package(Qt6 REQUIRED COMPONENTS Qml)
 qt_add_executable(tst_swingcontroller tst_swingcontroller.cpp ../src/SwingController.cpp ../src/SwingController.h)
 target_link_libraries(tst_swingcontroller PRIVATE wobbledockcore Qt6::Qml Qt6::Test)
 add_test(NAME tst_swingcontroller COMMAND tst_swingcontroller)
+
+# The pinned filter is part of the program as well and is built the same way.
+qt_add_executable(tst_pinnedfilter tst_pinnedfilter.cpp ../src/PinnedFilter.cpp ../src/PinnedFilter.h)
+target_include_directories(tst_pinnedfilter PRIVATE ../src)
+target_link_libraries(tst_pinnedfilter PRIVATE Qt6::Gui Qt6::Qml Qt6::Test)
+add_test(NAME tst_pinnedfilter COMMAND tst_pinnedfilter)

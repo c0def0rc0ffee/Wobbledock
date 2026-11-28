@@ -12,10 +12,14 @@
  * no filtering by desktop, activity or screen. The window list only arrives
  * if KWin has matched this program to its launcher entry (section 5.5);
  * without that the model holds launchers only and nothing shows as running.
- * Rows are numbered from 0 in the order the dock shows them.
+ * Rows are numbered from 0 in the order the dock shows them. When running
+ * applications are switched off in the settings, a filter leaves out those
+ * that are not pinned; callers still number only the rows they can see, and
+ * this file turns those numbers into the window list's own.
  * </remarks>
  */
 import QtQuick
+import Wobbledock
 import org.kde.taskmanager as TaskManager
 
 Item {
@@ -33,11 +37,13 @@ Item {
     required property QtObject settings
     /** <summary>False until the launcher list has been handed over, so the empty list the model starts with is never saved.</summary> */
     property bool ready: false
+    /** <summary>True while pinAt is at work, so its steps are saved once at the end and not one by one.</summary> */
+    property bool holding: false
 
     /** <summary>The model to show: one row per pinned launcher or running application.</summary> */
-    readonly property alias model: tasks
-    /** <summary>Number of rows.</summary> */
-    readonly property int count: tasks.count
+    readonly property alias model: shownRows
+    /** <summary>Number of rows shown. Row numbers everywhere outside this file count these rows.</summary> */
+    readonly property int count: shownRows.count
 
     /**
      * <summary>What a left click does: start it, bring it forward, or tuck it away.</summary>
@@ -52,11 +58,11 @@ Item {
      * </remarks>
      */
     function activate(row, isActive, isGroup) {
-        const index = tasks.makeModelIndex(row);
+        const index = tasks.makeModelIndex(shownRows.sourceRow(row));
         if (isActive) {
             tasks.requestToggleMinimized(index);
         } else if (isGroup) {
-            tasks.requestActivate(tasks.makeModelIndex(row, 0));
+            tasks.requestActivate(tasks.makeModelIndex(shownRows.sourceRow(row), 0));
         } else {
             tasks.requestActivate(index);
         }
@@ -67,7 +73,7 @@ Item {
      * <param name="row">Row number.</param>
      */
     function newInstance(row) {
-        tasks.requestNewInstance(tasks.makeModelIndex(row));
+        tasks.requestNewInstance(tasks.makeModelIndex(shownRows.sourceRow(row)));
     }
 
     /**
@@ -92,11 +98,64 @@ Item {
     }
 
     /**
+     * <summary>Which row of the window list stands for an application.</summary>
+     * <param name="launcherUrl">A launcher address in the "applications:" form.</param>
+     * <returns>The row number in the window list itself, hidden rows counted, or -1 when no row has that address.</returns>
+     */
+    function rowOf(launcherUrl) {
+        for (let i = 0; i < tasks.count; ++i) {
+            const url = tasks.data(tasks.makeModelIndex(i), TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon);
+            if (String(url) === launcherUrl)
+                return i;
+        }
+        return -1;
+    }
+
+    /**
+     * <summary>Pins an application and puts its icon at a chosen place, for a drop from another program.</summary>
+     * <param name="launcherUrl">The launcher address the drop rule produced, in the "applications:" form.</param>
+     * <param name="place">Where the icon should go, counted in the rows shown now: 0 is before the first, the row count is after the last.</param>
+     * <returns>True when the application's row was found, so it is where it was asked to be; false when it was pinned but could not be placed.</returns>
+     * <remarks>
+     * An application that is not pinned is pinned first. Its row, new or
+     * already there, running or not, is then moved the way a drag to reorder
+     * moves one, and the launcher list is made to follow. The settings are
+     * written once, at the end, so the file never holds a half done state
+     * (PLAN.md section 16.8).
+     * </remarks>
+     */
+    function pinAt(launcherUrl, place) {
+        let row = -1;
+        // Worked out before anything changes, in the window list's own rows,
+        // which may include rows the dock is not showing.
+        const sourcePlace = shownRows.sourcePlace(place);
+        source.holding = true;
+        try {
+            if (tasks.launcherPosition(launcherUrl) === -1)
+                tasks.requestAddLauncher(launcherUrl);
+            row = rowOf(launcherUrl);
+            if (row >= 0) {
+                // Taking the row out of its old place shifts everything after it.
+                const wanted = sourcePlace > row ? sourcePlace - 1 : sourcePlace;
+                const target = Math.max(0, Math.min(tasks.count - 1, wanted));
+                if (target !== row && tasks.move(row, target))
+                    tasks.syncLaunchers();
+            }
+        } finally {
+            // Whatever happened, saving must not stay switched off.
+            source.holding = false;
+        }
+        if (!sameList(tasks.launcherList, source.settings.launchers))
+            source.settings.launchers = tasks.launcherList;
+        return row >= 0;
+    }
+
+    /**
      * <summary>Closes the row's window, or every window of a group.</summary>
      * <param name="row">Row number.</param>
      */
     function close(row) {
-        tasks.requestClose(tasks.makeModelIndex(row));
+        tasks.requestClose(tasks.makeModelIndex(shownRows.sourceRow(row)));
     }
 
     /**
@@ -107,7 +166,9 @@ Item {
      * <remarks>Call commitOrder once the drag ends; until then the launcher list is not updated.</remarks>
      */
     function move(from, to) {
-        return tasks.move(from, to);
+        const sourceFrom = shownRows.sourceRow(from);
+        const sourceTo = shownRows.sourceRow(to);
+        return sourceFrom >= 0 && sourceTo >= 0 && tasks.move(sourceFrom, sourceTo);
     }
 
     /** <summary>Makes the launcher list follow the order the rows are now in, which also saves it.</summary> */
@@ -138,8 +199,9 @@ Item {
 
     Connections {
         target: tasks
+        /** <summary>Saves the launcher list whenever the window list changes it, except before the first hand over and while pinAt is in the middle of its steps.</summary> */
         function onLauncherListChanged() {
-            if (source.ready)
+            if (source.ready && !source.holding)
                 source.settings.launchers = tasks.launcherList;
         }
     }
@@ -151,6 +213,13 @@ Item {
             if (source.ready && !source.sameList(tasks.launcherList, source.settings.launchers))
                 tasks.launcherList = source.settings.launchers;
         }
+    }
+
+    /** <summary>What the dock shows: every row, or pinned applications only when running ones are switched off in the settings (PLAN.md section 16.10).</summary> */
+    PinnedFilter {
+        id: shownRows
+        sourceModel: tasks
+        pinnedOnly: !source.settings.showRunning
     }
 
     TaskManager.TasksModel {

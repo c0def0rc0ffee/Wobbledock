@@ -115,7 +115,28 @@ Item {
         }
     }
 
+    /**
+     * <summary>A dark edge one pixel wide round the running mark.</summary>
+     * <remarks>
+     * The strip behind the icons can be faded right away in the settings,
+     * and the mark then sits on whatever is behind the dock. On a light
+     * wallpaper a pale mark would be lost; the dark edge keeps it readable
+     * against anything.
+     * </remarks>
+     */
     Rectangle {
+        visible: runningMark.visible
+        x: runningMark.x - 1
+        y: runningMark.y - 1
+        width: runningMark.width + 2
+        height: runningMark.height + 2
+        radius: runningMark.radius + 1
+        color: "#b0000000"
+    }
+
+    /** <summary>The running mark: a short bar on the side nearest the screen edge, wider and blue when the application is at the front.</summary> */
+    Rectangle {
+        id: runningMark
         visible: icon.running
         anchors.horizontalCenter: parent.horizontalCenter
         // Always on the side nearest the screen edge.
