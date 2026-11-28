@@ -11,8 +11,10 @@
  * nearest the screen edge unless another is chosen. Only the picture
  * rotates; the running mark and the click area stay still.
  *
- * The picture is rasterised once at its largest size (see IconItem) so
- * neither zooming nor swinging repaints it. The running mark sits in the
+ * The picture is usually an icon, rasterised once at its largest size (see
+ * IconItem) so neither zooming nor swinging repaints it. It may instead be
+ * something drawn, handed in as "picture": the clock is. Either way it is
+ * the picture that leans. The running mark sits in the
  * strip's padding on the side of the icon nearest the screen edge and does
  * not scale with the zoom. Clicks are reported as signals and acted on by
  * the dock, so this file knows nothing about the task manager.
@@ -24,8 +26,10 @@ import Wobbledock
 Item {
     id: icon
 
-    /** <summary>What to draw: an icon object from the task manager, or an icon theme name.</summary> */
+    /** <summary>What to draw: an icon object from the task manager, or an icon theme name. Not used when "picture" is set.</summary> */
     required property var source
+    /** <summary>Something drawn to show in place of an icon, filling the same square and leaning with the swing as an icon does. Null for an ordinary icon.</summary> */
+    property Component picture: null
     /** <summary>Largest size this icon is ever drawn at, in logical pixels.</summary> */
     required property real maxSize
     /** <summary>Whether the application has at least one window open. Shows the mark.</summary> */
@@ -109,6 +113,8 @@ Item {
 
     /** <summary>Left button released on the icon.</summary> */
     signal leftClicked
+    /** <summary>Left button pressed on the icon, before it is known whether this will be a click or a drag.</summary> */
+    signal leftPressed
     /** <summary>Middle button released on the icon.</summary> */
     signal middleClicked
 
@@ -123,10 +129,19 @@ Item {
             angle: icon.shownAngle
         }
 
+        // The icon, unless something drawn stands in for it.
         IconItem {
             anchors.fill: parent
+            visible: icon.picture === null
             source: icon.source
             maxSize: icon.maxSize
+        }
+        // The drawn picture, when there is one. Not made at all while the
+        // icon is hidden, so a dock without a clock carries no clock face.
+        Loader {
+            anchors.fill: parent
+            active: icon.picture !== null && icon.visible
+            sourceComponent: icon.picture
         }
     }
 
@@ -174,6 +189,11 @@ Item {
         // so reordering an icon never also launches it.
         gesturePolicy: TapHandler.DragThreshold
         onTapped: icon.leftClicked()
+        /** <summary>Reports the press itself, for whoever needs to know what was showing when the click began.</summary> */
+        onPressedChanged: {
+            if (pressed)
+                icon.leftPressed();
+        }
     }
 
     TapHandler {

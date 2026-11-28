@@ -217,3 +217,12 @@ Measurements behind them are in the work record, which is kept outside this repo
 63. **The settings library does not notice a file rewritten at the same length within
     one millisecond.** It cannot happen with a hand edit, but a test that rewrites a
     file twice must make the second a different length.
+64. **Which slot of a dock is what comes from the slot map, never from arithmetic in
+    the drawing code.** The start button's own visibility was once written as "lead
+    is 1", which was true only while nothing else could sit before the rows; a clock
+    at the left end would have hidden the button.
+65. **A popup is not an item.** A name for screen readers set on a `Popup` itself is
+    refused with a line in the log; set it on the popup's content.
+66. **Qt's timers do not count time the machine spends asleep.** The clock looks at
+    the time at least every ten seconds for that reason, and redraws only when the
+    minute has changed. Known of Qt, not tested here.

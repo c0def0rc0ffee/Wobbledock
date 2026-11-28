@@ -3,8 +3,9 @@
 # and the wobbledock program built on them.
 # </summary>
 # <remarks>
-# wobbledockcore is the zoom curve, the autohide rules and the swing motion,
-# and has no Qt dependency at all.
+# wobbledockcore is the zoom curve, the autohide rules, the swing motion, the
+# order of a dock's slots and the arithmetic of the clock's hands, and has no
+# Qt dependency at all.
 # wobbledocksettings is the settings file, the launcher list rules, the list
 # of applications for the start button's menu, the rules for having several
 # docks, and the check for the desktop having animations switched off, and
@@ -13,7 +14,8 @@
 # modules are loaded from the system at run time and are not linked, which is
 # why CMake warns that those plugins "will not be linked".
 # </remarks>
-add_library(wobbledockcore STATIC ZoomCurve.cpp ZoomCurve.h AutoHide.cpp AutoHide.h Swing.cpp Swing.h)
+add_library(wobbledockcore STATIC ZoomCurve.cpp ZoomCurve.h AutoHide.cpp AutoHide.h Swing.cpp Swing.h DockSlots.cpp DockSlots.h
+    ClockHands.cpp ClockHands.h)
 target_include_directories(wobbledockcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Settings, the launcher list rules and the desktop animations check. Qt Core
@@ -49,11 +51,14 @@ qt_add_qml_module(wobbledock
         PinnedFilter.cpp PinnedFilter.h
         AppListModel.cpp AppListModel.h
         SessionActions.cpp SessionActions.h
+        DockParts.cpp DockParts.h
     QML_FILES
         qml/Root.qml
         qml/Main.qml
         qml/Dock.qml
         qml/DockIcon.qml
+        qml/ClockFace.qml
+        qml/ClockPanel.qml
         qml/TaskSource.qml
         qml/DockMenu.qml
         qml/SettingsWindow.qml

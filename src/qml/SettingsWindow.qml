@@ -29,7 +29,8 @@
  * to add a dock and to remove this one; those three are asked for by signal
  * and carried out by whoever owns the docks. Running applications are a box
  * of three choices, and which side icons swing from a box of five. Where the
- * dock sits along its edge is a slider under "Where the dock sits".
+ * dock sits along its edge is a slider under "Where the dock sits". A clock
+ * is a tick box under "Appearance", with a box for which end it sits at.
  * </remarks>
  */
 import QtQuick
@@ -531,6 +532,53 @@ ApplicationWindow {
                         onToggled: win.settings.showStartButton = checked
                     }
 
+                    // A clock on the dock: a round face with an hour hand
+                    // and a minute hand.
+                    CheckBox {
+                        id: clockBox
+                        text: qsTr("Show a clock")
+                        Accessible.description: qsTr("A clock face with an hour hand and a minute hand, at one end of the dock.")
+                        Layout.columnSpan: 3
+                        checked: win.settings.showClock
+                        /** <summary>Switches this dock's clock on or off.</summary> */
+                        onToggled: win.settings.showClock = checked
+                    }
+
+                    // Says what the box beside it chooses.
+                    Label {
+                        text: qsTr("Clock at:")
+                        wrapMode: Text.WordWrap
+                        enabled: win.settings.showClock
+                        Layout.maximumWidth: win.width / 3
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    }
+                    // Which end of the dock the clock sits at. The choice is
+                    // kept while the clock is off.
+                    ComboBox {
+                        id: clockPlaceBox
+                        /** <summary>The two choices, in the order shown, by the names the settings use.</summary> */
+                        readonly property var choices: ["right", "left"]
+
+                        Layout.fillWidth: true
+                        Layout.columnSpan: 2
+                        enabled: win.settings.showClock
+                        Accessible.name: qsTr("Clock at")
+                        Accessible.description: win.settings.showClock ? qsTr("Which end of the dock the clock sits at. At the left end it comes after the start button.") : qsTr("Which end of the dock the clock sits at. Tick Show a clock to use this.")
+                        model: [qsTr("The right end"), qsTr("The left end, after the start button")]
+                        currentIndex: Math.max(0, choices.indexOf(win.settings.clockPlace))
+                        /** <summary>Moves this dock's clock to the chosen end.</summary> */
+                        onActivated: index => win.settings.clockPlace = choices[index]
+                    }
+                    // Why the box above cannot be used, in plain view: a
+                    // greyed out control is passed over by the Tab key.
+                    Label {
+                        visible: !win.settings.showClock
+                        text: qsTr("Tick \"Show a clock\" to choose where it sits.")
+                        wrapMode: Text.WordWrap
+                        Layout.columnSpan: 3
+                        Layout.fillWidth: true
+                    }
+
                     Label {
                         text: qsTr("Background:")
                         wrapMode: Text.WordWrap
@@ -934,7 +982,7 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications are not changed.")
+                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications and the clock are not changed.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true
@@ -983,6 +1031,14 @@ ApplicationWindow {
         /** <summary>Puts the "Icons swing from" box right, for the same reason.</summary> */
         function onSwingFromChanged() {
             swingFromBox.currentIndex = Math.max(0, swingFromBox.choices.indexOf(win.settings.swingFrom));
+        }
+        /** <summary>Puts the clock's tick box right when the value changes from elsewhere.</summary> */
+        function onShowClockChanged() {
+            clockBox.checked = win.settings.showClock;
+        }
+        /** <summary>Puts the clock's place box right, for the same reason.</summary> */
+        function onClockPlaceChanged() {
+            clockPlaceBox.currentIndex = Math.max(0, clockPlaceBox.choices.indexOf(win.settings.clockPlace));
         }
         function onShowStartButtonChanged() {
             startBox.checked = win.settings.showStartButton;

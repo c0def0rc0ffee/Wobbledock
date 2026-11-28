@@ -193,6 +193,28 @@ With a keyboard only, after opening the menu with the pointer.
 - Known limit: adding or removing a dock makes every dock's window again, so all of them blink once.
 - Known limit: where a Plasma panel shares an edge with docks of which one keeps its own space, the docks beside the reserving one sit over the panel.
 
+## Clock
+
+- [x] The face in a test window at 16, 32, 48, 96 and 256 pixels and five times of day: approved. 28/11/2026, by the owner.
+- [x] "Show a clock" puts a clock on the dock with the right time. 28/11/2026, on the owner's word; switched on in the settings file with the owner's leave.
+- [x] It grows and swings with its neighbours. 28/11/2026, on the owner's word.
+- [x] The applications beside it answer to the right left and right clicks. 28/11/2026, on the owner's word.
+- [x] "Clock at:" the left end puts it after the start button, which still shows. 28/11/2026, on the owner's word; the settings file showed the place changed.
+- [x] A right click on the clock gives the dock's own menu, Settings and Quit only. 28/11/2026, on the owner's word.
+- [x] A click opens the panel with the time and the date; a second click closes it. 28/11/2026, on the owner's word; the log shows it opened and closed twice.
+- [ ] The panel for a clock at the right end, and on a bottom dock, stays on the screen.
+- [ ] The panel closes on a click elsewhere and when the pointer leaves the dock.
+- [ ] The minute hand steps on as the minute turns, watched.
+- [ ] The clock with the start button switched off, at the left end and at the right.
+- [ ] Reordering by drag cannot carry an icon past the clock at either end.
+- [ ] A drag from another program never opens its gap outside the clock.
+- [ ] A dock without a clock is as it was in 3.0.1.
+- [ ] Two docks, one with a clock and one without.
+- [ ] After the machine has been asleep the clock is right within ten seconds. Not tried: it means putting the machine to sleep.
+- [ ] A change of time zone while the dock runs. Not tried: it means changing system settings.
+- [ ] The date changes at midnight in the panel.
+- [ ] A screen reader reads the clock as "Clock" with the time, and the panel's two lines.
+
 ## Icon
 
 - [ ] The icon shows beside Wobbledock in the application menu.

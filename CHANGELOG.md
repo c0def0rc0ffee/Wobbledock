@@ -2,10 +2,17 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.1.0, 28/11/2026
+
+- A clock for any dock: a round face with an hour hand and a minute hand, in the dock's own colours. Tick "Show a clock" under Appearance in a dock's settings. No dock has one until you do.
+- "Clock at:" puts it at the right end of the dock or at the left end, after the start button. It grows under the pointer and swings like the icons beside it.
+- Click the clock for a small panel with the time in figures and the day and date. Click again, click elsewhere on the dock or move away for a few seconds to close it.
+
 ## 3.0.1, 28/11/2026
 
 - A slider for each dock, "Along the edge", under "Where the dock sits" in the settings window: from the left end of the edge to the right end, in the middle unless moved. Two docks on one edge can now be set side by side.
 - At either end a dock stops short of the corner by the room its icons need to grow, so no icon is cut off by the edge of the screen. With zoom off it goes almost into the corner.
+- The label for the bottom or top choice in the settings window is now "Screen edge".
 
 ## 3.0.0, 28/11/2026
 

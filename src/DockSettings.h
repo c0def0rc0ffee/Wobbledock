@@ -118,6 +118,10 @@ class DockSettings : public QObject
     Q_PROPERTY(int number READ number CONSTANT)
     /** <summary>Whether the dock has a start button at its left end, which opens the menu of applications. On unless switched off.</summary> */
     Q_PROPERTY(bool showStartButton READ showStartButton WRITE setShowStartButton NOTIFY showStartButtonChanged)
+    /** <summary>Whether the dock has a clock. Off unless switched on.</summary> */
+    Q_PROPERTY(bool showClock READ showClock WRITE setShowClock NOTIFY showClockChanged)
+    /** <summary>Which end of the dock the clock sits at: "left", after the start button, or "right". "right" unless set. Kept while the clock is off.</summary> */
+    Q_PROPERTY(QString clockPlace READ clockPlace WRITE setClockPlace NOTIFY clockPlaceChanged)
     /** <summary>The settings file as a file address, so QML can open it in an editor.</summary> */
     Q_PROPERTY(QUrl fileUrl READ fileUrl CONSTANT)
 
@@ -246,6 +250,10 @@ public:
     QString part() const { return m_group; }
     int number() const;
     bool showStartButton() const { return m_showStartButton; }
+    /** <summary>Whether the dock has a clock.</summary> */
+    bool showClock() const { return m_showClock; }
+    /** <summary>The clock's end of the dock, "left" or "right".</summary> */
+    QString clockPlace() const { return m_clockPlace; }
     qreal swingLeanMinimum() const { return minimumSwingLean; }
     qreal swingLeanMaximum() const { return maximumSwingLean; }
     qreal swingPeriodMinimum() const { return minimumSwingPeriod; }
@@ -346,6 +354,16 @@ public:
      */
     void setShowStartButton(bool show);
     /**
+     * <summary>Switches the clock on or off and saves.</summary>
+     * <param name="show">True for the dock to have a clock.</param>
+     */
+    void setShowClock(bool show);
+    /**
+     * <summary>Sets which end of the dock the clock sits at and saves.</summary>
+     * <param name="place">"left" or "right", in any letter case. Anything else means "right".</param>
+     */
+    void setClockPlace(const QString &place);
+    /**
      * <summary>Sets how far one push leans an icon and saves.</summary>
      * <param name="degrees">Wanted lean. Pulled into range; swingLimit is raised with it if it would fall below. Not a finite number means the default.</param>
      */
@@ -417,6 +435,10 @@ Q_SIGNALS:
     void showRunningChanged();
     void runningChanged();
     void showStartButtonChanged();
+    /** <summary>The clock was switched on or off, by a setter or by a reload.</summary> */
+    void showClockChanged();
+    /** <summary>The clock's end of the dock changed, by a setter or by a reload.</summary> */
+    void clockPlaceChanged();
     void swingLeanChanged();
     void swingPeriodChanged();
     void swingDampingChanged();
@@ -479,6 +501,10 @@ private:
     /** <summary>Set once a save has failed, so that it is reported once and not at every change.</summary> */
     mutable bool m_saveFailed = false;
     bool m_showStartButton = true;
+    /** <summary>Whether the dock has a clock.</summary> */
+    bool m_showClock = false;
+    /** <summary>The clock's end of the dock, "left" or "right".</summary> */
+    QString m_clockPlace = QStringLiteral("right");
     qreal m_swingLean = defaultSwingLean;
     qreal m_swingPeriod = defaultSwingPeriod;
     qreal m_swingDamping = defaultSwingDamping;

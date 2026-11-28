@@ -41,7 +41,8 @@ later. Order is not priority.
 
 ## Docklets
 
-- Clock, calendar, weather, battery, bin, system monitor.
+- (Done: a clock.)
+- Calendar, weather, battery, bin, system monitor.
 - A documented way to add third party docklets.
 
 ## Tabbed docks

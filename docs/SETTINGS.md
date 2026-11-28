@@ -30,6 +30,8 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `swingFrom` | Which side of an icon stays put while it swings. `edge` is the side nearest the dock's screen edge, and follows the dock if it is moved | `edge`, `top`, `bottom`, `left`, `right` | `edge` |
 | `backgroundOpacity` | How solid the strip behind the icons is, in per cent. At 0 it is not drawn. The icons are not affected | 0 to 100, whole numbers | 72 |
 | `showStartButton` | A start button at the left end of the dock | yes or no | yes |
+| `showClock` | A clock on the dock: a round face with an hour hand and a minute hand | yes or no | no |
+| `clockPlace` | Which end of the dock the clock sits at. At the left end it comes after the start button. Kept while the clock is off | `left`, `right` | `right` |
 | `showRunning` | Which applications that are running but not pinned get an icon. Pinned ones always have one | yes for all of them, `screen` for those on the dock's own screen, no for none | yes for the first dock, `screen` for any other |
 
 ## More than one dock
@@ -52,7 +54,7 @@ inUse=Dock, Dock2
 
 - A number outside its range is pulled back into it. A value that is not a number becomes the default.
 - A word that is not one of the choices becomes the default choice.
-- `zoom`, `swing`, `showRunning` and `showStartButton` accept `true`, `yes`, `on` and `1` for yes, and `false`, `no`, `off` and `0` for no, in any letter case. Anything else becomes the default.
+- `zoom`, `swing`, `showRunning`, `showStartButton` and `showClock` accept `true`, `yes`, `on` and `1` for yes, and `false`, `no`, `off` and `0` for no, in any letter case. Anything else becomes the default.
 - `startWithSession` is read more loosely: only `false`, `0` or an empty value switch it off. `no` and `off` count as on, so write `false`.
 - Raising `swingLean` above `swingLimit` carries the limit up with it.
 - A screen name that matches no connected screen is kept. The dock is designed to use the desktop's first screen until that screen is plugged in; this has not yet been checked by hand.
@@ -65,6 +67,14 @@ Icons swing from the side nearest the dock's screen edge unless you choose anoth
 
 If animations are switched off for the whole desktop (System Settings, animation speed at Instant), the swing is meant not to run, whatever `swing` says, and your setting is kept for when they are switched back on. The settings window then greys out the swing switch and says why. Wobbledock reads this from Plasma's own settings when it starts and each time the settings window opens, so a change made while the dock runs is picked up the next time Settings is opened.
 
+## The clock
+
+Tick "Show a clock" under Appearance for a dock to have one. It takes a place on the dock like an icon, at the right end or, by "Clock at:", at the left end after the start button, and grows and swings with its neighbours. It shows the machine's own local time and moves once a minute. A click on it opens a small panel with the time in figures and the day and date, in the desktop's own format; a second click, a click elsewhere on the dock, or moving the pointer away for a few seconds closes it.
+
+- No dock has a clock until you tick it, and the Defaults button leaves the clock as it is.
+- After the machine has been asleep the clock is meant to catch up within ten seconds. That is how it is built; it has not been tested, since testing it means putting a machine to sleep.
+- Whether the clock follows a change of time zone made while the dock is running has not been tested. If it shows the old zone's time, quit the dock and start it again.
+
 ## The three modes
 
 - `reserve`, "Keep its own space": windows resize to leave room, and the dock is always visible.
@@ -75,7 +85,7 @@ If animations are switched off for the whole desktop (System Settings, animation
 
 ## Defaults
 
-Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications are not changed.
+Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications and the clock are not changed.
 
 ## Starting at login
 

@@ -98,6 +98,8 @@ const QStringList edgeChoices{QStringLiteral("bottom"), QStringLiteral("top")};
 // the dock's screen edge, whichever that is.
 const QStringList swingFromChoices{QStringLiteral("edge"), QStringLiteral("top"), QStringLiteral("bottom"), QStringLiteral("left"),
                                    QStringLiteral("right")};
+/** <summary>The ends of a dock a clock may sit at. The first is the default.</summary> */
+const QStringList clockPlaceChoices{QStringLiteral("right"), QStringLiteral("left")};
 
 } // namespace
 
@@ -202,6 +204,8 @@ void DockSettings::reload()
         std::clamp(std::round(readNumber(settings, QStringLiteral("position"), defaultPosition)), minimumPosition, maximumPosition);
     const QString running = runningFrom(settings.value(QStringLiteral("showRunning")).toString(), m_runningDefault);
     const bool showStartButton = cleanYesNo(settings.value(QStringLiteral("showStartButton")).toString(), true);
+    const bool showClock = cleanYesNo(settings.value(QStringLiteral("showClock")).toString(), false);
+    const QString clockPlace = cleanChoice(settings.value(QStringLiteral("clockPlace")).toString(), clockPlaceChoices);
     const qreal lean = std::clamp(readNumber(settings, QStringLiteral("swingLean"), defaultSwingLean), minimumSwingLean, maximumSwingLean);
     const qreal period =
         std::clamp(readNumber(settings, QStringLiteral("swingPeriod"), defaultSwingPeriod), minimumSwingPeriod, maximumSwingPeriod);
@@ -274,6 +278,14 @@ void DockSettings::reload()
     if (showStartButton != m_showStartButton) {
         m_showStartButton = showStartButton;
         Q_EMIT showStartButtonChanged();
+    }
+    if (showClock != m_showClock) {
+        m_showClock = showClock;
+        Q_EMIT showClockChanged();
+    }
+    if (clockPlace != m_clockPlace) {
+        m_clockPlace = clockPlace;
+        Q_EMIT clockPlaceChanged();
     }
     if (lean != m_swingLean) {
         m_swingLean = lean;
@@ -501,6 +513,29 @@ void DockSettings::setRunning(const QString &choice)
     }
 }
 
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setShowClock(bool show)
+{
+    if (show == m_showClock) {
+        return;
+    }
+    m_showClock = show;
+    save();
+    Q_EMIT showClockChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setClockPlace(const QString &place)
+{
+    const QString clean = cleanChoice(place, clockPlaceChoices);
+    if (clean == m_clockPlace) {
+        return;
+    }
+    m_clockPlace = clean;
+    save();
+    Q_EMIT clockPlaceChanged();
+}
+
 void DockSettings::setShowStartButton(bool show)
 {
     if (show == m_showStartButton) {
@@ -619,6 +654,8 @@ void DockSettings::save() const
         settings.setValue(QStringLiteral("showRunning"), m_running == QLatin1String("all"));
     }
     settings.setValue(QStringLiteral("showStartButton"), m_showStartButton);
+    settings.setValue(QStringLiteral("showClock"), m_showClock);
+    settings.setValue(QStringLiteral("clockPlace"), m_clockPlace);
     settings.setValue(QStringLiteral("swingLean"), m_swingLean);
     settings.setValue(QStringLiteral("swingPeriod"), m_swingPeriod);
     settings.setValue(QStringLiteral("swingDamping"), m_swingDamping);

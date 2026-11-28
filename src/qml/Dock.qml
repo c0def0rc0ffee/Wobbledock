@@ -3,7 +3,8 @@
  * The dock itself: a row of icons on a rounded strip that swell and swing
  * under the pointer, each if switched on, with the right click menu, drag
  * to reorder, pinning, pinning by dragging an application in from
- * another program, and a start button at the left end.
+ * another program, a start button at the left end, and a clock at either
+ * end with a panel for the date.
  * </summary>
  * <remarks>
  * Fills the whole surface, which is as wide as the screen and taller than
@@ -31,12 +32,15 @@
  * application, the icons part to show where it would land, and on the drop
  * TaskSource pins it there.
  *
- * The start button (PLAN.md section 17.8) is not a row. The layout is told
- * there is one more icon than there are rows, so slot 0 is the button and a
- * row's slot is its number plus "lead"; the zoom, the strip and the centring
- * work on slots and need nothing more. Everything here that turns a position
- * into a row takes "lead" off again and treats the button's slot as no row.
- * The window list, the pinned only filter and the settings never hear of it.
+ * The start button (PLAN.md section 17.8) and the clock (section 21) are not
+ * rows. The layout is told there are more icons than rows: the button, when
+ * it shows, is slot 0; the clock, when it shows, is the last slot before the
+ * rows or the last slot of all, by its place; and a row's slot is its number
+ * plus "lead". The zoom, the strip and the swing work on slots and need
+ * nothing more. Which slot is what is asked of the slot map, never worked
+ * out here, and everything that turns a position into a row treats the
+ * button's slot and the clock's as no row. The window list, the pinned only
+ * filter and the settings never hear of either.
  *
  * Two traps. The pointer is tracked in resting row coordinates, which stay
  * valid while zooming only because the zoom is anchored to the pointer.
@@ -74,12 +78,29 @@ Item {
     property bool verbose: false
     /** <summary>Height kept free beside the strip, on the side away from the screen edge, so the menu has room inside the surface.</summary> */
     readonly property real menuRoom: 250
-    /** <summary>Whether the right click menu is showing. The window widens its input region while it is.</summary> */
-    readonly property bool menuOpen: menu.visible
-    /** <summary>How many slots at the left end of the layout are not rows: 1 when the start button is showing, else 0.</summary> */
-    readonly property int lead: settings.showStartButton ? 1 : 0
-    /** <summary>How many slots the layout has: the rows and the start button.</summary> */
-    readonly property int slots: taskSource.count + lead
+    /** <summary>Whether the right click menu or the clock's panel is showing. The window widens its input region while either is, and the dock is held in view.</summary> */
+    readonly property bool menuOpen: menu.visible || clockPanel.visible
+    /** <summary>How many slots at the left end of the layout are not rows: the start button and a clock at the left end, whichever are showing.</summary> */
+    readonly property int lead: slotMap.lead
+    /** <summary>How many slots the layout has: the rows, the start button and the clock.</summary> */
+    readonly property int slots: slotMap.count
+    /** <summary>Half a slot: how far anything stands aside for the drop gap.</summary> */
+    readonly property real halfSlot: (layout.effectiveBase + layout.gap) / 2
+
+    /** <summary>Which slot is the start button, which the clock and which a row (PLAN.md section 21.5, rule A).</summary> */
+    DockSlotMap {
+        id: slotMap
+        rows: taskSource.count
+        showStart: dock.settings.showStartButton
+        showClock: dock.settings.showClock
+        clockAtLeft: dock.settings.clockPlace === "left"
+    }
+
+    /** <summary>The time for the clock's face. Does nothing while the dock has no clock.</summary> */
+    ClockTime {
+        id: clockTime
+        running: dock.settings.showClock
+    }
     /** <summary>Row being dragged to a new place, or -1.</summary> */
     property int dragRow: -1
     /** <summary>Whether the desktop has animations switched off. The swing then stays still whatever its own setting says.</summary> */
@@ -169,10 +190,15 @@ Item {
     /**
      * <summary>The icon drawn in a slot.</summary>
      * <param name="slot">A slot number of the layout.</param>
-     * <returns>The start button for its slot, the row's icon for any other, or null.</returns>
+     * <returns>The start button for its slot, the clock for its slot, the row's icon for any other, or null.</returns>
      */
     function itemForSlot(slot) {
-        return slot < lead ? startButton : icons.itemAt(slot - lead);
+        if (slot === slotMap.startSlot)
+            return startButton;
+        if (slot === slotMap.clockSlot)
+            return clock;
+        const row = slotMap.rowAt(slot);
+        return row >= 0 ? icons.itemAt(row) : null;
     }
 
     /**
@@ -218,8 +244,10 @@ Item {
     }
 
     onDemoPointerChanged: swingTrack(demoPointer)
-    /** <summary>The start button coming or going moves every slot under a pointer that may not have moved: the swing tracker forgets its slot, as for a change in the rows.</summary> */
+    /** <summary>The start button or the clock coming, going or changing ends moves slots under a pointer that may not have moved: the swing tracker forgets its slot, as for a change in the rows.</summary> */
     onLeadChanged: swingSlot = -1
+    /** <summary>The same, for a clock at the right end coming or going.</summary> */
+    onSlotsChanged: swingSlot = -1
 
     Connections {
         target: taskSource
@@ -299,8 +327,9 @@ Item {
      * <remarks>
      * The place is the boundary between slots nearest the drag, on the
      * resting row, from before the first icon to after the last, and never
-     * before the start button. A hidden dock shows no gap; it gets one once
-     * it has come out.
+     * before the start button or a clock at the left end, nor after a clock
+     * at the right end. A hidden dock shows no gap; it gets one once it has
+     * come out.
      * </remarks>
      */
     function placeGap(x) {
@@ -311,7 +340,9 @@ Item {
         }
         const pitch = layout.effectiveBase + layout.gap;
         const p = x - originX;
-        // The start button's slot is taken off, so the gap never opens before it.
+        // The slots before the rows are taken off, so the gap never opens
+        // before them, and the row count is the most, so never after a
+        // clock at the right end.
         gapIndex = pitch > 0 ? Math.max(0, Math.min(taskSource.count, Math.round((p + layout.gap / 2) / pitch) - lead)) : 0;
     }
 
@@ -436,7 +467,7 @@ Item {
 
     DockLayout {
         id: layout
-        /** <summary>One slot more than there are rows when the start button is showing.</summary> */
+        /** <summary>The rows and whichever of the start button and the clock are showing.</summary> */
         count: dock.slots
         // From the settings object, already checked and in range, whether the
         // value came from the file or from the settings window. The gap is not
@@ -591,7 +622,7 @@ Item {
     /**
      * <summary>Which row is under a point of the surface.</summary>
      * <param name="x">Horizontal position in surface coordinates.</param>
-     * <returns>The row number, or -1 for a gap, the start button, or anywhere off the row.</returns>
+     * <returns>The row number, or -1 for a gap, the start button, the clock, or anywhere off the row.</returns>
      * <remarks>
      * Worked out on the resting row, which is valid while zoomed because the
      * zoom keeps the point under the pointer under the pointer. Only right
@@ -604,10 +635,10 @@ Item {
         if (p < 0 || pitch <= 0)
             return -1;
         const slot = Math.floor(p / pitch);
-        const row = slot - lead;
-        if (row < 0 || row >= taskSource.count || p - slot * pitch > layout.effectiveBase)
+        // The space between two icons belongs to neither.
+        if (p - slot * pitch > layout.effectiveBase)
             return -1;
-        return row;
+        return slotMap.rowAt(slot);
     }
 
     /**
@@ -693,9 +724,15 @@ Item {
     Timer {
         // The menu lives inside this surface, so a click on another window
         // never reaches it. Leaving the surface is the next best signal.
-        interval: 900
-        running: dock.menuOpen && !hover.hovered && !dock.holdMenu
-        onTriggered: menu.close()
+        // The clock's panel is there to be read, so it is given three
+        // seconds where the menu has under one. A panel opened without the
+        // pointer has its own, longer, timer below.
+        interval: clockPanel.visible ? 3000 : 900
+        running: dock.menuOpen && !hover.hovered && !dock.holdMenu && !clockPanel.openedByPress
+        onTriggered: {
+            menu.close();
+            clockPanel.close();
+        }
     }
 
     TapHandler {
@@ -743,8 +780,9 @@ Item {
             dock.lastPointer = p;
             dock.pointerInside = true;
             const pitch = layout.effectiveBase + layout.gap;
-            // In rows: the start button's slot is taken off, and an icon
-            // can never be carried in front of it.
+            // In rows: the slots before the rows are taken off, so an icon
+            // can never be carried in front of the start button or a clock
+            // at the left end, nor past a clock at the right end.
             const target = Math.max(0, Math.min(taskSource.count - 1, Math.floor(p / pitch) - dock.lead));
             if (target === dock.dragRow)
                 return;
@@ -783,13 +821,13 @@ Item {
      */
     DockIcon {
         id: startButton
-        visible: dock.lead === 1
+        visible: slotMap.startSlot === 0
         // The desktop's own mark for its application menu, from the icon theme.
         source: "start-here-kde"
         maxSize: layout.effectiveMax
         width: layout.sizes[0] ?? layout.effectiveBase
         height: width
-        x: dock.originX + (layout.lefts[0] ?? 0) - (dock.gapIndex >= 0 ? (layout.effectiveBase + layout.gap) / 2 : 0)
+        x: dock.originX + (layout.lefts[0] ?? 0) - (dock.gapIndex >= 0 ? dock.halfSlot : 0)
         y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
         z: swinging ? 1 : 0
         atTop: dock.atTop
@@ -813,6 +851,144 @@ Item {
                 duration: 140
                 velocity: -1
             }
+        }
+    }
+
+    /**
+     * <summary>The clock: the last slot before the rows or the last slot of all, by its place, when it is showing.</summary>
+     * <remarks>
+     * Drawn with the same component as an icon, with a clock face for its
+     * picture, so it grows and swings with its neighbours, hands and all. It
+     * stands for no row: it has no running mark and cannot be dragged, and
+     * while the drop gap is open it stands aside on its own side of the gap.
+     * A left click opens the panel with the date and the time in figures,
+     * and a second closes it; a right click falls through to the dock's own
+     * menu.
+     * </remarks>
+     */
+    DockIcon {
+        id: clock
+        /** <summary>The clock's slot, or -1 when the dock has no clock.</summary> */
+        readonly property int slot: slotMap.clockSlot
+
+        visible: slot >= 0
+        source: ""
+        picture: clockPicture
+        maxSize: layout.effectiveMax
+        width: layout.sizes[slot] ?? layout.effectiveBase
+        height: width
+        // Before the rows it stands aside to the left for the drop gap, as
+        // the start button does; after them, to the right.
+        x: dock.originX + (layout.lefts[slot] ?? 0) + (dock.gapIndex >= 0 ? (slot < dock.lead ? -dock.halfSlot : dock.halfSlot) : 0)
+        y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
+        z: swinging ? 1 : 0
+        atTop: dock.atTop
+        edgeRoom: dock.edgeMargin + dock.pad
+        settings: dock.settings
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Clock, %1").arg(clockTime.text)
+        // The date is given here as well, so that the panel is not the only
+        // way to it for someone who cannot see the dock.
+        Accessible.description: qsTr("%1. Press to show the date and the time larger.").arg(clockTime.dateText)
+        /** <summary>A screen reader's "press" opens or closes the panel. Opened this way it stays up for ten seconds, since there is no pointer to say when it has been read.</summary> */
+        Accessible.onPressAction: dock.toggleClockPanel(true)
+        /** <summary>Notes when the press of a click began, for toggleClockPanel.</summary> */
+        onLeftPressed: clockPanel.pressedAt = Date.now()
+        /** <summary>A left click opens the panel, or leaves it closed if this same click has just closed it.</summary> */
+        onLeftClicked: dock.toggleClockPanel(false)
+
+        /** <summary>Slides aside with the icons when the drop gap opens and closes, and otherwise follows the zoom frame by frame.</summary> */
+        Behavior on x {
+            enabled: dock.reordering || dock.gapSliding
+            SmoothedAnimation {
+                duration: 140
+                velocity: -1
+            }
+        }
+    }
+
+    /**
+     * <summary>Opens the clock's panel, or closes it.</summary>
+     * <param name="byPress">True when asked for by a screen reader's press and not by a click of the pointer.</param>
+     * <remarks>
+     * A press outside the panel closes it, and the clock is outside it, so
+     * the press of a second click has already closed the panel by the time
+     * the click itself arrives. A panel that closed at or after the moment
+     * this click's press began is therefore left closed, however long the
+     * button was held, which is what makes the second click close it and
+     * not open it again. The tenth of a second allows for the panel closing
+     * a moment before the press is reported here.
+     * </remarks>
+     */
+    function toggleClockPanel(byPress) {
+        if (clockPanel.visible) {
+            clockPanel.close();
+            return;
+        }
+        if (!byPress && clockPanel.closedAt >= clockPanel.pressedAt - 100)
+            return;
+        if (dock.verbose)
+            console.info("CLOCK panel open");
+        // Where the clock is now. Not followed afterwards: the clock moves
+        // as the zoom relaxes, and a panel that slid about under the pointer
+        // would be hard to read.
+        clockPanel.wantedCentre = clock.x + clock.width / 2;
+        clockPanel.openedByPress = byPress;
+        clockPanel.open();
+    }
+
+    /** <summary>Closes a panel that was opened without the pointer, ten seconds after it opened.</summary> */
+    Timer {
+        interval: 10000
+        running: clockPanel.visible && clockPanel.openedByPress
+        onTriggered: clockPanel.close()
+    }
+
+    /** <summary>A dock whose clock is switched off, or moved to its other end, while the panel is open takes the panel away with it.</summary> */
+    Connections {
+        target: dock.settings
+        /** <summary>The clock was switched on or off.</summary> */
+        function onShowClockChanged() {
+            clockPanel.close();
+        }
+        /** <summary>The clock was moved to the other end.</summary> */
+        function onClockPlaceChanged() {
+            clockPanel.close();
+        }
+    }
+
+    /** <summary>The panel with the date and the time in figures, beside the strip on the side away from the screen edge, in line with the clock and kept inside the surface.</summary> */
+    ClockPanel {
+        id: clockPanel
+        /** <summary>When the panel last closed, so that the click which closed it does not open it again.</summary> */
+        property double closedAt: 0
+        /** <summary>When the left button was last pressed on the clock.</summary> */
+        property double pressedAt: 0
+        /** <summary>Where the middle of the clock was when the panel opened; the panel is centred on it.</summary> */
+        property real wantedCentre: 0
+        /** <summary>Whether the panel was opened by a screen reader's press and not by the pointer.</summary> */
+        property bool openedByPress: false
+
+        dateText: clockTime.dateText
+        timeText: clockTime.text
+        x: Math.max(4, Math.min(dock.width - width - 4, wantedCentre - width / 2))
+        y: dock.atTop ? Math.min(dock.height - height, dock.restingHeight + 4) : Math.max(0, dock.height - dock.restingHeight - height - 4)
+        /** <summary>Notes the moment, for toggleClockPanel.</summary> */
+        onClosed: {
+            closedAt = Date.now();
+            openedByPress = false;
+            if (dock.verbose)
+                console.info("CLOCK panel closed");
+        }
+    }
+
+    /** <summary>The clock's picture: the face, with its hands where the time says.</summary> */
+    Component {
+        id: clockPicture
+
+        ClockFace {
+            hourAngle: clockTime.hourAngle
+            minuteAngle: clockTime.minuteAngle
         }
     }
 
