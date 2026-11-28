@@ -5,8 +5,10 @@
  * along the dock when icons are reordered. The icon does two things to
  * itself. It lifts and fades a little while it is the one being dragged.
  * And it swings: it owns the swing's state, asks for frames while it is
- * moving, and draws the lean by rotating its picture, though it is only
- * ever pushed from outside, by the dock's tracker. Only the picture
+ * moving, and draws the lean by rotating its picture about the middle of
+ * one of its four sides, though it is only ever pushed from outside, by
+ * the dock's tracker. Which side stays put is the dock's setting: the one
+ * nearest the screen edge unless another is chosen. Only the picture
  * rotates; the running mark and the click area stay still.
  *
  * The picture is rasterised once at its largest size (see IconItem) so
@@ -39,18 +41,30 @@ Item {
     /** <summary>True while the icon is swinging, so the dock can draw it in front of its neighbours.</summary> */
     readonly property bool swinging: !swing.atRest
     /**
+     * <summary>The side of the icon that stays put while it swings: "top", "bottom", "left" or "right".</summary>
+     * <remarks>The dock's own choice; "edge" there means the side nearest the dock's screen edge, which is how every dock swung before this was a setting.</remarks>
+     */
+    readonly property string pivot: settings.swingFrom === "edge" ? (atTop ? "top" : "bottom") : settings.swingFrom
+    /**
      * <summary>The lean actually drawn, in degrees clockwise.</summary>
      * <remarks>
-     * The swing's own angle, held within whatever keeps the corner nearest
-     * the screen edge on the surface for the icon's present size (PLAN.md
-     * section 12.4), and reversed on a top dock so that a positive swing
-     * always leans the free end to the right.
+     * The swing's own angle, held within whatever keeps the icon's corners
+     * on the surface at the screen edge for its present size (PLAN.md
+     * section 12.4). Pivoted on its top or bottom, a corner can reach
+     * towards the screen edge by half the icon's width times the sine of the
+     * lean; pivoted on a side, by its whole width, so a side pivot is held
+     * to a smaller lean, most of all when the icon is large. The sign is
+     * chosen so that a push to the right leans the free end to the right
+     * for a top or bottom pivot, and dips it towards the bottom for a side
+     * pivot.
      * </remarks>
      */
     readonly property real shownAngle: {
-        const safe = Math.asin(Math.min(1, edgeRoom / Math.max(1, width / 2))) * 180 / Math.PI;
+        const sideways = pivot === "left" || pivot === "right";
+        const reach = Math.max(1, sideways ? width : width / 2);
+        const safe = Math.asin(Math.min(1, edgeRoom / reach)) * 180 / Math.PI;
         const held = Math.max(-safe, Math.min(safe, swing.angle));
-        return atTop ? -held : held;
+        return pivot === "top" || pivot === "right" ? -held : held;
     }
 
     /**
@@ -61,7 +75,7 @@ Item {
         swing.kick(direction);
     }
 
-    /** <summary>The settings object, for the swing's four numbers.</summary> */
+    /** <summary>The settings object, for the swing's four numbers and the side the icon swings from.</summary> */
     required property QtObject settings
 
     SwingController {
@@ -102,9 +116,10 @@ Item {
         // Only the picture swings. The running mark and the click area are
         // outside this item and stay put.
         anchors.fill: parent
+        // About the middle of the side that stays put.
         transform: Rotation {
-            origin.x: icon.width / 2
-            origin.y: icon.atTop ? 0 : icon.height
+            origin.x: icon.pivot === "left" ? 0 : icon.pivot === "right" ? icon.width : icon.width / 2
+            origin.y: icon.pivot === "top" ? 0 : icon.pivot === "bottom" ? icon.height : icon.height / 2
             angle: icon.shownAngle
         }
 

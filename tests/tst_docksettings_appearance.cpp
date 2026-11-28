@@ -1,5 +1,5 @@
 /**
- * <summary>Tests for the backgroundOpacity, showRunning and showStartButton keys of DockSettings.</summary>
+ * <summary>Tests for the backgroundOpacity, showRunning, showStartButton and swingFrom keys of DockSettings.</summary>
  * <remarks>
  * Written from PLAN.md sections 16.10 and 17.8: the default of each, saving and
  * reading back, a number outside its range pulled in, a hand edited file,
@@ -222,6 +222,97 @@ private Q_SLOTS:
         QCOMPARE(s.showStartButton(), true);
         DockSettings again(path);
         QCOMPARE(again.showStartButton(), true);
+    }
+
+    /** <summary>A fresh install, and a file from before the key existed, swing icons from the screen edge, which is how every dock swung before this was a setting.</summary> */
+    void swingFromDefaultsToEdge()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        DockSettings fresh(tmp.filePath(QStringLiteral("rc")));
+        QCOMPARE(fresh.swingFrom(), QStringLiteral("edge"));
+        const QString old = tmp.filePath(QStringLiteral("old"));
+        writeFile(old, "baseSize=48\n");
+        DockSettings s(old);
+        QCOMPARE(s.swingFrom(), QStringLiteral("edge"));
+    }
+
+    /** <summary>Each of the four sides is saved when set and read back by a fresh object, announced once and not again for the same value.</summary> */
+    void swingFromSavedAndReadBack()
+    {
+        const QStringList sides{QStringLiteral("top"), QStringLiteral("bottom"), QStringLiteral("left"), QStringLiteral("right")};
+        for (const QString &side : sides) {
+            QTemporaryDir tmp;
+            QVERIFY(tmp.isValid());
+            const QString path = tmp.filePath(QStringLiteral("rc"));
+            {
+                DockSettings s(path);
+                QSignalSpy spy(&s, &DockSettings::swingFromChanged);
+                s.setSwingFrom(side);
+                QCOMPARE(s.swingFrom(), side);
+                QCOMPARE(spy.count(), 1);
+                s.setSwingFrom(side);
+                QCOMPARE(spy.count(), 1);
+            }
+            DockSettings again(path);
+            QCOMPARE(again.swingFrom(), side);
+        }
+    }
+
+    /** <summary>A word that is not one of the five becomes the screen edge, through the setter and from a hand edited file; letter case does not matter in the file.</summary> */
+    void swingFromCleaned()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString path = tmp.filePath(QStringLiteral("rc"));
+        DockSettings s(path);
+        s.setSwingFrom(QStringLiteral("left"));
+        s.setSwingFrom(QStringLiteral("sideways"));
+        QCOMPARE(s.swingFrom(), QStringLiteral("edge"));
+
+        QSignalSpy spy(&s, &DockSettings::swingFromChanged);
+        writeFile(path, "swingFrom=right\n");
+        s.reload();
+        QCOMPARE(s.swingFrom(), QStringLiteral("right"));
+        QCOMPARE(spy.count(), 1);
+        writeFile(path, "swingFrom=middle\n");
+        s.reload();
+        QCOMPARE(s.swingFrom(), QStringLiteral("edge"));
+        writeFile(path, "swingFrom=TOP\n");
+        s.reload();
+        QCOMPARE(s.swingFrom(), QStringLiteral("top"));
+    }
+
+    /** <summary>"Defaults" puts the swing back to the screen edge, in the object and in the file.</summary> */
+    void defaultsButtonRestoresSwingFrom()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString path = tmp.filePath(QStringLiteral("rc"));
+        DockSettings s(path);
+        s.setSwingFrom(QStringLiteral("left"));
+        s.resetSizesAndPlacement();
+        QCOMPARE(s.swingFrom(), QStringLiteral("edge"));
+        DockSettings again(path);
+        QCOMPARE(again.swingFrom(), QStringLiteral("edge"));
+    }
+
+    /** <summary>Each dock keeps its own side: setting one part of the file leaves another part's alone.</summary> */
+    void swingFromIsPerDock()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString path = tmp.filePath(QStringLiteral("rc"));
+        {
+            DockSettings first(path, QStringLiteral("Dock"), true, nullptr);
+            DockSettings second(path, QStringLiteral("Dock2"), true, nullptr);
+            first.setSwingFrom(QStringLiteral("top"));
+            second.setSwingFrom(QStringLiteral("right"));
+        }
+        DockSettings first(path, QStringLiteral("Dock"), true, nullptr);
+        DockSettings second(path, QStringLiteral("Dock2"), true, nullptr);
+        QCOMPARE(first.swingFrom(), QStringLiteral("top"));
+        QCOMPARE(second.swingFrom(), QStringLiteral("right"));
     }
 };
 

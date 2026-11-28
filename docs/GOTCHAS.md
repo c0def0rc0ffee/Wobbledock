@@ -181,3 +181,30 @@ Measurements behind them are in the work record, which is kept outside this repo
     current item. A key that item and its list have no use for travels up to the
     panel, which is where Escape, Tab, typing and Backspace are handled; so Escape
     works from everywhere.
+
+## Milestone 8: several docks
+
+55. **A reservation covers the whole edge, whatever the surface's width.** Seen on
+    28th November 2026: a plain surface on that edge is placed beyond the reserved
+    strip, and only a surface told to ignore reservations sits beside the reserving
+    one. So on a shared edge one dock carries the reservation and the rest are told
+    to ignore; `DockList::reservations` works out which.
+56. **One object owns the settings file.** `DockStore` reads it, watches it, and is
+    the only writer of the list of docks and of "start with the session". A dock's
+    settings object writes its own part and nothing else. Never make a second store
+    on the same file.
+57. **No settings object is destroyed before the store is.** A dock taken out of
+    use keeps its object, and gets the same one back if added again. Code may hold
+    a dock's settings without fear of a dead pointer, but must not assume the dock
+    is still in use: ask the store.
+58. **The heading `General` belongs to the settings library.** A part asked for
+    under that name is written as `[%General]`. The list of docks is in `[Docks]`.
+59. **The first dock's part is written afresh at every start, and always was.**
+    "Nothing new" for an old file means no new part and no new key, not no write.
+    A test holds the store to the same bytes as the version before several docks.
+60. **A second surface needs its screen from the layer shell library's own record**
+    (see 51), and each dock's window needs a screen follower of its own, which
+    `Surfaces` makes as the window's child.
+61. **Inside one timer, a name such as "restart" means that timer's own method.**
+    A probe stopped after its first step because of this. Name things so that the
+    clash cannot happen, and run a probe to its end before handing it over.

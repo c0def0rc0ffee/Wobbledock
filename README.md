@@ -4,7 +4,7 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain Plasma panel.
 
-Status: version 2.3.0, early. There is no release or package yet; you build it from source.
+Status: version 3.0.0, early. There is no release or package yet; you build it from source.
 
 <!-- Hero image: a short recording of the dock on the desktop goes here. -->
 
@@ -33,6 +33,7 @@ dev/run.sh
 - Drag an icon to reorder.
 - A right click menu and a settings window.
 - The top or the bottom edge, on the screen of your choice.
+- More than one dock, each with its own settings and its own pinned applications.
 - Three ways of sitting with windows: keep its own space, stay in front, or hide when not in use.
 - A background as solid or as faint as you like, and a choice of showing every running application or only the pinned ones.
 
@@ -48,6 +49,8 @@ dev/run.sh
 ## Settings
 
 Choose Settings from the right click menu; changes are saved as you make them. The same settings live in `~/.config/wobbledock/wobbledockrc`.
+
+To have another dock, choose Add a dock under Docks in the settings window. Each dock's right click menu opens that dock's own settings.
 
 If an autohiding dock will not come back, set `mode=reserve` in that file and save.
 

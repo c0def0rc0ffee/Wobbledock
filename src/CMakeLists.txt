@@ -6,8 +6,9 @@
 # wobbledockcore is the zoom curve, the autohide rules and the swing motion,
 # and has no Qt dependency at all.
 # wobbledocksettings is the settings file, the launcher list rules, the list
-# of applications for the start button's menu and the check for the desktop
-# having animations switched off, and needs Qt Core only. Neither needs a display, so the tests stay small and fast.
+# of applications for the start button's menu, the rules for having several
+# docks, and the check for the desktop having animations switched off, and
+# needs Qt Core only. Neither needs a display, so the tests stay small and fast.
 # The QML is compiled into the binary. The layer shell and task manager QML
 # modules are loaded from the system at run time and are not linked, which is
 # why CMake warns that those plugins "will not be linked".
@@ -18,7 +19,7 @@ target_include_directories(wobbledockcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Settings, the launcher list rules and the desktop animations check. Qt Core
 # only, no Qt Quick, so these are unit tested without a display as well.
 add_library(wobbledocksettings STATIC DockSettings.cpp DockSettings.h LauncherList.cpp LauncherList.h DesktopMotion.cpp DesktopMotion.h
-    AppList.cpp AppList.h)
+    AppList.cpp AppList.h DockList.cpp DockList.h DockStore.cpp DockStore.h)
 target_include_directories(wobbledocksettings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(wobbledocksettings PUBLIC Qt6::Core)
 
@@ -26,6 +27,7 @@ qt_add_executable(wobbledock
     main.cpp
     FrameMeter.cpp FrameMeter.h
     ScreenFollower.cpp ScreenFollower.h
+    Surfaces.cpp Surfaces.h
 )
 # ThemeIconProvider.cpp and .h are still in this folder but no longer built:
 # since phase 2 icons are drawn by IconItem, which also takes the icon objects
@@ -48,6 +50,7 @@ qt_add_qml_module(wobbledock
         AppListModel.cpp AppListModel.h
         SessionActions.cpp SessionActions.h
     QML_FILES
+        qml/Root.qml
         qml/Main.qml
         qml/Dock.qml
         qml/DockIcon.qml

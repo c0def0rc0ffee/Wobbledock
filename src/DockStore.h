@@ -1,0 +1,199 @@
+/**
+ * <summary>
+ * Owns the settings file when there can be several docks: knows which docks
+ * are in use, holds one settings object for each, and adds and removes them.
+ * </summary>
+ * <remarks>
+ * PLAN.md sections 19.8 and 19.9. The rules are DockList's, which is tested
+ * by itself; this class reads the file, keeps the objects in step with it,
+ * and is the only writer of the two things that belong to the program and not
+ * to a dock: the list of docks in use, and "start with the session" with its
+ * autostart entry.
+ *
+ * A file from before several docks has one part, "Dock", and no list. It is
+ * read as it stands and means one dock. Nothing new is written to it until a
+ * second dock is added, so a version from before can still read it. The first
+ * time such a file is met it is copied aside, once, and if that copy cannot
+ * be made nothing at all is written to the file by this run.
+ * </remarks>
+ */
+#pragma once
+
+#include "DockSettings.h"
+
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+class QFileSystemWatcher;
+
+/**
+ * <summary>The docks in use and what belongs to the program as a whole.</summary>
+ * <remarks>The settings objects it hands out are its children and are destroyed with it, or when their dock is removed.</remarks>
+ */
+class DockStore : public QObject
+{
+    Q_OBJECT
+
+    /** <summary>The settings objects of the docks in use, in order. For QML.</summary> */
+    Q_PROPERTY(QList<QObject *> docks READ dockObjects NOTIFY docksChanged)
+    /** <summary>Whether the program starts with the session. The program's, not any one dock's.</summary> */
+    Q_PROPERTY(bool startWithSession READ startWithSession WRITE setStartWithSession NOTIFY startWithSessionChanged)
+    /** <summary>False when the settings file could not be copied aside and so is not written by this run.</summary> */
+    Q_PROPERTY(bool writable READ writable CONSTANT)
+
+public:
+    /**
+     * <summary>Opens the settings file and makes a settings object for each dock in use.</summary>
+     * <param name="filePath">Where the settings file lives. Its folder is created if needed.</param>
+     * <param name="autostartPath">Where the autostart entry lives, or empty to leave session start alone entirely.</param>
+     * <param name="execPath">Absolute path of the program to start with the session. Only used with autostartPath.</param>
+     * <param name="parent">Usual QObject parent.</param>
+     * <remarks>A file that does not list its docks yet is copied aside first, as copyAsidePath says where.</remarks>
+     */
+    explicit DockStore(const QString &filePath, const QString &autostartPath = QString(), const QString &execPath = QString(),
+                       QObject *parent = nullptr);
+
+    /**
+     * <summary>Where a settings file is copied to before it is first written with several docks in mind.</summary>
+     * <param name="filePath">The settings file.</param>
+     * <returns>The same path with ".before-3.0.0" added.</returns>
+     */
+    static QString copyAsidePath(const QString &filePath);
+
+    /** <summary>The settings objects of the docks in use, in order.</summary> */
+    QList<DockSettings *> docks() const { return m_docks; }
+    /** <summary>The same objects, as QML takes them.</summary> */
+    QList<QObject *> dockObjects() const;
+    /** <summary>The names of the parts of the docks in use, in order.</summary> */
+    QStringList inUse() const;
+
+    bool startWithSession() const { return m_startWithSession; }
+    /**
+     * <summary>Turns starting with the session on or off, saves, and updates the autostart entry.</summary>
+     * <param name="start">True to start at login.</param>
+     */
+    void setStartWithSession(bool start);
+
+    bool writable() const { return m_writable; }
+
+    /**
+     * <summary>Adds a dock.</summary>
+     * <returns>The new dock's settings object, or null when the file may not be written.</returns>
+     * <remarks>
+     * A dock removed earlier comes back as it was, the lowest numbered
+     * first. Otherwise the dock is new: the defaults, nothing pinned, on the
+     * bottom edge of the desktop's first screen, or the top edge if a dock
+     * is already on that bottom edge.
+     * </remarks>
+     */
+    Q_INVOKABLE QObject *addDock();
+
+    /**
+     * <summary>Whether a dock may be removed: it is in use, it is not the only one, and the file may be written.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     */
+    Q_INVOKABLE bool mayRemove(QObject *dock) const;
+
+    /**
+     * <summary>Takes a dock out of use.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <returns>True when it was removed.</returns>
+     * <remarks>Its part of the file is left as it is, so that adding a dock later brings it back. The settings object is kept, out of use, for as long as the store lives, so that nothing holding it is left with a dead object; it is the same object that comes back if the dock is added again.</remarks>
+     */
+    Q_INVOKABLE bool removeDock(QObject *dock);
+
+    /**
+     * <summary>Records where a dock's surface really is and how deep the dock reaches, for working out reserved space.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <param name="screenName">The name of the screen the surface is on, as the desktop gives it.</param>
+     * <param name="depth">How far the dock reaches in from its edge, in pixels.</param>
+     * <remarks>Each dock's window calls this when it appears and whenever either value changes. The screen is the real one, so that a dock set to "the desktop's first screen" and a dock set to that screen by name count as sharing it.</remarks>
+     */
+    Q_INVOKABLE void setPlacement(QObject *dock, const QString &screenName, int depth);
+
+    /**
+     * <summary>Records how deep a dock reaches, without yet saying which screen its surface is on.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <param name="depth">How far the dock reaches in from its edge, in pixels.</param>
+     * <remarks>For a window that has been made but not yet put on its screen: until it reports from there, the screen its settings name stands in, which is right far more often than whatever screen the window happens to be made on.</remarks>
+     */
+    Q_INVOKABLE void setDepth(QObject *dock, int depth);
+
+    /**
+     * <summary>What a dock's surface is to be told about reserved space.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <returns>
+     * Above 0 to reserve that many pixels along its edge, 0 for a plain
+     * surface, -1 to ignore every reservation. Worked out for all the docks
+     * in use together (DockList::reservations), so that docks sharing an
+     * edge sit side by side. 0 for an object that is not a dock in use.
+     * </returns>
+     */
+    Q_INVOKABLE int zoneFor(QObject *dock) const;
+
+    /**
+     * <summary>Reads the file again: the list of docks, every dock in use, and "start with the session".</summary>
+     * <remarks>Used when the file is edited while the program runs. Reading back the program's own write changes nothing and announces nothing. If the file has gone, it is written again in full from what the program holds, so that a later change to one dock cannot leave the others out.</remarks>
+     */
+    void reload();
+
+    /**
+     * <summary>Starts watching the file so that edits made in an editor take effect at once.</summary>
+     * <remarks>Needs a running application object, which is why it is not done in the constructor.</remarks>
+     */
+    void watchFile();
+
+Q_SIGNALS:
+    /** <summary>A dock was added or removed.</summary> */
+    void docksChanged();
+    /** <summary>"Start with the session" changed.</summary> */
+    void startWithSessionChanged();
+    /** <summary>What some dock's surface is to be told about reserved space changed. Every surface asks again.</summary> */
+    void zonesChanged();
+
+private:
+    /**
+     * <summary>Gives the settings object for one part: the one kept from before if the dock was in use earlier in this run, else a new one.</summary>
+     * <param name="part">The dock's part of the file.</param>
+     * <returns>The object, which is this store's child. It is not put in the list of docks in use; the caller does that.</returns>
+     */
+    DockSettings *make(const QString &part);
+    /**
+     * <summary>Writes the list of docks in use.</summary>
+     * <returns>False when the file could not be written.</returns>
+     * <remarks>Not written when it is the one dock a file without a list already means and the file has no list: such a file stays as an older version wrote it.</remarks>
+     */
+    bool writeList();
+    /** <summary>The names of every part the file holds.</summary> */
+    QStringList partsInFile() const;
+    /** <summary>Writes every dock in use, the list and "start with the session" to a file that has gone missing.</summary> */
+    void writeEverything();
+    /** <summary>Works the reserved space out again for every dock in use, and announces it if any answer changed.</summary> */
+    void workOutZones();
+
+    /** <summary>The settings file.</summary> */
+    QString m_filePath;
+    /** <summary>Where the autostart entry lives; empty to leave session start alone.</summary> */
+    QString m_autostartPath;
+    /** <summary>The program the autostart entry starts.</summary> */
+    QString m_execPath;
+    /** <summary>Watches the file and its folder once watchFile() has been called.</summary> */
+    QFileSystemWatcher *m_watcher = nullptr;
+    /** <summary>The docks in use, in the order the file lists them. Children of this store.</summary> */
+    QList<DockSettings *> m_docks;
+    /** <summary>Every settings object made in this run, in use or not. None is destroyed before the store is, so a pointer to one never goes dead.</summary> */
+    QList<DockSettings *> m_made;
+    /** <summary>The screen each dock's surface is really on, by the dock's part, as its window last reported.</summary> */
+    QHash<QString, QString> m_screens;
+    /** <summary>How deep each dock reaches in from its edge, by the dock's part, as its window last reported.</summary> */
+    QHash<QString, int> m_depths;
+    /** <summary>What each dock's surface is told about reserved space, by the dock's part.</summary> */
+    QHash<QString, int> m_zones;
+    /** <summary>Whether the program starts with the session.</summary> */
+    bool m_startWithSession = true;
+    /** <summary>False when the file could not be copied aside; nothing is then ever written by this run.</summary> */
+    bool m_writable = true;
+};

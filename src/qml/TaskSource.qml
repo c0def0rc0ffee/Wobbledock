@@ -9,7 +9,9 @@
  * only this file changes (PLAN.md section 5.4). The model is configured
  * explicitly and never left on its defaults: grouped by application, in
  * manual order, launchers kept in place when their application starts, and
- * no filtering by desktop, activity or screen. The window list only arrives
+ * no filtering by desktop or activity. Which running applications show is
+ * the dock's own choice of three (PLAN.md section 19.9): none, those on the
+ * dock's own screen, or all. The window list only arrives
  * if KWin has matched this program to its launcher entry (section 5.5);
  * without that the model holds launchers only and nothing shows as running.
  * Rows are numbered from 0 in the order the dock shows them. When running
@@ -219,7 +221,7 @@ Item {
     PinnedFilter {
         id: shownRows
         sourceModel: tasks
-        pinnedOnly: !source.settings.showRunning
+        pinnedOnly: source.settings.running === "none"
     }
 
     TaskManager.TasksModel {
@@ -230,7 +232,10 @@ Item {
         launchInPlace: true
         filterByVirtualDesktop: false
         filterByActivity: false
-        filterByScreen: false
+        // "screen": only the windows on the screen this dock is on. The
+        // model is told that screen by its place on the desktop.
+        filterByScreen: source.settings.running === "screen"
+        screenGeometry: Qt.rect(source.Screen.virtualX, source.Screen.virtualY, source.Screen.width, source.Screen.height)
         // launcherList is not bound here. It is handed over once in
         // Component.onCompleted above and is the model's to change after that.
     }

@@ -80,6 +80,7 @@ before a release depends on it.
 - [ ] Raising the lean above the limit carries the limit up, seen happening in the settings file. (The owner's file ended with the two equal on 26/11/2026, which fits, but nobody watched it change.)
 - [ ] Leaning over a neighbour looks right.
 - [ ] The swing on a top dock.
+- [x] "Icons swing from": the choices tried on a top dock and a bottom dock, and one dock's choice leaving another dock's alone. 28/11/2026, on the owner's word; the settings file showed each dock with its own choice.
 - [ ] Coming down onto an icon from above pushes nothing until the pointer moves sideways.
 - [ ] A pointer trembling on the boundary between two icons does not push both repeatedly.
 - [ ] Zoom off with swing on; both off.
@@ -170,6 +171,21 @@ With a keyboard only, after opening the menu with the pointer.
 - [ ] Tab from the applications reaches Restart, with a white outline; Right moves to Shut Down; Tab again goes on to the groups; Shift and Tab go the other way round.
 - [ ] On an outlined power button, a typed letter goes to the search and the outline leaves the button; Space does nothing; only Enter asks.
 - [ ] The two buttons are not shown on a desktop without the log out service.
+
+## Several docks
+
+- [x] With one dock, everything is as it was before there could be several, and the settings file is unchanged byte for byte. 28/11/2026: the file by comparison, the look on the owner's word.
+- [x] A second dock listed in the settings file appears, on its own edge, with its own pinned applications, size and start button. 28/11/2026, by the owner, from a scratch copy of the settings.
+- [x] "Add a dock" in the settings window adds a dock, and the settings window opens on it. 28/11/2026, on the owner's word, the dock added being one removed earlier that came back; a wholly new, empty dock has not been seen by a person.
+- [ ] "Remove this dock" takes the dock away; "Add a dock" then brings it back as it was, pinned applications included.
+- [x] The box at the top of the settings window, with the button beside it, goes to another dock's settings, and the title says which dock. 28/11/2026, on the owner's word.
+- [ ] The only dock cannot be removed.
+- [ ] Running applications: "Show all", "Show those on this screen" and "Show none" each do what they say, per dock.
+- [ ] Two docks on one edge sit side by side when one keeps its own space. Needs the slider for where a dock sits, which comes next.
+- [ ] A dock on each of two screens, each showing only its own screen's running applications.
+- [ ] "Start when I log in" switched in one dock's settings shows the same in every dock's.
+- Known limit: adding or removing a dock makes every dock's window again, so all of them blink once.
+- Known limit: where a Plasma panel shares an edge with docks of which one keeps its own space, the docks beside the reserving one sit over the panel.
 
 ## Icon
 

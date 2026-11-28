@@ -22,6 +22,13 @@
  *
  * The window must not be given the dock as its parent window: the dock is a
  * layer shell surface, which an ordinary window cannot be attached to.
+ *
+ * Since there can be several docks, the window is for one of them and says
+ * which. Its first part, "Docks", has a box for choosing another dock and a
+ * button that shows that dock's own settings in place of these, and buttons
+ * to add a dock and to remove this one; those three are asked for by signal
+ * and carried out by whoever owns the docks. Running applications are a box
+ * of three choices, and which side icons swing from a box of five.
  * </remarks>
  */
 import QtQuick
@@ -34,6 +41,21 @@ ApplicationWindow {
 
     /** <summary>The settings object shared with the dock.</summary> */
     required property QtObject settings
+    /** <summary>The settings store: the docks in use, and whether the settings file may be written. Used by the "Docks" part of the window.</summary> */
+    required property QtObject store
+    /** <summary>Where this window's dock is in the store's list, from 0; -1 if it is no longer there.</summary> */
+    readonly property int dockIndex: store.docks.indexOf(settings)
+
+    /** <summary>The user chose "Add a dock". Whoever owns the docks adds one and shows its settings.</summary> */
+    signal addDockRequested
+    /** <summary>The user chose "Remove this dock". Whoever owns the docks takes this window's dock out of use.</summary> */
+    signal removeDockRequested
+    /**
+     * <summary>The user chose another dock in the box. Whoever owns the docks shows that dock's settings in place of these.</summary>
+     * <param name="index">The chosen dock's place in the store's list, from 0.</param>
+     */
+    signal otherDockRequested(int index)
+
     /**
      * <summary>Whether the desktop has animations switched off.</summary>
      * <remarks>
@@ -49,7 +71,8 @@ ApplicationWindow {
     /** <summary>The item holding everything the window shows, for the test option that saves a picture of it.</summary> */
     readonly property Item pictureTarget: scroll
 
-    title: qsTr("Wobbledock Settings")
+    // Says which dock it is for once there is more than one.
+    title: store.docks.length > 1 ? qsTr("Wobbledock Settings, dock %1").arg(settings.number) : qsTr("Wobbledock Settings")
     width: 560
     // As tall as its contents need, up to 900 pixels; beyond that, and on any
     // screen too short for it, the contents scroll.
@@ -171,6 +194,120 @@ ApplicationWindow {
                 Layout.fillWidth: true
             }
 
+            // Said plainly and first when it applies, since nothing below
+            // will be kept. Marked as an alert so that a screen reader says
+            // it without being taken to it.
+            Label {
+                id: savingNote
+                visible: !win.store.writable
+                text: qsTr("The settings file could not be copied aside, so nothing is being saved this time. Changes made here last until the dock closes.")
+                wrapMode: Text.WordWrap
+                font.bold: true
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+                Layout.fillWidth: true
+            }
+
+            // Which dock this window is for, the way to another dock's
+            // settings, and adding and removing docks.
+            GroupBox {
+                title: qsTr("Docks")
+                Layout.fillWidth: true
+
+                // The parts of the group, one under another.
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    // The dock chooser with its label and its button.
+                    RowLayout {
+                        spacing: 12
+                        Layout.fillWidth: true
+
+                        // Says what the box beside it shows.
+                        Label {
+                            text: qsTr("These settings are for:")
+                            wrapMode: Text.WordWrap
+                            Layout.maximumWidth: win.width / 3
+                        }
+                        // Only chooses. Arrow keys change a closed box's value
+                        // at every press, so acting on the value here would
+                        // swap windows under someone who was only looking at
+                        // what the box holds. The button beside it acts.
+                        ComboBox {
+                            id: dockBox
+                            Layout.fillWidth: true
+                            Accessible.name: qsTr("Dock these settings are for")
+                            // When nothing is being saved, the warning at the
+                            // top of the window travels with the control the
+                            // keyboard starts on, so that it is heard.
+                            Accessible.description: (win.store.writable ? "" : savingNote.text + " ") + qsTr("Choose another dock here, then use the button beside this box to show its settings.")
+                            /** <summary>The first control takes the keyboard when the window opens, so Tab starts from the top and the dock the window is for is what gets read.</summary> */
+                            Component.onCompleted: forceActiveFocus()
+                            model: win.store.docks.map(d => qsTr("Dock %1").arg(d.number))
+                            currentIndex: win.dockIndex
+                        }
+                        // Shows the chosen dock's own settings in place of
+                        // these; nothing in this window is pointed elsewhere.
+                        Button {
+                            text: qsTr("Show that dock's settings")
+                            enabled: dockBox.currentIndex >= 0 && dockBox.currentIndex !== win.dockIndex
+                            Accessible.description: qsTr("Closes these settings and opens the settings of the dock chosen in the box.")
+                            onClicked: win.otherDockRequested(dockBox.currentIndex)
+                        }
+                    }
+
+                    // Adding and removing.
+                    RowLayout {
+                        spacing: 12
+                        Layout.fillWidth: true
+
+                        // Asks whoever owns the docks for one more.
+                        Button {
+                            text: qsTr("Add a dock")
+                            enabled: win.store.writable
+                            Accessible.description: qsTr("Adds a dock, closes these settings and opens the new dock's. A dock removed earlier comes back as it was; otherwise a new, empty dock appears on an edge without one.")
+                            onClicked: win.addDockRequested()
+                        }
+                        // Asks for this window's dock to be taken out of use.
+                        Button {
+                            text: qsTr("Remove this dock")
+                            enabled: win.store.writable && win.store.docks.length > 1
+                            Accessible.description: qsTr("Takes this dock away and closes these settings. Its settings and pinned applications are kept, and adding a dock later brings it back as it was.")
+                            onClicked: win.removeDockRequested()
+                        }
+                    }
+
+                    // Why the dock cannot be removed, when it cannot. A
+                    // greyed out button is passed over by the Tab key, so the
+                    // reason has to be somewhere the keyboard can reach.
+                    Label {
+                        visible: win.store.writable && win.store.docks.length <= 1
+                        text: qsTr("This is the only dock, so it cannot be removed.")
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                    // Why neither button can be used, when nothing is being
+                    // saved: a dock added or removed would not last.
+                    Label {
+                        visible: !win.store.writable
+                        text: qsTr("Docks cannot be added or removed while nothing is being saved.")
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    // In plain view, not in a tooltip, so it is there for
+                    // someone using the keyboard as well. Read by a screen
+                    // reader too: that each dock has its own settings is said
+                    // nowhere else.
+                    Label {
+                        text: qsTr("Each dock has its own settings and its own pinned applications. Removing a dock keeps them; adding a dock brings back the one removed, or makes a new empty one if there is none.")
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+            }
+
             GroupBox {
                 title: qsTr("Where the dock sits")
                 Layout.fillWidth: true
@@ -197,12 +334,7 @@ ApplicationWindow {
                         // Set again whenever the choices or the setting change,
                         // because a new model resets the box to its first entry.
                         onModelChanged: currentIndex = Math.max(0, indexOfValue(win.settings.screen))
-                        Component.onCompleted: {
-                            currentIndex = Math.max(0, indexOfValue(win.settings.screen));
-                            // The first control takes the keyboard when the
-                            // window opens, so Tab starts from the top.
-                            forceActiveFocus();
-                        }
+                        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(win.settings.screen))
                         onActivated: win.settings.screen = currentValue
                     }
 
@@ -299,26 +431,42 @@ ApplicationWindow {
                         }
                     }
 
-                    // Off: only pinned applications have icons. A pinned one
-                    // that is running keeps its icon and its mark.
-                    CheckBox {
-                        id: runningBox
-                        text: qsTr("Show running applications that are not pinned")
-                        Accessible.description: qsTr("When off, only pinned applications have icons. A pinned application that is running keeps its icon and its mark. An application can then only be pinned by dragging it onto the dock.")
+                    // Which running applications that are not pinned get an
+                    // icon. A pinned one that is running always keeps its icon
+                    // and its mark.
+                    RowLayout {
+                        spacing: 12
                         Layout.topMargin: 6
-                        checked: win.settings.showRunning
-                        onToggled: win.settings.showRunning = checked
+                        Layout.fillWidth: true
+
+                        // Says what the box beside it chooses.
+                        Label {
+                            text: qsTr("Running applications that are not pinned:")
+                            wrapMode: Text.WordWrap
+                            Layout.maximumWidth: win.width / 2
+                        }
+                        ComboBox {
+                            id: runningBox
+                            /** <summary>The three choices, in the order shown, by the names the settings use.</summary> */
+                            readonly property var choices: ["all", "screen", "none"]
+
+                            Layout.fillWidth: true
+                            Accessible.name: qsTr("Running applications that are not pinned")
+                            Accessible.description: qsTr("Show all of them, only those on this dock's screen, or none. With none, an application can only be pinned by dragging it onto the dock.")
+                            model: [qsTr("Show all"), qsTr("Show those on this screen"), qsTr("Show none")]
+                            currentIndex: Math.max(0, choices.indexOf(win.settings.running))
+                            onActivated: index => win.settings.running = choices[index]
+                        }
                     }
                     // In plain view, not in a tooltip, so it is there for
                     // someone using the keyboard as well.
                     Label {
-                        text: qsTr("When this is off, an application can only be pinned by dragging it onto the dock.")
+                        text: qsTr("With none, an application can only be pinned by dragging it onto the dock.")
                         wrapMode: Text.WordWrap
-                        // Already given to a screen reader as the tick box's
+                        // Already given to a screen reader as the box's
                         // description; without this it would be spoken twice.
                         Accessible.ignored: true
                         Layout.fillWidth: true
-                        Layout.leftMargin: 30
                     }
                 }
             }
@@ -593,6 +741,32 @@ ApplicationWindow {
                         Accessible.ignored: true
                         Layout.minimumWidth: 110
                     }
+
+                    // Says what the box beside it chooses.
+                    Label {
+                        text: qsTr("Icons swing from:")
+                        wrapMode: Text.WordWrap
+                        enabled: win.swingUsable
+                        Layout.maximumWidth: win.width / 3
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    }
+                    // Which side of an icon stays put while it swings. The
+                    // first choice is how every dock swung before this was a
+                    // setting, and follows the dock if it is moved.
+                    ComboBox {
+                        id: swingFromBox
+                        /** <summary>The five choices, in the order shown, by the names the settings use.</summary> */
+                        readonly property var choices: ["edge", "top", "bottom", "left", "right"]
+
+                        Layout.fillWidth: true
+                        Layout.columnSpan: 2
+                        enabled: win.swingUsable
+                        Accessible.name: qsTr("Icons swing from")
+                        Accessible.description: qsTr("The side of an icon that stays put while it swings. The screen edge is the side nearest the edge of the screen the dock is on, and follows the dock if it is moved. Swinging from the left or the right leans less, most of all with large icons, so that icons stay on the screen.")
+                        model: [qsTr("The screen edge"), qsTr("The top"), qsTr("The bottom"), qsTr("The left"), qsTr("The right")]
+                        currentIndex: Math.max(0, choices.indexOf(win.settings.swingFrom))
+                        onActivated: index => win.settings.swingFrom = choices[index]
+                    }
                 }
             }
 
@@ -721,7 +895,7 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing. Your pinned applications are not changed.")
+                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications are not changed.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true
@@ -759,10 +933,13 @@ ApplicationWindow {
         function onBackgroundOpacityChanged() {
             opacitySlider.value = win.settings.backgroundOpacity;
         }
-        // A tick box stops following its binding once it has been clicked,
-        // just as a slider does once dragged.
-        function onShowRunningChanged() {
-            runningBox.checked = win.settings.showRunning;
+        /** <summary>Puts the running applications box right. A box stops following its binding once a choice has been made in it, just as a slider does once dragged.</summary> */
+        function onRunningChanged() {
+            runningBox.currentIndex = Math.max(0, runningBox.choices.indexOf(win.settings.running));
+        }
+        /** <summary>Puts the "Icons swing from" box right, for the same reason.</summary> */
+        function onSwingFromChanged() {
+            swingFromBox.currentIndex = Math.max(0, swingFromBox.choices.indexOf(win.settings.swingFrom));
         }
         function onShowStartButtonChanged() {
             startBox.checked = win.settings.showStartButton;

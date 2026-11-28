@@ -6,7 +6,7 @@ The settings window is built to be worked from the keyboard alone once it is ope
 
 ## The settings file
 
-The settings live in a plain text file, `~/.config/wobbledock/wobbledockrc`, in one group, `[Dock]`. The dock writes it every time it starts, so a missing or out of range value is put right where you can see it.
+The settings live in a plain text file, `~/.config/wobbledock/wobbledockrc`, in one group for each dock: `[Dock]` for the first, `[Dock2]` for the second, and so on (see "More than one dock" below). The dock writes it every time it starts, so a missing or out of range value is put right where you can see it.
 
 Edits to the file are read while the dock runs, whether or not the settings window is open. This is covered by unit tests but not yet checked by hand.
 
@@ -26,9 +26,24 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `swingPeriod` | How long one full swing takes, in milliseconds | 300 to 2000 | 700 |
 | `swingDamping` | How soon a swing settles; lower keeps going longer | 0.02 to 0.6 | 0.18 |
 | `swingLimit` | The most an icon may ever lean, in degrees. Settings file only | `swingLean` to 45 | 16 |
+| `swingFrom` | Which side of an icon stays put while it swings. `edge` is the side nearest the dock's screen edge, and follows the dock if it is moved | `edge`, `top`, `bottom`, `left`, `right` | `edge` |
 | `backgroundOpacity` | How solid the strip behind the icons is, in per cent. At 0 it is not drawn. The icons are not affected | 0 to 100, whole numbers | 72 |
 | `showStartButton` | A start button at the left end of the dock | yes or no | yes |
-| `showRunning` | Give an icon to applications that are running but not pinned. Pinned ones always have one | yes or no | yes |
+| `showRunning` | Which applications that are running but not pinned get an icon. Pinned ones always have one | yes for all of them, `screen` for those on the dock's own screen, no for none | yes for the first dock, `screen` for any other |
+
+## More than one dock
+
+There can be several docks. Each has every setting above as its own, in a part of the file of its own: `[Dock]` for the first, `[Dock2]`, `[Dock3]` and so on for the rest. A part headed `[Docks]` lists the ones in use, in order:
+
+```
+[Docks]
+inUse=Dock, Dock2
+```
+
+- A file with no `[Docks]` part means one dock, `[Dock]`, which is how every file was before there could be several.
+- Docks are added and removed in the settings window, under "Docks". Removing a dock takes it out of the list and leaves its part in the file, so adding a dock later brings it back as it was.
+- `startWithSession` belongs to the program, not to a dock. It is kept in `[Dock]`, where it always was.
+- The first time a file from before several docks is opened, it is copied beside itself as `wobbledockrc.before-3.0.0`. That copy is made once and never written again.
 
 ## How values are read
 
@@ -43,6 +58,8 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 
 Zoom and swing are independent: either, both or neither may be on. With zoom off the icons stay one size, and `maxSize` and `spread` are kept but not used.
 
+Icons swing from the side nearest the dock's screen edge unless you choose another under "Icons swing from". Swinging from the left or the right side leans less than the other choices, most of all with large icons: an icon is never allowed to lean past the edge of the screen, and pivoted on its side it reaches further.
+
 If animations are switched off for the whole desktop (System Settings, animation speed at Instant), the swing is meant not to run, whatever `swing` says, and your setting is kept for when they are switched back on. The settings window then greys out the swing switch and says why. Wobbledock reads this from Plasma's own settings when it starts and each time the settings window opens, so a change made while the dock runs is picked up the next time Settings is opened.
 
 ## The three modes
@@ -55,7 +72,7 @@ If animations are switched off for the whole desktop (System Settings, animation
 
 ## Defaults
 
-Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing. Your pinned applications are not changed.
+Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications are not changed.
 
 ## Starting at login
 

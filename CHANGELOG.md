@@ -2,6 +2,15 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.0.0, 28/11/2026
+
+- More than one dock. Add and remove docks under "Docks" in the settings window. Each dock has its own edge, screen, size, zoom, swing, background, pinned applications and start button.
+- Removing a dock keeps its settings and pinned applications; adding a dock brings it back as it was.
+- Running applications that are not pinned are now a choice of three for each dock: show all, show those on the dock's own screen, or show none. A new dock starts on "this screen".
+- Your existing dock is the first dock and is unchanged. The first time this version opens your settings file it copies it beside itself as `wobbledockrc.before-3.0.0`.
+- A choice, for each dock, of which side of an icon stays put while it swings: the screen edge as before, or the top, bottom, left or right. Under Swing in the settings window.
+- Docks that share an edge of a screen both sit in the middle of it for now. A setting for where a dock sits along its edge is to follow.
+
 ## 2.3.0, 28/11/2026
 
 - Type to search in the menu of applications. Start typing with the menu open and it lists what matches, best first. It looks at names, at what kind of application something is, and at its keywords, so "browser" finds your browser whatever it is called.

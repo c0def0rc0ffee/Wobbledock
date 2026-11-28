@@ -4,6 +4,7 @@
  */
 #include "DockSettings.h"
 
+#include "DockList.h"
 #include "LauncherList.h"
 
 #include <QDir>
@@ -68,10 +69,35 @@ bool cleanYesNo(const QString &raw, bool fallback)
     return fallback;
 }
 
+/**
+ * <summary>Reads the choice of running applications, by the file's rule or by a choice's own name.</summary>
+ * <param name="raw">The value as read from the file or as passed to the setter.</param>
+ * <param name="fallback">What to return for an empty or unknown value.</param>
+ * <returns>"all", "none" or "screen".</returns>
+ * <remarks>
+ * The rule for the file (DockList::runningChoice) knows the yes and no words
+ * and "screen". The program itself and a person editing the file may also
+ * write "all" and "none", which are the names the choices go by everywhere
+ * else, so those two are taken here first.
+ * </remarks>
+ */
+QString runningFrom(const QString &raw, const QString &fallback)
+{
+    const QString folded = raw.trimmed().toLower();
+    if (folded == QLatin1String("all") || folded == QLatin1String("none")) {
+        return folded;
+    }
+    return DockList::runningChoice(raw, fallback);
+}
+
 // For both lists the first entry is the default, which is what cleanChoice
 // falls back to.
 const QStringList modeChoices{QStringLiteral("reserve"), QStringLiteral("front"), QStringLiteral("autohide")};
 const QStringList edgeChoices{QStringLiteral("bottom"), QStringLiteral("top")};
+// Which side of an icon stays put while it swings. "edge" is the side nearest
+// the dock's screen edge, whichever that is.
+const QStringList swingFromChoices{QStringLiteral("edge"), QStringLiteral("top"), QStringLiteral("bottom"), QStringLiteral("left"),
+                                   QStringLiteral("right")};
 
 } // namespace
 
@@ -91,6 +117,30 @@ DockSettings::DockSettings(const QString &filePath, const QString &autostartPath
     // or missing values is put right where its owner can see it.
     save();
     applyAutostart();
+}
+
+DockSettings::DockSettings(const QString &filePath, const QString &part, bool writable, QObject *parent)
+    : QObject(parent)
+    , m_filePath(filePath)
+    , m_group(part)
+    , m_owned(true)
+    , m_writable(writable)
+{
+    const bool first = part == groupName;
+    // The first dock starts as it always has. Any other starts with nothing
+    // pinned and with the running applications of its own screen.
+    m_launchers = first ? LauncherList::defaults() : QStringList();
+    m_runningDefault = first ? QStringLiteral("all") : QStringLiteral("screen");
+    m_running = m_runningDefault;
+    if (QFileInfo::exists(m_filePath) && QSettings(m_filePath, QSettings::IniFormat).childGroups().contains(m_group)) {
+        reload();
+    }
+    save();
+}
+
+int DockSettings::number() const
+{
+    return DockList::number(m_group);
 }
 
 QString DockSettings::defaultFilePath()
@@ -127,25 +177,28 @@ void DockSettings::reload()
     // clock (a few milliseconds) is therefore read back as the old content.
     // No person saves twice that fast; a test can, and
     // tests/tst_docksettings_watch.cpp waits between saves for this reason.
-    settings.beginGroup(groupName);
+    settings.beginGroup(m_group);
 
     // A missing key means "never set", which gets the defaults. A key that is
-    // present but empty means the user has unpinned everything.
+    // present but empty means the user has unpinned everything. Only the
+    // first dock has pinned applications by default.
     const QStringList launchers = settings.contains(QStringLiteral("launchers"))
         ? LauncherList::sanitise(settings.value(QStringLiteral("launchers")).toStringList())
-        : LauncherList::defaults();
+        : (m_group == groupName ? LauncherList::defaults() : QStringList());
     const qreal base = std::clamp(readNumber(settings, QStringLiteral("baseSize"), defaultBase), minimumBase, maximumBase);
     const qreal max = std::clamp(readNumber(settings, QStringLiteral("maxSize"), defaultMax), base, maximumMax);
     const qreal spread = std::clamp(readNumber(settings, QStringLiteral("spread"), defaultSpread), minimumSpread, maximumSpread);
-    const bool start = settings.value(QStringLiteral("startWithSession"), true).toBool();
+    // A dock that belongs to a store leaves this key to the store.
+    const bool start = m_owned ? m_startWithSession : settings.value(QStringLiteral("startWithSession"), true).toBool();
     const QString mode = cleanChoice(settings.value(QStringLiteral("mode")).toString(), modeChoices);
     const QString edge = cleanChoice(settings.value(QStringLiteral("edge")).toString(), edgeChoices);
     const QString screen = settings.value(QStringLiteral("screen")).toString().trimmed();
     const bool swing = cleanYesNo(settings.value(QStringLiteral("swing")).toString(), true);
+    const QString swingFrom = cleanChoice(settings.value(QStringLiteral("swingFrom")).toString(), swingFromChoices);
     const bool zoom = cleanYesNo(settings.value(QStringLiteral("zoom")).toString(), true);
     const qreal opacity = std::clamp(std::round(readNumber(settings, QStringLiteral("backgroundOpacity"), defaultBackgroundOpacity)),
                                      minimumBackgroundOpacity, maximumBackgroundOpacity);
-    const bool showRunning = cleanYesNo(settings.value(QStringLiteral("showRunning")).toString(), true);
+    const QString running = runningFrom(settings.value(QStringLiteral("showRunning")).toString(), m_runningDefault);
     const bool showStartButton = cleanYesNo(settings.value(QStringLiteral("showStartButton")).toString(), true);
     const qreal lean = std::clamp(readNumber(settings, QStringLiteral("swingLean"), defaultSwingLean), minimumSwingLean, maximumSwingLean);
     const qreal period =
@@ -192,6 +245,10 @@ void DockSettings::reload()
         m_swing = swing;
         Q_EMIT swingChanged();
     }
+    if (swingFrom != m_swingFrom) {
+        m_swingFrom = swingFrom;
+        Q_EMIT swingFromChanged();
+    }
     if (zoom != m_zoom) {
         m_zoom = zoom;
         Q_EMIT zoomChanged();
@@ -200,9 +257,13 @@ void DockSettings::reload()
         m_backgroundOpacity = opacity;
         Q_EMIT backgroundOpacityChanged();
     }
-    if (showRunning != m_showRunning) {
-        m_showRunning = showRunning;
-        Q_EMIT showRunningChanged();
+    if (running != m_running) {
+        const bool shown = showRunning();
+        m_running = running;
+        Q_EMIT runningChanged();
+        if (shown != showRunning()) {
+            Q_EMIT showRunningChanged();
+        }
     }
     if (showStartButton != m_showStartButton) {
         m_showStartButton = showStartButton;
@@ -365,6 +426,17 @@ void DockSettings::setSwing(bool swing)
     Q_EMIT swingChanged();
 }
 
+void DockSettings::setSwingFrom(const QString &side)
+{
+    const QString clean = cleanChoice(side, swingFromChoices);
+    if (clean == m_swingFrom) {
+        return;
+    }
+    m_swingFrom = clean;
+    save();
+    Q_EMIT swingFromChanged();
+}
+
 void DockSettings::setZoom(bool zoom)
 {
     if (zoom == m_zoom) {
@@ -389,12 +461,26 @@ void DockSettings::setBackgroundOpacity(qreal percent)
 
 void DockSettings::setShowRunning(bool show)
 {
-    if (show == m_showRunning) {
+    if (show == showRunning()) {
         return;
     }
-    m_showRunning = show;
+    // Switched on from off, a dock goes back to the choice it starts with.
+    setRunning(show ? m_runningDefault : QStringLiteral("none"));
+}
+
+void DockSettings::setRunning(const QString &choice)
+{
+    const QString clean = runningFrom(choice, m_running);
+    if (clean == m_running) {
+        return;
+    }
+    const bool shown = showRunning();
+    m_running = clean;
     save();
-    Q_EMIT showRunningChanged();
+    Q_EMIT runningChanged();
+    if (shown != showRunning()) {
+        Q_EMIT showRunningChanged();
+    }
 }
 
 void DockSettings::setShowStartButton(bool show)
@@ -471,9 +557,10 @@ void DockSettings::resetSizesAndPlacement()
     setScreen(QString());
     setMode(modeChoices.constFirst());
     setSwing(true);
+    setSwingFrom(swingFromChoices.constFirst());
     setZoom(true);
     setBackgroundOpacity(defaultBackgroundOpacity);
-    setShowRunning(true);
+    setRunning(m_runningDefault);
     setShowStartButton(true);
     // Lean before limit, for the same reason as base before max: with a large
     // lean still in place the default limit would be refused.
@@ -485,20 +572,32 @@ void DockSettings::resetSizesAndPlacement()
 
 void DockSettings::save() const
 {
+    if (!m_writable) {
+        return;
+    }
     QSettings settings(m_filePath, QSettings::IniFormat);
-    settings.beginGroup(groupName);
+    settings.beginGroup(m_group);
     settings.setValue(QStringLiteral("launchers"), m_launchers);
     settings.setValue(QStringLiteral("baseSize"), m_base);
     settings.setValue(QStringLiteral("maxSize"), m_max);
     settings.setValue(QStringLiteral("spread"), m_spread);
-    settings.setValue(QStringLiteral("startWithSession"), m_startWithSession);
+    if (!m_owned) {
+        settings.setValue(QStringLiteral("startWithSession"), m_startWithSession);
+    }
     settings.setValue(QStringLiteral("mode"), m_mode);
     settings.setValue(QStringLiteral("edge"), m_edge);
     settings.setValue(QStringLiteral("screen"), m_screen);
     settings.setValue(QStringLiteral("swing"), m_swing);
+    settings.setValue(QStringLiteral("swingFrom"), m_swingFrom);
     settings.setValue(QStringLiteral("zoom"), m_zoom);
     settings.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
-    settings.setValue(QStringLiteral("showRunning"), m_showRunning);
+    // Written as the older yes or no where it can be, so that a version from
+    // before the third choice reads the file as it always did.
+    if (m_running == QLatin1String("screen")) {
+        settings.setValue(QStringLiteral("showRunning"), m_running);
+    } else {
+        settings.setValue(QStringLiteral("showRunning"), m_running == QLatin1String("all"));
+    }
     settings.setValue(QStringLiteral("showStartButton"), m_showStartButton);
     settings.setValue(QStringLiteral("swingLean"), m_swingLean);
     settings.setValue(QStringLiteral("swingPeriod"), m_swingPeriod);
@@ -506,19 +605,34 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("swingLimit"), m_swingLimit);
     settings.endGroup();
     settings.sync();
+    // Said once and not at every save: a file that cannot be written stays so.
+    // Only a failure to write counts. A file with a line the library could
+    // not make sense of is still read and written, as it always was.
+    if (settings.status() == QSettings::AccessError && !m_saveFailed) {
+        m_saveFailed = true;
+        qWarning("wobbledock: the settings could not be saved; changes will be lost when the dock closes");
+    }
 }
 
 void DockSettings::applyAutostart() const
 {
-    if (m_autostartPath.isEmpty() || m_execPath.isEmpty()) {
+    if (m_owned) {
+        return;
+    }
+    writeAutostart(m_autostartPath, m_execPath, m_startWithSession);
+}
+
+void DockSettings::writeAutostart(const QString &autostartPath, const QString &execPath, bool start)
+{
+    if (autostartPath.isEmpty() || execPath.isEmpty()) {
         return;
     }
     // Nothing to switch off if the entry was never written.
-    if (!m_startWithSession && !QFileInfo::exists(m_autostartPath)) {
+    if (!start && !QFileInfo::exists(autostartPath)) {
         return;
     }
-    QDir().mkpath(QFileInfo(m_autostartPath).absolutePath());
-    QFile file(m_autostartPath);
+    QDir().mkpath(QFileInfo(autostartPath).absolutePath());
+    QFile file(autostartPath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
         qWarning("wobbledock: could not write the session start entry");
         return;
@@ -529,7 +643,7 @@ void DockSettings::applyAutostart() const
     out << "[Desktop Entry]\n"
         << "Type=Application\n"
         << "Name=Wobbledock\n"
-        << "Exec=" << m_execPath << "\n"
+        << "Exec=" << execPath << "\n"
         << "X-KDE-autostart-phase=1\n"
-        << "Hidden=" << (m_startWithSession ? "false" : "true") << "\n";
+        << "Hidden=" << (start ? "false" : "true") << "\n";
 }

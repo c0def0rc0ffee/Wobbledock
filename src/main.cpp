@@ -1,14 +1,14 @@
 /**
  * <summary>
- * Entry point of Wobbledock: starts Qt, reads the command line, loads the
- * dock surface, hands its window to the screen follower and, when asked,
- * measures it.
+ * Entry point of Wobbledock: starts Qt, reads the command line, opens the
+ * settings, loads the docks and, when asked, measures the first of them.
  * </summary>
  * <remarks>
- * Starts at most one dock per session. On the first start under the present
- * name it copies the user's settings across from where they lived under the
- * product's earlier name. It then loads the settings file and keeps watching
- * it. It asks the desktop for the application icon by name, for the settings
+ * Runs at most once per session, however many docks it shows. On the first
+ * start under the present name it copies the user's settings across from where they lived under the
+ * product's earlier name. It then hands the settings file to a store, which
+ * owns it, watches it and knows which docks are in use, and loads Root, which
+ * makes one window for each of them. It asks the desktop for the application icon by name, for the settings
  * window's title bar; showing that icon needs Qt's SVG image plugin, which
  * is why the package depends on it. Eight options exist only for measuring and testing and are
  * harmless otherwise: "demo-sweep" moves a pretend pointer back and forth
@@ -32,8 +32,10 @@
  */
 #include "DesktopMotion.h"
 #include "DockSettings.h"
+#include "DockStore.h"
 #include "FrameMeter.h"
 #include "ScreenFollower.h"
+#include "Surfaces.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -205,9 +207,17 @@ int main(int argc, char *argv[])
         && DockSettings::carryOver(DockSettings::defaultFilePath(), DockSettings::legacyFilePath())) {
         qInfo("wobbledock: settings carried over from the earlier name");
     }
-    DockSettings settings(settingsPath, autostartPath,
-                          QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath());
-    settings.watchFile();
+    // The store owns the settings file and knows which docks are in use
+    // (PLAN.md section 19.9). A file from before several docks is read as it
+    // stands, means one dock, and is copied aside before anything is written
+    // to it.
+    DockStore store(settingsPath, autostartPath, QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath());
+    store.watchFile();
+    if (!store.writable()) {
+        qWarning("wobbledock: settings are shown as they are and changes will not be saved this time");
+    }
+    // Gives each dock's window a screen follower of its own.
+    Surfaces surfaces;
 
     // WOBBLEDOCK_KDEGLOBALS points the animations check at another file, for the
     // same reason WOBBLEDOCK_SETTINGS_FILE exists.
@@ -223,25 +233,22 @@ int main(int argc, char *argv[])
         {QStringLiteral("demoMenu"), parser.isSet(demoMenu)},
         {QStringLiteral("demoReveal"), parser.isSet(demoReveal)},
         {QStringLiteral("demoSettings"), parser.value(demoSettings)},
-        {QStringLiteral("settings"), QVariant::fromValue<QObject *>(&settings)},
+        {QStringLiteral("store"), QVariant::fromValue<QObject *>(&store)},
+        {QStringLiteral("surfaces"), QVariant::fromValue<QObject *>(&surfaces)},
         {QStringLiteral("motion"), QVariant::fromValue<QObject *>(&motion)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(2); },
                      Qt::QueuedConnection);
-    engine.loadFromModule("Wobbledock", "Main");
+    // Root makes one window for each dock in use. Each window is created
+    // hidden and hands itself to Surfaces, whose follower shows it once it
+    // knows which screen the dock belongs on.
+    engine.loadFromModule("Wobbledock", "Root");
 
-    auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    // The options for measuring and for pictures act on the first dock.
+    QQuickWindow *window = engine.rootObjects().isEmpty() ? nullptr : surfaces.first();
     if (!window) {
         return 2;
     }
-    // The window is created hidden; the follower shows it once it knows
-    // which screen the dock belongs on.
-    auto *follower = new ScreenFollower(window, &app);
-    follower->setPreferredScreen(settings.screen());
-    QObject::connect(&settings, &DockSettings::screenChanged, follower, [follower, &settings] { follower->setPreferredScreen(settings.screen()); });
-    // The surface's anchors follow the edge setting by themselves, but a
-    // layer shell surface cannot be re-anchored while it exists.
-    QObject::connect(&settings, &DockSettings::edgeChanged, follower, &ScreenFollower::recreate);
 
     if (parser.isSet(demoDrag)) {
         if (QObject *dock = window->findChild<QObject *>(QStringLiteral("dock"))) {

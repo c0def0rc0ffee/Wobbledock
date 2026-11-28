@@ -22,6 +22,15 @@
  * session" setting is carried out here too, by keeping an autostart entry
  * in step with it; that entry is switched off by marking it hidden, never
  * by removing it.
+ *
+ * Since there can be several docks (PLAN.md section 19.9), an object of this
+ * class holds one dock's values and reads and writes one part of the file:
+ * "Dock" for the first dock, "Dock2" and so on for the rest. Made from a path
+ * alone it is the first dock in a file of its own and behaves exactly as it
+ * always did. Made for a DockStore it belongs to that store: it then leaves
+ * "start with the session" and the autostart entry alone, since those are the
+ * program's and the store's to write, and it writes nothing at all if the
+ * store has found it must not.
  * </remarks>
  */
 #pragma once
@@ -66,6 +75,11 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal spreadMaximum READ spreadMaximum CONSTANT)
     /** <summary>Whether icons swing as the pointer passes over them. On unless switched off.</summary> */
     Q_PROPERTY(bool swing READ swing WRITE setSwing NOTIFY swingChanged)
+    /**
+     * <summary>Which side of an icon stays put while it swings: "edge", "top", "bottom", "left" or "right".</summary>
+     * <remarks>"edge", which a dock has unless told otherwise, is the side nearest the dock's screen edge and follows the dock if it is moved: icons on a top dock hang from the top, icons on a bottom dock stand on the bottom. The other four name a side outright.</remarks>
+     */
+    Q_PROPERTY(QString swingFrom READ swingFrom WRITE setSwingFrom NOTIFY swingFromChanged)
     /** <summary>Whether icons grow under the pointer. On unless switched off. With it off, maxSize and spread are kept but not used.</summary> */
     Q_PROPERTY(bool zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
     /** <summary>How far one push from rest would lean an icon with no damping, in degrees.</summary> */
@@ -92,8 +106,14 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal swingLimitMaximum READ swingLimitMaximum CONSTANT)
     /** <summary>How solid the strip behind the icons is, as a whole number of per cent from 0 (not drawn) to 100. The icons are not affected.</summary> */
     Q_PROPERTY(qreal backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundOpacityChanged)
-    /** <summary>Whether applications that are running but not pinned get an icon. On unless switched off. Pinned applications always have one.</summary> */
+    /** <summary>Whether applications that are running but not pinned get an icon. On unless switched off. Pinned applications always have one. True for both "all" and "screen" of the fuller choice below.</summary> */
     Q_PROPERTY(bool showRunning READ showRunning WRITE setShowRunning NOTIFY showRunningChanged)
+    /** <summary>Which running applications that are not pinned get an icon: "all", "screen" for those on this dock's screen, or "none".</summary> */
+    Q_PROPERTY(QString running READ running WRITE setRunning NOTIFY runningChanged)
+    /** <summary>The name of this dock's part of the settings file: "Dock" for the first, "Dock2" and so on for the rest.</summary> */
+    Q_PROPERTY(QString part READ part CONSTANT)
+    /** <summary>This dock's number, for showing: 1 for the first.</summary> */
+    Q_PROPERTY(int number READ number CONSTANT)
     /** <summary>Whether the dock has a start button at its left end, which opens the menu of applications. On unless switched off.</summary> */
     Q_PROPERTY(bool showStartButton READ showStartButton WRITE setShowStartButton NOTIFY showStartButtonChanged)
     /** <summary>The settings file as a file address, so QML can open it in an editor.</summary> */
@@ -141,8 +161,33 @@ public:
     explicit DockSettings(const QString &filePath, const QString &autostartPath = QString(), const QString &execPath = QString(),
                           QObject *parent = nullptr);
 
+    /**
+     * <summary>Makes the settings of one dock that belongs to a store.</summary>
+     * <param name="filePath">The settings file, which the store owns.</param>
+     * <param name="part">The dock's part of the file: "Dock", "Dock2" and so on.</param>
+     * <param name="writable">False when the store has found the file must not be written; nothing is then ever saved.</param>
+     * <param name="parent">Usual QObject parent.</param>
+     * <remarks>
+     * The part is read if the file has it. A dock other than the first starts
+     * with nothing pinned and showing the running applications of its own
+     * screen; the first starts as it always has. "Start with the session" and
+     * the autostart entry are not touched. The file is not watched: the store
+     * watches it and calls reload().
+     * </remarks>
+     */
+    DockSettings(const QString &filePath, const QString &part, bool writable, QObject *parent);
+
     /** <summary>The usual place for the settings file: wobbledock/wobbledockrc under the user's configuration folder.</summary> */
     static QString defaultFilePath();
+
+    /**
+     * <summary>Writes the autostart entry, switched on or off.</summary>
+     * <param name="autostartPath">Where the entry lives. Nothing is done when empty.</param>
+     * <param name="execPath">Absolute path of the program to start. Nothing is done when empty.</param>
+     * <param name="start">True for an entry that starts the program at login; false marks it hidden.</param>
+     * <remarks>An entry that was never written is not created merely to be switched off. The entry is never removed.</remarks>
+     */
+    static void writeAutostart(const QString &autostartPath, const QString &execPath, bool start);
     /**
      * <summary>Where the settings file lived when the product was called TuxDock.</summary>
      * <remarks>Only ever read from, by carryOver. Nothing is written or removed there.</remarks>
@@ -177,13 +222,17 @@ public:
     bool startWithSession() const { return m_startWithSession; }
     QString mode() const { return m_mode; }
     bool swing() const { return m_swing; }
+    QString swingFrom() const { return m_swingFrom; }
     bool zoom() const { return m_zoom; }
     qreal swingLean() const { return m_swingLean; }
     qreal swingPeriod() const { return m_swingPeriod; }
     qreal swingDamping() const { return m_swingDamping; }
     qreal swingLimit() const { return m_swingLimit; }
     qreal backgroundOpacity() const { return m_backgroundOpacity; }
-    bool showRunning() const { return m_showRunning; }
+    bool showRunning() const { return m_running != QLatin1String("none"); }
+    QString running() const { return m_running; }
+    QString part() const { return m_group; }
+    int number() const;
     bool showStartButton() const { return m_showStartButton; }
     qreal swingLeanMinimum() const { return minimumSwingLean; }
     qreal swingLeanMaximum() const { return maximumSwingLean; }
@@ -249,6 +298,11 @@ public:
      */
     void setSwing(bool swing);
     /**
+     * <summary>Sets which side of an icon stays put while it swings, and saves.</summary>
+     * <param name="side">"edge", "top", "bottom", "left" or "right", in any letter case and with spaces around it. Anything else means "edge".</param>
+     */
+    void setSwingFrom(const QString &side);
+    /**
      * <summary>Switches the zoom on or off and saves.</summary>
      * <param name="zoom">True for icons to grow under the pointer.</param>
      */
@@ -261,8 +315,14 @@ public:
     /**
      * <summary>Switches icons for running applications that are not pinned on or off and saves.</summary>
      * <param name="show">True to show them, false for pinned applications only.</param>
+     * <remarks>The simple form of setRunning. Switched on from off, the dock goes back to the choice it starts with: all of them for the first dock, its own screen's for any other. Switched on when already on, nothing changes, so "screen" is not turned into "all".</remarks>
      */
     void setShowRunning(bool show);
+    /**
+     * <summary>Sets which running applications that are not pinned get an icon, and saves.</summary>
+     * <param name="choice">"all", "screen" or "none", or any word the file accepts for yes or no. Anything else changes nothing.</param>
+     */
+    void setRunning(const QString &choice);
     /**
      * <summary>Switches the start button on or off and saves.</summary>
      * <param name="show">True for a start button at the left end of the dock.</param>
@@ -295,7 +355,8 @@ public:
      * Covers the icon size, the size under the pointer, the zoom spread, the
      * edge, the screen, the way of sitting with windows, and both effects:
      * zoom and swing go back to on and the swing's four numbers to their
-     * defaults. The strip's opacity, the showing of running applications
+     * defaults, and the side icons swing from back to the
+     * screen edge's. The strip's opacity, the showing of running applications
      * and the start button go back to their defaults as well. Deliberately
      * leaves the pinned launchers and their order alone, because losing
      * those cannot be undone by pressing a button again, and leaves "start
@@ -306,8 +367,8 @@ public:
     Q_INVOKABLE void resetSizesAndPlacement();
 
     /**
-     * <summary>Reads the file again and announces whatever changed.</summary>
-     * <remarks>Used when the file is edited while the dock runs. Reading back the dock's own write changes nothing and announces nothing.</remarks>
+     * <summary>Reads this dock's part of the file again and announces whatever changed.</summary>
+     * <remarks>Used when the file is edited while the dock runs. Reading back the dock's own write changes nothing and announces nothing. A dock that belongs to a store does not read "start with the session" here; the store reads it and tells every dock.</remarks>
      */
     void reload();
 
@@ -331,9 +392,11 @@ Q_SIGNALS:
     void edgeChanged();
     void screenChanged();
     void swingChanged();
+    void swingFromChanged();
     void zoomChanged();
     void backgroundOpacityChanged();
     void showRunningChanged();
+    void runningChanged();
     void showStartButtonChanged();
     void swingLeanChanged();
     void swingPeriodChanged();
@@ -341,9 +404,27 @@ Q_SIGNALS:
     void swingLimitChanged();
 
 private:
-    /** <summary>Writes every value to the file.</summary> */
+    /**
+     * <summary>Writes this dock's values to its part of the file.</summary>
+     * <remarks>
+     * Writes nothing at all when the store has found the file must not be
+     * written. A dock that belongs to a store leaves "start with the
+     * session" out, since that key is the store's. Other parts of the file
+     * are left as they are. If the file cannot be written, that is said
+     * once in the log.
+     * </remarks>
+     */
     void save() const;
-    /** <summary>Writes the autostart entry to match startWithSession. Does nothing when no autostart path was given.</summary> */
+
+public:
+    /**
+     * <summary>Writes this dock's part of the file now, as a change would.</summary>
+     * <remarks>For the store, which uses it to put the whole file back when the file has gone missing while the program runs.</remarks>
+     */
+    void writeNow() const { save(); }
+
+private:
+    /** <summary>Writes the autostart entry to match startWithSession. Does nothing when no autostart path was given, and nothing for a dock that belongs to a store, which carries that out itself.</summary> */
     void applyAutostart() const;
 
     QString m_filePath;
@@ -360,9 +441,22 @@ private:
     QString m_edge = QStringLiteral("bottom");
     QString m_screen;
     bool m_swing = true;
+    /** <summary>Which side of an icon stays put while it swings: "edge" for the side nearest the screen edge, or a side by name.</summary> */
+    QString m_swingFrom = QStringLiteral("edge");
     bool m_zoom = true;
     qreal m_backgroundOpacity = defaultBackgroundOpacity;
-    bool m_showRunning = true;
+    /** <summary>Which running applications that are not pinned get an icon: "all", "screen" or "none".</summary> */
+    QString m_running = QStringLiteral("all");
+    /** <summary>The choice this dock starts with and goes back to: "all" for the first dock, as it has always been, and "screen" for any other.</summary> */
+    QString m_runningDefault = QStringLiteral("all");
+    /** <summary>The name of this dock's part of the file.</summary> */
+    QString m_group = QStringLiteral("Dock");
+    /** <summary>True for a dock that belongs to a store, which then owns "start with the session", the autostart entry and the watching of the file.</summary> */
+    bool m_owned = false;
+    /** <summary>False when the store has found the file must not be written; nothing is then ever saved.</summary> */
+    bool m_writable = true;
+    /** <summary>Set once a save has failed, so that it is reported once and not at every change.</summary> */
+    mutable bool m_saveFailed = false;
     bool m_showStartButton = true;
     qreal m_swingLean = defaultSwingLean;
     qreal m_swingPeriod = defaultSwingPeriod;

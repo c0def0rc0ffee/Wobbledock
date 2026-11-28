@@ -8,8 +8,10 @@ later. Order is not priority.
 - Hide only when a window overlaps the dock. (Plain autohide already exists.)
 - Dock on the left and right screen edges. (The top edge already exists.)
 - Alignment along the edge: start, centre, end.
-- More than one dock.
-- A dock on each screen. (Choosing the screen already exists.)
+- (Done: more than one dock, added and removed in the settings window, each on the screen and edge of its choice.)
+- Where a dock sits along its edge, so that two docks can share one.
+- The start menu of a dock that sits beside a shallower dock holding the reserved space on the same edge can open over its own dock by the difference in depth. Needs two docks on one edge, set differently and of unequal size.
+- Names for docks.
 - Separators and spacers between icons.
 - (Done: an application can be dragged onto the dock to pin it.) Dragging a file or a folder in is not done.
 - (Done: a start button that opens a menu of applications, worked by pointer.)

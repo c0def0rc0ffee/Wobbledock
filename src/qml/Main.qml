@@ -1,13 +1,18 @@
 /**
  * <summary>
- * The dock's window: a layer shell surface along the bottom or the top edge
- * of the screen, as the settings say, holding one Dock.
+ * One dock's window: a layer shell surface along the bottom or the top edge
+ * of the screen, as that dock's settings say, holding one Dock. Root.qml
+ * makes one of these for each dock in use.
  * </summary>
  * <remarks>
  * The surface spans the screen's width and is tall enough for the largest
  * zoomed icon and for the right click menu, which is drawn inside it. Only
  * the strip's resting height is reserved from other windows, and that only
- * in the "reserve" mode. What takes pointer input (InputMask) is one of
+ * in the "reserve" mode. When several docks share an edge, the settings
+ * store says which of them carries the reservation and tells the rest to
+ * ignore reserved space, so that they sit side by side (PLAN.md section
+ * 19.9); this window tells the store where it really is and how deep its
+ * dock reaches, and is told its answer back. What takes pointer input (InputMask) is one of
  * three things: the whole surface while the menu is open; only a strip 2
  * pixels deep along the screen edge while an autohiding dock is hidden;
  * and otherwise the dock's own rectangle, moved with the dock as it slides,
@@ -37,8 +42,79 @@ Window {
     property int quitAfterSeconds: 0
     /** <summary>When true, prints one line of row counts shortly after start. For measuring.</summary> */
     property bool reportCounts: false
-    /** <summary>The settings object created in main. Handed down to the dock.</summary> */
+    /** <summary>This dock's settings object, from the settings store. Handed down to the dock.</summary> */
     required property QtObject settings
+    /** <summary>The settings store, which works out what each dock's surface is told about reserved space.</summary> */
+    required property QtObject store
+    /** <summary>Hands this window to a screen follower of its own.</summary> */
+    required property QtObject surfaces
+
+    /** <summary>"Add a dock" was chosen in this dock's settings window. Root, which makes the docks' windows, adds one.</summary> */
+    signal addDockRequested
+    /** <summary>"Remove this dock" was chosen in this dock's settings window. Root takes this dock out of use.</summary> */
+    signal removeDockRequested
+    /**
+     * <summary>Another dock was chosen in this dock's settings window. Root shows that dock's settings in place of these.</summary>
+     * <param name="index">The chosen dock's place in the store's list, from 0.</param>
+     */
+    signal otherDockRequested(int index)
+
+    /** <summary>Closes this dock's settings window, if it is open.</summary> */
+    function closeSettings() {
+        settingsLoader.active = false;
+    }
+    /**
+     * <summary>What this surface is told about reserved space: above 0 to reserve that many pixels, 0 for a plain surface, -1 to ignore every reservation.</summary>
+     * <remarks>Asked of the store, again whenever the store says some dock's answer has changed. With one dock it is what it always was: the dock's resting height in the "reserve" mode and 0 otherwise.</remarks>
+     */
+    property int zone: 0
+
+    /**
+     * <summary>Tells the store how deep this dock reaches and, once the surface is showing, which screen it is really on; then takes the store's answer.</summary>
+     * <remarks>A window that has not yet been put on its screen reports whatever screen it was made on, which may be another dock's. Until it is showing, only the depth is given and the screen its settings name stands in.</remarks>
+     */
+    function reportPlacement() {
+        if (root.visible)
+            root.store.setPlacement(root.settings, Screen.name, Math.round(dock.restingHeight));
+        else
+            root.store.setDepth(root.settings, Math.round(dock.restingHeight));
+        root.zone = root.store.zoneFor(root.settings);
+    }
+
+    /** <summary>Tells the store the dock's depth, so that the surface is made with its right answer, then hands the window to its screen follower, which shows it.</summary> */
+    Component.onCompleted: {
+        root.reportPlacement();
+        root.surfaces.attach(root, root.settings);
+    }
+    /** <summary>Shown, and so on its screen: the store is told which.</summary> */
+    onVisibleChanged: {
+        if (visible)
+            root.reportPlacement();
+    }
+    /** <summary>Tells the store again when this dock's screen setting changes, even if the surface did not have to move.</summary> */
+    Connections {
+        target: root.settings
+        /** <summary>The dock was set to another screen, or to the desktop's first.</summary> */
+        function onScreenChanged() {
+            root.reportPlacement();
+        }
+    }
+    /** <summary>Takes the store's answer again whenever any dock's answer may have changed.</summary> */
+    Connections {
+        target: root.store
+        /** <summary>Some dock moved, changed how it sits with windows, came or went.</summary> */
+        function onZonesChanged() {
+            root.zone = root.store.zoneFor(root.settings);
+        }
+    }
+    /** <summary>Tells the store when the dock's depth changes, as it does with the icon size.</summary> */
+    Connections {
+        target: dock
+        /** <summary>The dock's resting height changed.</summary> */
+        function onRestingHeightChanged() {
+            root.reportPlacement();
+        }
+    }
     /** <summary>The desktop's "animations off" state, created in main. Read again each time the settings window opens.</summary> */
     required property QtObject motion
     /** <summary>When true, menu and drag events are logged with positions. For testing.</summary> */
@@ -69,9 +145,8 @@ Window {
     LayerShell.Window.anchors: (dock.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft
         | LayerShell.Window.AnchorRight
     LayerShell.Window.layer: LayerShell.Window.LayerTop
-    // Space is reserved from other windows only in the "reserve" mode. Zero
-    // means reserve nothing but stay clear of what other panels reserve.
-    LayerShell.Window.exclusionZone: root.settings.mode === "reserve" ? Math.round(dock.restingHeight) : 0
+    /** <summary>What the store worked out for this dock: its own reservation, none, or to ignore reservations and sit beside the dock that carries one.</summary> */
+    LayerShell.Window.exclusionZone: root.zone
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
     LayerShell.Window.scope: "wobbledock"
 
@@ -94,8 +169,11 @@ Window {
         startMenuOpen: startMenuLoader.status === Loader.Ready
     }
 
-    /** <summary>If the dock's surface moves to another screen, a menu left open would be beside where the dock used to be.</summary> */
-    onScreenChanged: root.closeStartMenu()
+    /** <summary>The surface has been put on another screen: the store is told where it now is, and a menu left open, which would be beside where the dock used to be, is closed.</summary> */
+    onScreenChanged: {
+        root.reportPlacement();
+        root.closeStartMenu();
+    }
 
     /** <summary>When the menu of applications last began to close, in milliseconds since the epoch.</summary> */
     property double startMenuClosedAt: 0
@@ -160,7 +238,9 @@ Window {
             dockLayerScreen: root.LayerShell.Window.screen
             atTop: dock.atTop
             dockDepth: dock.restingHeight
-            dockReserves: root.settings.mode === "reserve"
+            // Any answer but "plain" puts this dock inside a reserved strip
+            // that the menu is then placed beyond.
+            dockReserves: root.zone !== 0
             buttonX: dock.startMenuX
             verbose: root.verbose
             /** <summary>The menu asked to close: chosen, clicked away from, or Escape.</summary> */
@@ -240,7 +320,16 @@ Window {
         active: root.demoSettings !== ""
         sourceComponent: SettingsWindow {
             settings: root.settings
+            store: root.store
             animationsOff: root.motion.animationsOff
+            /** <summary>Asks the desktop for the keyboard, as bringing an open settings window forward does. Whether it is given is the desktop's to decide.</summary> */
+            Component.onCompleted: requestActivate()
+            /** <summary>Passed up to Root, which owns the docks.</summary> */
+            onAddDockRequested: root.addDockRequested()
+            /** <summary>Passed up to Root, which owns the docks.</summary> */
+            onRemoveDockRequested: root.removeDockRequested()
+            /** <summary>Passed up to Root, which owns the docks.</summary> */
+            onOtherDockRequested: index => root.otherDockRequested(index)
             // A window declared inside another is made its child by default.
             // The dock is a layer shell surface and cannot have one.
             transientParent: null
