@@ -25,6 +25,7 @@ wobbledock_add_test(tst_swing wobbledockcore)
 wobbledock_add_test(tst_launcherlist wobbledocksettings)
 wobbledock_add_test(tst_launcherdrop wobbledocksettings)
 wobbledock_add_test(tst_applist wobbledocksettings)
+wobbledock_add_test(tst_applistsearch wobbledocksettings)
 wobbledock_add_test(tst_docksettings wobbledocksettings)
 wobbledock_add_test(tst_docksettings_watch wobbledocksettings)
 wobbledock_add_test(tst_docksettings_placement wobbledocksettings)
@@ -54,3 +55,13 @@ qt_add_executable(tst_applistmodel tst_applistmodel.cpp ../src/AppListModel.cpp 
 target_include_directories(tst_applistmodel PRIVATE ../src)
 target_link_libraries(tst_applistmodel PRIVATE wobbledocksettings Qt6::Qml Qt6::Test)
 add_test(NAME tst_applistmodel COMMAND tst_applistmodel)
+
+# The power requests are part of the program as well. The test sets the
+# switch that forbids sending before anything else, and ctest sets it too, so
+# no request can leave a test run whatever a test does.
+find_package(Qt6 REQUIRED COMPONENTS DBus)
+qt_add_executable(tst_sessionactions tst_sessionactions.cpp ../src/SessionActions.cpp ../src/SessionActions.h)
+target_include_directories(tst_sessionactions PRIVATE ../src)
+target_link_libraries(tst_sessionactions PRIVATE Qt6::DBus Qt6::Qml Qt6::Test)
+add_test(NAME tst_sessionactions COMMAND tst_sessionactions)
+set_tests_properties(tst_sessionactions PROPERTIES ENVIRONMENT "WOBBLEDOCK_NO_POWER=1")

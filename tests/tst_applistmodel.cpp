@@ -350,6 +350,80 @@ private Q_SLOTS:
         QTest::ignoreMessage(QtWarningMsg, "wobbledock: no tool to start an application with was found");
         QVERIFY(!model.start(0));
     }
+
+    /** <summary>Typing in the search lists the matches from every group, best first, whatever group was chosen; clearing it brings the chosen group back (PLAN.md section 17.10).</summary> */
+    void searchTextListsMatches()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        fill(tmp.path());
+        QVERIFY(writeApp(tmp.filePath(QStringLiteral("repaint.desktop")), QStringLiteral("Repaint Tool"), QStringLiteral("Graphics;")));
+        AppListModel model;
+        aim(model, tmp.path());
+        model.reload();
+        model.setGroup(QStringLiteral("Games"));
+        QCOMPARE(model.searching(), false);
+        QSignalSpy searching(&model, &AppListModel::searchingChanged);
+        QSignalSpy text(&model, &AppListModel::searchTextChanged);
+        model.setSearchText(QStringLiteral("pai"));
+        QCOMPARE(model.searching(), true);
+        // "Paint" starts with it; "Repaint Tool" only holds it.
+        QCOMPARE(names(model), (QStringList{QStringLiteral("Paint"), QStringLiteral("Repaint Tool")}));
+        model.setSearchText(QStringLiteral("pain"));
+        QCOMPARE(searching.count(), 1);
+        QCOMPARE(text.count(), 2);
+        model.setSearchText(QStringLiteral("no such thing"));
+        QCOMPARE(model.count(), 0);
+        QCOMPARE(model.searching(), true);
+        model.setSearchText(QString());
+        QCOMPARE(model.searching(), false);
+        QCOMPARE(searching.count(), 2);
+        QCOMPARE(model.group(), QStringLiteral("Games"));
+        QCOMPARE(names(model), QStringList{QStringLiteral("chess")});
+    }
+
+    /** <summary>White space alone is not a search, and the same text set twice announces nothing.</summary> */
+    void searchTextOfSpacesIsNoSearch()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        fill(tmp.path());
+        AppListModel model;
+        aim(model, tmp.path());
+        model.reload();
+        QSignalSpy searching(&model, &AppListModel::searchingChanged);
+        QSignalSpy text(&model, &AppListModel::searchTextChanged);
+        model.setSearchText(QStringLiteral("   "));
+        QCOMPARE(model.searching(), false);
+        QCOMPARE(model.count(), 5);
+        QCOMPARE(searching.count(), 0);
+        QCOMPARE(text.count(), 1);
+        model.setSearchText(QStringLiteral("   "));
+        QCOMPARE(text.count(), 1);
+    }
+
+    /** <summary>A search finds an application by its kind and by a keyword, and a reload while searching keeps the search.</summary> */
+    void searchUsesKindAndKeywordsAndSurvivesReload()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QFile f(tmp.filePath(QStringLiteral("surf.desktop")));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("[Desktop Entry]\nType=Application\nExec=tool\nName=Surf\nGenericName=Web Browser\nKeywords=internet;pages;\n");
+        f.close();
+        QVERIFY(writeApp(tmp.filePath(QStringLiteral("paint.desktop")), QStringLiteral("Paint"), QStringLiteral("Graphics;")));
+        AppListModel model;
+        aim(model, tmp.path());
+        model.reload();
+        model.setSearchText(QStringLiteral("browser"));
+        QCOMPARE(names(model), QStringList{QStringLiteral("Surf")});
+        model.setSearchText(QStringLiteral("PAGES"));
+        QCOMPARE(names(model), QStringList{QStringLiteral("Surf")});
+        QVERIFY(writeApp(tmp.filePath(QStringLiteral("pager.desktop")), QStringLiteral("Pages Maker"), QStringLiteral("Office;")));
+        model.reload();
+        QCOMPARE(model.searchText(), QStringLiteral("PAGES"));
+        QCOMPARE(names(model), (QStringList{QStringLiteral("Pages Maker"), QStringLiteral("Surf")}));
+    }
 };
 
 QTEST_APPLESS_MAIN(TstAppListModel)

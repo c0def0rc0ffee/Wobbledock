@@ -46,6 +46,7 @@ qt_add_qml_module(wobbledock
         LauncherDrop.cpp LauncherDrop.h
         PinnedFilter.cpp PinnedFilter.h
         AppListModel.cpp AppListModel.h
+        SessionActions.cpp SessionActions.h
     QML_FILES
         qml/Main.qml
         qml/Dock.qml
@@ -78,7 +79,11 @@ endif()
 # Linked, not only loaded as a QML module, because ScreenFollower has to tell
 # the layer shell library which screen to use.
 find_package(LayerShellQt REQUIRED)
-target_link_libraries(wobbledock PRIVATE wobbledockcore wobbledocksettings Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick LayerShellQt::Interface)
+# The session bus is used for one thing only: asking the desktop to show its
+# own restart or shut down confirmation screen (see SessionActions.h).
+find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
+target_link_libraries(wobbledock PRIVATE wobbledockcore wobbledocksettings Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus
+    LayerShellQt::Interface)
 
 # Install rules, used by the release build for the .deb. The launcher entry is
 # written with the program's full installed path, because KWin matches the

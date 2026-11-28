@@ -37,4 +37,7 @@ command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
 export QT_FORCE_STDERR_LOGGING=1
 # A development build must not register itself to start at login.
 export WOBBLEDOCK_NO_AUTOSTART=1
+# A development run can never ask the desktop for its restart or shut down
+# screen: the menu's two power buttons only write a line to the log.
+export WOBBLEDOCK_NO_POWER=1
 exec "$bindir/wobbledock" "$@"

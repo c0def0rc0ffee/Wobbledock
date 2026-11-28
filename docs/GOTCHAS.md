@@ -166,3 +166,18 @@ Measurements behind them are in the work record, which is kept outside this repo
     the same trap. And the library will not take the screen object a window
     reports: it logs "Unable to assign" and carries on without one. From QML, read
     the library's own screen off the dock's surface and pass that.
+52. **Never list the requests of the desktop's log out or shut down services.**
+    Listing them makes the session start the program behind the name. For the shut
+    down service that program then holds its name for the rest of the session, and
+    the desktop's log out helper takes the name being there to mean a shut down is
+    already under way: it declines to show its confirmation screen, for the dock
+    and for the desktop's own menu alike. This happened on 28th November 2026. To
+    see whether a service is there, ask the session for the names it has and the
+    names it can start; that starts nothing.
+53. **A development run cannot use the power buttons.** `dev/run.sh` sets
+    `WOBBLEDOCK_NO_POWER`, and with it the program only writes what it would have
+    asked for. The buttons can be tried for real only from an installed build.
+54. **In the menu the keyboard is on one item at a time.** The lists hand it to their
+    current item. A key that item and its list have no use for travels up to the
+    panel, which is where Escape, Tab, typing and Backspace are handled; so Escape
+    works from everywhere.

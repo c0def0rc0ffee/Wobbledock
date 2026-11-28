@@ -35,9 +35,13 @@ struct Entry {
     QString icon;
     /** <summary>The groups it belongs to, by the names of <see cref="groupOrder"/> and in that order. Never empty.</summary> */
     QStringList groups;
+    /** <summary>What kind of application it is, such as "Text Editor", in the session's language where the file offers one. Empty when the file gives none. Only searched, never shown.</summary> */
+    QString genericName;
+    /** <summary>The file's keywords, in the session's language where it offers them, in the order written. Only searched, never shown.</summary> */
+    QStringList keywords;
 
     /**
-     * <summary>Compares all five fields.</summary>
+     * <summary>Compares all seven fields.</summary>
      * <param name="other">The entry to compare with.</param>
      * <returns>True when every field is equal.</returns>
      */
@@ -61,7 +65,8 @@ QStringList groupOrder();
  * <param name="language">The session's language, such as "en_GB" or "en", or empty to use the plain keys only.</param>
  * <param name="isInstalled">Asked only when the file has a "TryExec" that is not blank.</param>
  * <returns>
- * The entry, or nothing when the file is not an application for this menu:
+ * The entry, with its generic name and keywords for searching, or nothing
+ * when the file is not an application for this menu:
  * not an application at all, marked not to be shown or hidden, meant for
  * another desktop or for the X11 display system only, naming a program that
  * is not installed, with nothing to run, or with no name.
@@ -102,6 +107,27 @@ bool programInstalled(const QString &program, const QStringList &searchPath);
  * </remarks>
  */
 QList<Entry> entriesInFolders(const QStringList &folders, const QString &language, const InstalledTest &isInstalled);
+
+/**
+ * <summary>Finds the applications that match what has been typed in the menu's search box, best match first.</summary>
+ * <param name="entries">The applications to search, in the order the menu lists them.</param>
+ * <param name="text">What was typed. White space at its ends is ignored; inside it must match as typed.</param>
+ * <returns>
+ * Every entry that matches, once each: first those whose name starts with
+ * the text, then those where a later word of the name starts with it, then
+ * those whose name holds it, then those whose generic name holds it, then
+ * those with a keyword that holds it. Within each of the five the entries
+ * keep the order they were given in. Empty when nothing is left of the text
+ * or nothing matches.
+ * </returns>
+ * <remarks>
+ * Pure. All comparing is without regard to case. A word starts at the
+ * beginning of the name and after any character that is neither a letter
+ * nor a digit. Only the name, the generic name and the keywords are looked
+ * at (PLAN.md section 17.11).
+ * </remarks>
+ */
+QList<Entry> search(const QList<Entry> &entries, const QString &text);
 
 /**
  * <summary>Works out the command that starts an application the way the desktop itself would.</summary>

@@ -39,6 +39,10 @@ class AppListModel : public QAbstractListModel
     Q_PROPERTY(QString group READ group WRITE setGroup NOTIFY groupChanged)
     /** <summary>The number of applications listed.</summary> */
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    /** <summary>What has been typed in the search box. While anything is left of it once the ends are cut, the model lists the matches from every group, best first, and the chosen group is set aside.</summary> */
+    Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY searchTextChanged)
+    /** <summary>Whether a search is under way, which is whenever the search text is more than white space.</summary> */
+    Q_PROPERTY(bool searching READ searching NOTIFY searchingChanged)
     /** <summary>The application folders to read, in order of precedence. Empty means the session's own.</summary> */
     Q_PROPERTY(QStringList folders MEMBER m_folders)
     /** <summary>The language for names, such as "en_GB". Empty means the session's own.</summary> */
@@ -76,6 +80,13 @@ public:
      */
     void setGroup(const QString &group);
     int count() const { return static_cast<int>(m_shown.size()); }
+    QString searchText() const { return m_searchText; }
+    /**
+     * <summary>Sets what has been typed in the search box and lists the matches.</summary>
+     * <param name="text">The text as typed. Empty, or white space only, ends the search and lists the chosen group again.</param>
+     */
+    void setSearchText(const QString &text);
+    bool searching() const { return !m_searchText.trimmed().isEmpty(); }
 
     /**
      * <summary>The number of applications listed.</summary>
@@ -114,9 +125,13 @@ Q_SIGNALS:
     void groupChanged();
     /** <summary>The number of applications listed changed.</summary> */
     void countChanged();
+    /** <summary>The search text changed.</summary> */
+    void searchTextChanged();
+    /** <summary>A search began or ended.</summary> */
+    void searchingChanged();
 
 private:
-    /** <summary>Rebuilds the listed applications from everything read and the chosen group.</summary> */
+    /** <summary>Rebuilds the listed applications from everything read: the matches when a search is under way, else the chosen group.</summary> */
     void applyGroup();
     /** <summary>The search path in use: the one set, or the session's.</summary> */
     QStringList searchPathInUse() const;
@@ -128,4 +143,5 @@ private:
     QList<AppList::Entry> m_shown;
     QStringList m_groups;
     QString m_group;
+    QString m_searchText;
 };

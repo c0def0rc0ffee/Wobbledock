@@ -12,8 +12,20 @@
  * never be used here: it would take all typing from every window.
  *
  * The list is AppListModel, read afresh as the menu opens. A click on an
- * application starts it and closes the menu. Escape closes it too. Arrow
- * keys, Enter and search belong to a later phase.
+ * application starts it and closes the menu.
+ *
+ * It can be worked from the keyboard alone (PLAN.md section 17.10). One item
+ * at a time has the keyboard: a group or an application, shown by an outline.
+ * Arrow keys move, Tab goes round the groups, the applications and the two
+ * power buttons in that order, Enter starts, and Escape clears a search and
+ * then closes. Typing anywhere goes to
+ * the search box, which then lists matches from every group, best first.
+ *
+ * Along the foot are Restart and Shut Down. Each only asks the desktop to
+ * show its own confirmation screen (SessionActions); the row is left out when
+ * the desktop's service is not there. By keyboard they are the last stop of
+ * Tab, never where the menu opens, and only Enter on an outlined button asks:
+ * a typed letter or a space goes to the search from there as from anywhere.
  * </remarks>
  */
 import QtQuick
@@ -72,6 +84,94 @@ Window {
 
     /** <summary>The menu should close. The window that made it destroys it.</summary> */
     signal closeRequested
+
+    /**
+     * <summary>Adds what was typed to the search, wherever the keyboard was.</summary>
+     * <param name="typed">The character or characters a key press gave.</param>
+     * <remarks>The keyboard then goes to the results, on the first of them, so that Enter starts the best match. White space typed into an empty box is dropped.</remarks>
+     */
+    function typeIntoSearch(typed) {
+        // A space before anything else would be text that searches for
+        // nothing and cannot be seen.
+        if (searchField.text.length === 0 && typed.trim().length === 0)
+            return;
+        searchField.text = searchField.text + typed;
+        appGrid.currentIndex = 0;
+        appGrid.forceActiveFocus();
+    }
+
+    /**
+     * <summary>Which power button has the keyboard: 0 or 1, or -1 when neither has.</summary>
+     * <remarks>Kept by the buttons themselves as the keyboard arrives and leaves, so that Tab knows where it is.</remarks>
+     */
+    property int powerFocus: -1
+
+    /**
+     * <summary>Moves the keyboard to the next stop, or the one before: the groups, the applications, the power buttons, and round again.</summary>
+     * <param name="forward">True for Tab, false for Shift and Tab.</param>
+     * <remarks>A stop that is not there is passed over: the groups while a search is under way, the power buttons when the desktop offers none. From the search box the keyboard counts as being just before the applications.</remarks>
+     */
+    function moveStop(forward) {
+        const stops = [];
+        if (!apps.searching)
+            stops.push("groups");
+        stops.push("apps");
+        if (session.available)
+            stops.push("power");
+        let here = menu.powerFocus >= 0 ? "power" : groupList.activeFocus ? "groups" : appGrid.activeFocus ? "apps" : "";
+        let next;
+        if (here === "" || stops.indexOf(here) < 0)
+            next = forward ? "apps" : stops[stops.length - 1];
+        else
+            next = stops[(stops.indexOf(here) + (forward ? 1 : stops.length - 1)) % stops.length];
+        if (next === "groups")
+            groupList.forceActiveFocus();
+        else if (next === "power")
+            powerButtons.itemAt(forward ? 0 : powerButtons.count - 1).forceActiveFocus();
+        else
+            appGrid.forceActiveFocus();
+    }
+
+    /** <summary>Empties the search box and puts the keyboard back on the applications of the chosen group.</summary> */
+    function clearSearch() {
+        searchField.text = "";
+        appGrid.currentIndex = 0;
+        appGrid.forceActiveFocus();
+    }
+
+    /**
+     * <summary>Says to a screen reader where a search has got to: the number of results, or that it was cleared.</summary>
+     * <param name="count">How many applications match.</param>
+     * <remarks>Each wording is a whole string of its own, never a word with an ending added. Does nothing on a Qt too old to announce.</remarks>
+     */
+    function announceResults(count) {
+        if (typeof panel.Accessible.announce !== "function")
+            return;
+        if (!apps.searching)
+            panel.Accessible.announce(qsTr("Search cleared"));
+        else if (count === 0)
+            panel.Accessible.announce(qsTr("No applications found"));
+        else if (count === 1)
+            panel.Accessible.announce(qsTr("1 application found"));
+        else
+            panel.Accessible.announce(qsTr("%1 applications found").arg(count));
+    }
+
+    /**
+     * <summary>Asks the desktop for one of its confirmation screens and closes the menu.</summary>
+     * <param name="action">"restart" or "shutDown".</param>
+     * <remarks>The dock does nothing to the machine itself. In a development run the request is not sent at all and one line in the log says so.</remarks>
+     */
+    function askDesktop(action) {
+        // Once only: a second click before the menu is gone must not ask twice.
+        if (menu.chosen)
+            return;
+        menu.chosen = true;
+        const sent = session.request(action);
+        if (menu.verbose)
+            console.info("STARTMENU power action=" + action + " sent=" + sent);
+        menu.closeRequested();
+    }
 
     /**
      * <summary>The name shown for a group.</summary>
@@ -157,16 +257,20 @@ Window {
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
     LayerShell.Window.scope: "wobbledock-menu"
 
-    /** <summary>Reads the list of applications, then shows the surface and asks for the keyboard.</summary> */
+    /** <summary>Reads the list of applications and looks for the desktop's log out service, then shows the surface, asks for the keyboard and puts it on the first application.</summary> */
     Component.onCompleted: {
         const began = Date.now();
         apps.reload();
         const took = Date.now() - began;
+        session.refresh();
         visible = true;
         requestActivate();
+        appGrid.currentIndex = 0;
+        appGrid.forceActiveFocus();
         if (menu.verbose)
             console.info("STARTMENU open groups=" + apps.groups.length + " applications=" + apps.count + " readMs=" + took + " screenGiven="
-                + (menu.dockLayerScreen !== null) + " onScreenWidth=" + Screen.width + " left=" + LayerShell.Window.margins.left);
+                + (menu.dockLayerScreen !== null) + " onScreenWidth=" + Screen.width + " left=" + LayerShell.Window.margins.left + " powerRow="
+                + session.available);
     }
 
     /**
@@ -209,6 +313,39 @@ Window {
         id: apps
     }
 
+    /**
+     * <summary>Says the state of a search to a screen reader a moment after the typing stops.</summary>
+     * <remarks>Started again at every change to the search text, so a burst of typing is spoken once, with the final count, and a change that leaves the count as it was is still spoken.</remarks>
+     */
+    Timer {
+        id: announceLater
+        interval: 400
+        onTriggered: menu.announceResults(apps.count)
+    }
+
+    /**
+     * <summary>Escape, for the whole surface: clears a search if there is one, else closes the menu.</summary>
+     * <remarks>A shortcut of the window and not a key handler of one item, so it works whatever has the keyboard and even if nothing in the menu does. The keyboard can therefore never be held here.</remarks>
+     */
+    Shortcut {
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        onActivated: {
+            if (apps.searching || searchField.text.length > 0) {
+                menu.clearSearch();
+            } else {
+                if (menu.verbose)
+                    console.info("STARTMENU closed: Escape");
+                menu.closeRequested();
+            }
+        }
+    }
+
+    /** <summary>The desktop's log out service, for the two power buttons.</summary> */
+    SessionActions {
+        id: session
+    }
+
     /** <summary>The panel itself, in the dock's own dark look.</summary> */
     Rectangle {
         id: panel
@@ -217,15 +354,36 @@ Window {
         color: "#f2161a20"
         border.width: 1
         border.color: "#30ffffff"
-        focus: true
         Accessible.role: Accessible.Pane
         Accessible.name: qsTr("Applications")
 
-        /** <summary>Escape closes the menu, wherever the pointer is.</summary> */
-        Keys.onEscapePressed: {
-            if (menu.verbose)
-                console.info("STARTMENU closed: Escape");
-            menu.closeRequested();
+        /**
+         * <summary>Keys that mean the same wherever the keyboard is: Tab, typing and Backspace.</summary>
+         * <remarks>
+         * Key presses reach here from the item that has the keyboard when
+         * that item has no use for them. Escape is not here: it is a
+         * shortcut of the whole window, above. A key pressed with Control,
+         * Alt or Meta is left alone.
+         * </remarks>
+         */
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                menu.moveStop(event.key === Qt.Key_Tab);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Backspace) {
+                if (searchField.text.length > 0) {
+                    // By whole characters: some are two units long, and half
+                    // of one must not be left behind.
+                    searchField.text = Array.from(searchField.text).slice(0, -1).join("");
+                    appGrid.currentIndex = 0;
+                    appGrid.forceActiveFocus();
+                }
+                event.accepted = true;
+            } else if (event.text.length > 0 && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127
+                    && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                menu.typeIntoSearch(event.text);
+                event.accepted = true;
+            }
         }
 
         /** <summary>Whether the pointer is over the menu.</summary> */
@@ -233,39 +391,135 @@ Window {
             id: panelHover
         }
 
-        /** <summary>The groups on offer, one to a row. A click chooses one.</summary> */
+        /** <summary>The search box along the top. Typing anywhere in the menu ends up here.</summary> */
+        Rectangle {
+            id: searchBox
+            x: 10
+            y: 10
+            width: parent.width - 20
+            height: 34
+            radius: 8
+            color: "#26ffffff"
+            border.width: searchField.activeFocus ? 2 : 1
+            border.color: searchField.activeFocus ? "#ffffff" : "#80ffffff"
+
+            /** <summary>What has been typed. It is handed to the list as the search text; clicking in it lets the text be edited in place.</summary> */
+            TextInput {
+                id: searchField
+                x: 12
+                width: parent.width - 24
+                anchors.verticalCenter: parent.verticalCenter
+                color: "white"
+                font.pixelSize: 14
+                clip: true
+                selectByMouse: true
+                selectionColor: "#3daee9"
+                Accessible.role: Accessible.EditableText
+                Accessible.name: qsTr("Search applications")
+                Accessible.searchEdit: true
+                /** <summary>Every change is a new search, or the end of one.</summary> */
+                onTextChanged: {
+                    // The groups are switched off while searching. If they
+                    // had the keyboard it must be moved first, or nothing
+                    // would have it.
+                    if (groupList.activeFocus)
+                        appGrid.forceActiveFocus();
+                    apps.searchText = text;
+                    appGrid.positionViewAtBeginning();
+                    appGrid.currentIndex = 0;
+                    announceLater.restart();
+                }
+                /** <summary>Down leaves the box for the results; Enter starts the first of them.</summary> */
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Down) {
+                        appGrid.forceActiveFocus();
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        if (appGrid.currentItem)
+                            appGrid.currentItem.choose();
+                        event.accepted = true;
+                    }
+                }
+            }
+            /** <summary>Says what the box is for while it is empty. Left out for a screen reader, which is given the box's name.</summary> */
+            Text {
+                x: 12
+                anchors.verticalCenter: parent.verticalCenter
+                visible: searchField.text.length === 0
+                text: qsTr("Type to search")
+                color: "#b3ffffff"
+                font.pixelSize: 14
+                Accessible.ignored: true
+            }
+        }
+
+        /** <summary>The groups on offer, one to a row. Not offered while a search is under way.</summary> */
         ListView {
             id: groupList
             x: 10
-            y: 10
+            y: searchBox.y + searchBox.height + 8
             width: 190
-            height: parent.height - 20
+            height: parent.height - y - footer.height - 10
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: apps.groups
+            enabled: !apps.searching
+            opacity: apps.searching ? 0.35 : 1
+            keyNavigationEnabled: true
+            highlightFollowsCurrentItem: false
             Accessible.role: Accessible.List
             Accessible.name: qsTr("Groups")
 
-            /** <summary>One group: its icon and name, tinted and marked with a bar when it is the one being shown.</summary> */
+            /** <summary>Moving through the groups by keyboard shows each one's applications as it is reached.</summary> */
+            onCurrentIndexChanged: {
+                if (activeFocus && currentIndex >= 0 && currentIndex < apps.groups.length && apps.group !== apps.groups[currentIndex]) {
+                    apps.group = apps.groups[currentIndex];
+                    appGrid.positionViewAtBeginning();
+                    appGrid.currentIndex = 0;
+                }
+            }
+            /** <summary>Right and Enter go across to the applications; Home and End go to the first and last group.</summary> */
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Right || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    appGrid.forceActiveFocus();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Home) {
+                    currentIndex = 0;
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_End) {
+                    currentIndex = count - 1;
+                    event.accepted = true;
+                }
+            }
+
+            /** <summary>One group: its icon and name, tinted and marked with a bar when it is the one being shown, and outlined when it has the keyboard.</summary> */
             delegate: Rectangle {
                 id: groupRow
                 /** <summary>The group's name as the model gives it.</summary> */
                 required property string modelData
+                /** <summary>The row's number in the list.</summary> */
+                required property int index
                 /** <summary>Whether this is the group being shown.</summary> */
                 readonly property bool chosen: apps.group === modelData
 
-                /** <summary>Shows this group's applications, from the top of the list.</summary> */
+                /** <summary>Shows this group's applications, from the top of the list, and makes this the row the keyboard is on.</summary> */
                 function choose() {
+                    groupList.currentIndex = index;
                     apps.group = modelData;
                     appGrid.positionViewAtBeginning();
+                    appGrid.currentIndex = 0;
                 }
 
                 width: groupList.width
                 height: 38
                 radius: 8
                 color: chosen ? "#4d3daee9" : groupHover.hovered ? "#22ffffff" : "transparent"
+                // Wide enough to tell from the pointer's tint and the chosen bar.
+                border.width: activeFocus ? 2 : 0
+                border.color: "#ffffff"
                 Accessible.role: Accessible.ListItem
                 Accessible.name: menu.groupLabel(modelData)
+                Accessible.focusable: true
                 Accessible.selectable: true
                 Accessible.selected: chosen
                 /** <summary>A screen reader's "press" does what a click does.</summary> */
@@ -274,7 +528,7 @@ Window {
                 /** <summary>A bright bar down the chosen group's left side. The tint alone is too faint to tell the chosen group by.</summary> */
                 Rectangle {
                     visible: groupRow.chosen
-                    x: 2
+                    x: 3
                     y: 7
                     width: 3
                     height: parent.height - 14
@@ -283,7 +537,7 @@ Window {
                 }
                 /** <summary>The group's icon. Left out for a screen reader, which is given the row's name.</summary> */
                 IconItem {
-                    x: 10
+                    x: 11
                     anchors.verticalCenter: parent.verticalCenter
                     width: 22
                     height: 22
@@ -293,8 +547,8 @@ Window {
                 }
                 /** <summary>The group's name, in bold when chosen. Left out for a screen reader, or the name would be spoken twice.</summary> */
                 Text {
-                    x: 42
-                    width: parent.width - 50
+                    x: 43
+                    width: parent.width - 51
                     anchors.verticalCenter: parent.verticalCenter
                     text: menu.groupLabel(groupRow.modelData)
                     color: "white"
@@ -307,9 +561,12 @@ Window {
                 HoverHandler {
                     id: groupHover
                 }
-                /** <summary>A click chooses the group.</summary> */
+                /** <summary>A click chooses the group and gives the groups the keyboard.</summary> */
                 TapHandler {
-                    onTapped: groupRow.choose()
+                    onTapped: {
+                        groupRow.choose();
+                        groupList.forceActiveFocus();
+                    }
                 }
             }
         }
@@ -317,28 +574,57 @@ Window {
         /** <summary>A thin line between the groups and the applications.</summary> */
         Rectangle {
             x: 206
-            y: 12
+            y: groupList.y + 2
             width: 1
-            height: parent.height - 24
+            height: groupList.height - 4
             color: "#22ffffff"
         }
 
-        /** <summary>The chosen group's applications, as a grid of icons with their names. A click starts one and closes the menu.</summary> */
+        /** <summary>The applications of the chosen group, or the matches of a search, as a grid of icons with their names.</summary> */
         GridView {
             id: appGrid
+            /** <summary>How many applications fit across.</summary> */
+            readonly property int columns: Math.max(1, Math.floor(width / 100))
+
             x: 214
-            y: 10
+            y: groupList.y
             width: parent.width - 224
-            height: parent.height - 20 - nameLine.height
+            height: groupList.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            cellWidth: Math.floor(width / Math.max(1, Math.floor(width / 100)))
+            cellWidth: Math.floor(width / columns)
             cellHeight: 104
             model: apps
+            keyNavigationEnabled: true
+            highlightFollowsCurrentItem: false
             Accessible.role: Accessible.List
-            Accessible.name: menu.groupLabel(apps.group)
+            Accessible.name: apps.searching ? qsTr("Search results") : menu.groupLabel(apps.group)
 
-            /** <summary>One application: its icon with its name below, cut short after two lines.</summary> */
+            /** <summary>Enter starts the application the keyboard is on; Left from the first column goes across to the groups; Home and End go to the first and last application.</summary> */
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    if (currentItem)
+                        currentItem.choose();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Left && currentIndex % columns === 0) {
+                    // Without this the first column would wrap to the end of
+                    // the row above.
+                    if (!apps.searching)
+                        groupList.forceActiveFocus();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Right && (currentIndex % columns === columns - 1 || currentIndex === count - 1)) {
+                    // And the last column would wrap to the start of the row below.
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Home) {
+                    currentIndex = 0;
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_End) {
+                    currentIndex = count - 1;
+                    event.accepted = true;
+                }
+            }
+
+            /** <summary>One application: its icon with its name below, cut short after two lines, and outlined when it has the keyboard.</summary> */
             delegate: Item {
                 id: appCell
                 /** <summary>The row's number in the list.</summary> */
@@ -355,7 +641,7 @@ Window {
                     menu.chosen = true;
                     const started = apps.start(index);
                     if (menu.verbose)
-                        console.info("STARTMENU chose row=" + index + " started=" + started);
+                        console.info("STARTMENU chose row=" + index + " started=" + started + " searching=" + apps.searching);
                     menu.closeRequested();
                 }
 
@@ -363,15 +649,23 @@ Window {
                 height: appGrid.cellHeight
                 Accessible.role: Accessible.Button
                 Accessible.name: name
+                Accessible.focusable: true
                 /** <summary>A screen reader's "press" does what a click does.</summary> */
                 Accessible.onPressAction: choose()
+                /** <summary>The application the keyboard is on has its full name shown along the foot, as the one under the pointer has.</summary> */
+                onActiveFocusChanged: {
+                    if (activeFocus)
+                        menu.pointedName = name;
+                }
 
-                /** <summary>The lighter tint under the pointer.</summary> */
+                /** <summary>The lighter tint under the pointer, and the outline when this application has the keyboard.</summary> */
                 Rectangle {
                     anchors.fill: parent
                     anchors.margins: 3
                     radius: 8
                     color: cellHover.hovered ? "#22ffffff" : "transparent"
+                    border.width: appCell.activeFocus ? 2 : 0
+                    border.color: "#ffffff"
                 }
                 /** <summary>The application's icon. Left out for a screen reader, which is given the cell's name.</summary> */
                 IconItem {
@@ -413,24 +707,138 @@ Window {
                     onTapped: appCell.choose()
                 }
             }
+
+            /** <summary>Says so when a search finds nothing. Left out for a screen reader, which is told the number of results.</summary> */
+            Text {
+                anchors.centerIn: parent
+                visible: apps.searching && apps.count === 0
+                text: qsTr("No applications found")
+                color: "#b3ffffff"
+                font.pixelSize: 14
+                Accessible.ignored: true
+            }
         }
 
-        /**
-         * <summary>The full name of the application under the pointer, along the foot of the menu.</summary>
-         * <remarks>A long name is cut short in the grid; this is where it can be read whole. Left out for a screen reader, which already hears each name in full.</remarks>
-         */
-        Text {
-            id: nameLine
-            x: appGrid.x + 6
+        /** <summary>The foot of the menu: the full name of the application pointed at or reached by keyboard, and the two power buttons when the desktop offers them.</summary> */
+        Item {
+            id: footer
+            x: 10
             y: parent.height - height - 8
-            width: appGrid.width - 12
-            height: 22
-            text: menu.pointedName
-            color: "white"
-            font.pixelSize: 13
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            Accessible.ignored: true
+            width: parent.width - 20
+            height: 34
+
+            /**
+             * <summary>The full name of the application under the pointer or the keyboard.</summary>
+             * <remarks>A long name is cut short in the grid; this is where it can be read whole. Left out for a screen reader, which already hears each name in full.</remarks>
+             */
+            Text {
+                x: 6
+                width: parent.width - 12 - powerRow.width
+                anchors.verticalCenter: parent.verticalCenter
+                text: menu.pointedName
+                color: "white"
+                font.pixelSize: 13
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+
+            /** <summary>Restart and Shut Down. Shown only when the desktop's log out service is there.</summary> */
+            Row {
+                id: powerRow
+                visible: session.available
+                width: visible ? implicitWidth : 0
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                /** <summary>One power button for each of the two things the desktop can be asked to confirm.</summary> */
+                Repeater {
+                    id: powerButtons
+                    model: [{
+                            "action": "restart",
+                            "label": qsTr("Restart"),
+                            "icon": "system-reboot"
+                        }, {
+                            "action": "shutDown",
+                            "label": qsTr("Shut Down"),
+                            "icon": "system-shutdown"
+                        }]
+
+                    /**
+                     * <summary>A power button: an icon and a word. A click, or Enter while it is outlined, asks the desktop for its own confirmation screen and closes the menu.</summary>
+                     * <remarks>It never has the keyboard unless Tab has been pressed to reach it, and it answers to Enter alone; every other key is passed on, so a letter or a space typed here goes to the search and takes the keyboard away.</remarks>
+                     */
+                    delegate: Rectangle {
+                        id: powerButton
+                        /** <summary>The action, its label and its icon.</summary> */
+                        required property var modelData
+                        /** <summary>Which of the two this is.</summary> */
+                        required property int index
+
+                        width: powerLabel.implicitWidth + 44
+                        height: 30
+                        radius: 8
+                        color: powerHover.hovered ? "#22ffffff" : "transparent"
+                        // The same white outline as any other item with the keyboard.
+                        border.width: activeFocus ? 2 : 1
+                        border.color: activeFocus ? "#ffffff" : "#30ffffff"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.label
+                        Accessible.focusable: true
+                        /** <summary>Tells the menu which power button has the keyboard, and that none has when it leaves.</summary> */
+                        onActiveFocusChanged: {
+                            if (activeFocus)
+                                menu.powerFocus = index;
+                            else if (menu.powerFocus === index)
+                                menu.powerFocus = -1;
+                        }
+                        /** <summary>Enter asks the desktop; Left and Right move between the two buttons. Nothing else is handled here.</summary> */
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                menu.askDesktop(modelData.action);
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                                const other = index + (event.key === Qt.Key_Right ? 1 : -1);
+                                if (other >= 0 && other < powerButtons.count)
+                                    powerButtons.itemAt(other).forceActiveFocus();
+                                event.accepted = true;
+                            }
+                        }
+                        Accessible.description: qsTr("Asks the desktop to show its own confirmation screen.")
+                        /** <summary>A screen reader's "press" does what a click does.</summary> */
+                        Accessible.onPressAction: menu.askDesktop(modelData.action)
+
+                        /** <summary>The button's icon. Left out for a screen reader, which is given the button's name.</summary> */
+                        IconItem {
+                            x: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 20
+                            height: 20
+                            source: powerButton.modelData.icon
+                            maxSize: 20
+                            Accessible.ignored: true
+                        }
+                        /** <summary>The button's word. Left out for a screen reader, or it would be spoken twice.</summary> */
+                        Text {
+                            id: powerLabel
+                            x: 34
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: powerButton.modelData.label
+                            color: "white"
+                            font.pixelSize: 13
+                            Accessible.ignored: true
+                        }
+                        /** <summary>Whether the pointer is over the button, for the lighter tint.</summary> */
+                        HoverHandler {
+                            id: powerHover
+                        }
+                        /** <summary>A click asks the desktop for its confirmation screen.</summary> */
+                        TapHandler {
+                            onTapped: menu.askDesktop(powerButton.modelData.action)
+                        }
+                    }
+                }
+            }
         }
     }
 }

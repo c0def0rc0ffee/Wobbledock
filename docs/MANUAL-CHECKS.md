@@ -146,6 +146,31 @@ Each with the button on and with it switched off in the settings.
 - Known limit: the menu is worked by pointer. Arrow keys, Enter and search come in a later version.
 - Known limit: the menu closes when anything else takes the keyboard, since that is how a click elsewhere is noticed.
 
+## Menu of applications: search and keyboard
+
+With a keyboard only, after opening the menu with the pointer.
+
+- [x] On opening, the first application has an outline, and typing a few letters lists matches from every group, best first. 28/11/2026, on the owner's word.
+- [ ] A search for a kind of application, such as "browser", finds one whose name does not say so.
+- [ ] Backspace takes letters off; Escape clears the search and brings the groups back; Escape again closes the menu.
+- [x] Arrow keys move the outline through the applications a cell or a row at a time, and the list scrolls to follow. 28/11/2026, on the owner's word; the scrolling not asked about.
+- [ ] Left from the first column, and Tab, move to the groups; Up and Down there show each group as it is reached; Right, Enter or Tab go back across.
+- [ ] Enter starts the application with the outline and closes the menu.
+- [ ] Home and End go to the first and last item of whichever side has the keyboard.
+- [ ] The full name of the application with the outline shows along the foot.
+- [ ] After the menu closes, typing goes to the window that had it before.
+- [ ] A click in the search box lets the text be edited in place.
+- [ ] A search that finds nothing says so.
+
+## Menu of applications: Restart and Shut Down
+
+- [x] In a development run each button closes the menu, sends nothing, and writes one line to the log. 28/11/2026, by the owner and in the log.
+- [ ] In an installed build, Restart shows the desktop's own restart confirmation screen, and cancelling it leaves everything as it was. Tried by the owner only.
+- [ ] The same for Shut Down. Tried by the owner only.
+- [ ] Tab from the applications reaches Restart, with a white outline; Right moves to Shut Down; Tab again goes on to the groups; Shift and Tab go the other way round.
+- [ ] On an outlined power button, a typed letter goes to the search and the outline leaves the button; Space does nothing; only Enter asks.
+- [ ] The two buttons are not shown on a desktop without the log out service.
+
 ## Icon
 
 - [ ] The icon shows beside Wobbledock in the application menu.

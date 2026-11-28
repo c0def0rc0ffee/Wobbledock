@@ -2,6 +2,12 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 2.3.0, 28/11/2026
+
+- Type to search in the menu of applications. Start typing with the menu open and it lists what matches, best first. It looks at names, at what kind of application something is, and at its keywords, so "browser" finds your browser whatever it is called.
+- The menu can be worked from the keyboard: arrow keys move, Tab goes between the groups and the applications, Enter starts, and Escape clears a search and then closes the menu.
+- Restart and Shut Down buttons at the foot of the menu. Each asks the desktop to show its own confirmation screen, where you confirm or cancel; the dock does nothing to the machine itself.
+
 ## 2.2.0, 28/11/2026
 
 - A start button at the left end of the dock. It opens a menu of every installed application, in the same groups as the desktop's own menu. Click an application to start it.

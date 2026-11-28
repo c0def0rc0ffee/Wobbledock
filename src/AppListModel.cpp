@@ -32,6 +32,20 @@ void AppListModel::setGroup(const QString &group)
     applyGroup();
 }
 
+void AppListModel::setSearchText(const QString &text)
+{
+    if (text == m_searchText) {
+        return;
+    }
+    const bool was = searching();
+    m_searchText = text;
+    Q_EMIT searchTextChanged();
+    if (was != searching()) {
+        Q_EMIT searchingChanged();
+    }
+    applyGroup();
+}
+
 int AppListModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : count();
@@ -102,7 +116,9 @@ void AppListModel::reload()
 void AppListModel::applyGroup()
 {
     QList<AppList::Entry> shown;
-    if (m_group == allGroup()) {
+    if (searching()) {
+        shown = AppList::search(m_all, m_searchText);
+    } else if (m_group == allGroup()) {
         shown = m_all;
     } else {
         for (const AppList::Entry &entry : std::as_const(m_all)) {

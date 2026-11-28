@@ -13,8 +13,8 @@ later. Order is not priority.
 - Separators and spacers between icons.
 - (Done: an application can be dragged onto the dock to pin it.) Dragging a file or a folder in is not done.
 - (Done: a start button that opens a menu of applications, worked by pointer.)
-- The menu of applications: type to search, and arrow keys, Enter and Tab.
-- The menu of applications: restart and shut down, through the desktop's own confirmation screen. Later, sleep and the session choices.
+- (Done: type to search, and arrow keys, Enter and Tab, in the menu of applications.)
+- (Done: Restart and Shut Down in the menu, through the desktop's own confirmation screen.) Sleep and the session choices are not done.
 - The menu of applications: favourites, meaning the applications pinned on the dock.
 - The menu of applications: a right click on an application to pin it to the dock.
 - A way to open the menu of applications from the keyboard.

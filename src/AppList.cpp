@@ -136,27 +136,71 @@ QStringList groupsFor(const QSet<QString> &categories)
 }
 
 /**
- * <summary>Picks the name to show.</summary>
+ * <summary>Picks the value of a key in the session's language.</summary>
  * <param name="keys">The file's keys.</param>
+ * <param name="base">The plain key, such as "Name".</param>
  * <param name="language">The session's language, such as "en_GB", or empty.</param>
- * <returns>The name for the language with its country, else for the language alone, else the plain name. Empty when none is there.</returns>
+ * <returns>
+ * The value for the language with its country if that key is there and not
+ * empty, else for the language alone if that one is, else the plain key's.
+ * Empty when none is there.
+ * </returns>
  */
-QString shownName(const QHash<QString, QString> &keys, const QString &language)
+QString localised(const QHash<QString, QString> &keys, const QString &base, const QString &language)
 {
     if (!language.isEmpty()) {
-        const QString full = keys.value(QStringLiteral("Name[") + language + QLatin1Char(']'));
+        const QString full = keys.value(base + QLatin1Char('[') + language + QLatin1Char(']'));
         if (!full.isEmpty()) {
             return full;
         }
         const qsizetype underscore = language.indexOf(QLatin1Char('_'));
         if (underscore > 0) {
-            const QString alone = keys.value(QStringLiteral("Name[") + language.left(underscore) + QLatin1Char(']'));
+            const QString alone = keys.value(base + QLatin1Char('[') + language.left(underscore) + QLatin1Char(']'));
             if (!alone.isEmpty()) {
                 return alone;
             }
         }
     }
-    return keys.value(QStringLiteral("Name"));
+    return keys.value(base);
+}
+
+/**
+ * <summary>Splits a semicolon separated value, keeping its order.</summary>
+ * <param name="value">The value as written.</param>
+ * <returns>Its items in the order written, each with the spaces round it cut, empty ones dropped, repeats kept.</returns>
+ */
+QStringList orderedItems(const QString &value)
+{
+    QStringList items;
+    const QStringList parts = value.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+    for (const QString &part : parts) {
+        const QString item = part.trimmed();
+        if (!item.isEmpty()) {
+            items.append(item);
+        }
+    }
+    return items;
+}
+
+/**
+ * <summary>Says whether a word of a name, other than its first, starts with some text.</summary>
+ * <param name="name">The name.</param>
+ * <param name="needle">The text, not empty.</param>
+ * <returns>True when the text is found, without regard to case, straight after a character that is neither a letter nor a digit.</returns>
+ */
+bool laterWordStartsWith(const QString &name, const QString &needle)
+{
+    qsizetype from = 1;
+    while (true) {
+        const qsizetype at = name.indexOf(needle, from, Qt::CaseInsensitive);
+        if (at < 0) {
+            return false;
+        }
+        if (!name.at(at - 1).isLetterOrNumber()) {
+            return true;
+        }
+        from = at + 1;
+    }
 }
 
 /**
@@ -214,7 +258,7 @@ std::optional<Entry> entryFromText(const QString &text, const QString &id, const
     if (keys.value(QStringLiteral("Exec")).isEmpty()) {
         return std::nullopt;
     }
-    const QString name = shownName(keys, language);
+    const QString name = localised(keys, QStringLiteral("Name"), language);
     if (name.isEmpty()) {
         return std::nullopt;
     }
@@ -225,6 +269,8 @@ std::optional<Entry> entryFromText(const QString &text, const QString &id, const
     entry.name = name;
     entry.icon = keys.value(QStringLiteral("Icon"));
     entry.groups = groupsFor(listItems(keys.value(QStringLiteral("Categories"))));
+    entry.genericName = localised(keys, QStringLiteral("GenericName"), language);
+    entry.keywords = orderedItems(localised(keys, QStringLiteral("Keywords"), language));
     return entry;
 }
 
@@ -286,6 +332,40 @@ QList<Entry> entriesInFolders(const QStringList &folders, const QString &languag
         return byName != 0 ? byName < 0 : a.id < b.id;
     });
     return entries;
+}
+
+QList<Entry> search(const QList<Entry> &entries, const QString &text)
+{
+    const QString needle = text.trimmed();
+    if (needle.isEmpty()) {
+        return {};
+    }
+    // One list for each of the five ranks, filled in the order given, so the
+    // order within a rank needs no sorting.
+    QList<Entry> ranked[5];
+    for (const Entry &entry : entries) {
+        if (entry.name.startsWith(needle, Qt::CaseInsensitive)) {
+            ranked[0].append(entry);
+        } else if (laterWordStartsWith(entry.name, needle)) {
+            ranked[1].append(entry);
+        } else if (entry.name.contains(needle, Qt::CaseInsensitive)) {
+            ranked[2].append(entry);
+        } else if (entry.genericName.contains(needle, Qt::CaseInsensitive)) {
+            ranked[3].append(entry);
+        } else {
+            for (const QString &keyword : entry.keywords) {
+                if (keyword.contains(needle, Qt::CaseInsensitive)) {
+                    ranked[4].append(entry);
+                    break;
+                }
+            }
+        }
+    }
+    QList<Entry> found;
+    for (const QList<Entry> &rank : ranked) {
+        found.append(rank);
+    }
+    return found;
 }
 
 QStringList startCommand(const QString &path, const QString &id, const InstalledTest &hasProgram)

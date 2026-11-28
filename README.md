@@ -4,7 +4,7 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain Plasma panel.
 
-Status: version 2.2.0, early. There is no release or package yet; you build it from source.
+Status: version 2.3.0, early. There is no release or package yet; you build it from source.
 
 <!-- Hero image: a short recording of the dock on the desktop goes here. -->
 
@@ -27,7 +27,7 @@ dev/run.sh
 
 - Icons grow under the pointer.
 - Icons swing as the pointer passes, like a pendulum that settles.
-- A start button that opens a menu of every installed application, by group.
+- A start button that opens a menu of every installed application, by group, with type to search and Restart and Shut Down.
 - Pinned launchers, and marks for running applications.
 - Drag an application in from the application menu or the file manager to pin it where you drop it.
 - Drag an icon to reorder.
@@ -41,6 +41,8 @@ dev/run.sh
 - Left click an icon to start the application, bring it forward, or minimise it when it is already at the front. Middle click starts another instance.
 - Right click an icon to pin or unpin it, start another instance or close it. Right click anywhere on the dock for Settings or Quit Wobbledock.
 - Click the start button at the left end for a menu of applications. Pick a group, then click an application to start it. Click the button again, click elsewhere or press Escape to close the menu.
+- With the menu open, type to search. Arrow keys move, Tab goes between the groups and the applications, and Enter starts what is outlined.
+- Restart and Shut Down, at the foot of the menu, ask the desktop to show its own confirmation screen.
 - Drag an installed application onto the dock to pin it. The icons part to show where it will land. Anything that is not an installed application is refused.
 
 ## Settings
