@@ -146,6 +146,7 @@ void DockSettings::reload()
     const qreal opacity = std::clamp(std::round(readNumber(settings, QStringLiteral("backgroundOpacity"), defaultBackgroundOpacity)),
                                      minimumBackgroundOpacity, maximumBackgroundOpacity);
     const bool showRunning = cleanYesNo(settings.value(QStringLiteral("showRunning")).toString(), true);
+    const bool showStartButton = cleanYesNo(settings.value(QStringLiteral("showStartButton")).toString(), true);
     const qreal lean = std::clamp(readNumber(settings, QStringLiteral("swingLean"), defaultSwingLean), minimumSwingLean, maximumSwingLean);
     const qreal period =
         std::clamp(readNumber(settings, QStringLiteral("swingPeriod"), defaultSwingPeriod), minimumSwingPeriod, maximumSwingPeriod);
@@ -202,6 +203,10 @@ void DockSettings::reload()
     if (showRunning != m_showRunning) {
         m_showRunning = showRunning;
         Q_EMIT showRunningChanged();
+    }
+    if (showStartButton != m_showStartButton) {
+        m_showStartButton = showStartButton;
+        Q_EMIT showStartButtonChanged();
     }
     if (lean != m_swingLean) {
         m_swingLean = lean;
@@ -392,6 +397,16 @@ void DockSettings::setShowRunning(bool show)
     Q_EMIT showRunningChanged();
 }
 
+void DockSettings::setShowStartButton(bool show)
+{
+    if (show == m_showStartButton) {
+        return;
+    }
+    m_showStartButton = show;
+    save();
+    Q_EMIT showStartButtonChanged();
+}
+
 void DockSettings::setSwingLean(qreal degrees)
 {
     const qreal clamped = std::clamp(std::isfinite(degrees) ? degrees : defaultSwingLean, minimumSwingLean, maximumSwingLean);
@@ -459,6 +474,7 @@ void DockSettings::resetSizesAndPlacement()
     setZoom(true);
     setBackgroundOpacity(defaultBackgroundOpacity);
     setShowRunning(true);
+    setShowStartButton(true);
     // Lean before limit, for the same reason as base before max: with a large
     // lean still in place the default limit would be refused.
     setSwingLean(defaultSwingLean);
@@ -483,6 +499,7 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("zoom"), m_zoom);
     settings.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
     settings.setValue(QStringLiteral("showRunning"), m_showRunning);
+    settings.setValue(QStringLiteral("showStartButton"), m_showStartButton);
     settings.setValue(QStringLiteral("swingLean"), m_swingLean);
     settings.setValue(QStringLiteral("swingPeriod"), m_swingPeriod);
     settings.setValue(QStringLiteral("swingDamping"), m_swingDamping);

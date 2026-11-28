@@ -116,6 +116,36 @@ before a release depends on it.
 - [ ] With the strip at 0 per cent over a light wallpaper, the running marks can still be seen, by their dark edge.
 - Known limit: with the switch off, "Pin" in the right click menu can never be reached, so dragging is the only way to pin. The settings window says so beside the switch.
 
+## Start button
+
+Each with the button on and with it switched off in the settings.
+
+- [x] The dock stays centred and the strip fits when the button is switched on and off. 28/11/2026, on the owner's word.
+- [x] The button shows the desktop's application menu icon, and grows and swings with its neighbours. 28/11/2026, on the owner's word.
+- [x] A left click on the first real icon acts on that icon; a right click on it opens that icon's menu. 28/11/2026, on the owner's word.
+- [x] A right click on the button opens the dock's own menu, with Settings and Quit. 28/11/2026, on the owner's word.
+- [x] The button cannot be dragged, and dragging the first icon to the far left leaves it after the button. 28/11/2026, on the owner's word.
+- [x] An application dragged in at the far left lands first among the icons, after the button. 28/11/2026, on the owner's word.
+- [ ] All of the above with "Show running applications that are not pinned" switched off.
+- [ ] An application dragged onto a dock that holds the button and nothing else is pinned.
+- [ ] Defaults switches the button back on.
+
+## Menu of applications
+
+- [x] A click on the start button opens the menu beside the dock, lined up with the button, on the dock's screen. 28/11/2026, by the owner, dock on the top edge of a second screen, after two fixes.
+- [ ] The same with the dock on the bottom edge, and in each of the three ways of sitting with windows.
+- [ ] The groups and what is in them look like the desktop's own menu.
+- [ ] A click on a group shows its applications; a long group scrolls.
+- [x] A click on an application starts it, closes the menu, and the application shows as running on the dock. 28/11/2026: started and closed, by the owner and in the log; the running mark not asked about.
+- [x] A second click on the start button closes the menu and does not open it again. 28/11/2026, in the log.
+- [x] A click on the desktop or on another window closes the menu. 28/11/2026, in the log.
+- [ ] Escape closes the menu.
+- [ ] After the menu has closed, typing goes to the window that had it before.
+- [ ] With "Hide when not in use", the dock stays up while the menu is open and hides after it closes.
+- [ ] An application installed while the dock is running is in the menu the next time it opens.
+- Known limit: the menu is worked by pointer. Arrow keys, Enter and search come in a later version.
+- Known limit: the menu closes when anything else takes the keyboard, since that is how a click elsewhere is noticed.
+
 ## Icon
 
 - [ ] The icon shows beside Wobbledock in the application menu.

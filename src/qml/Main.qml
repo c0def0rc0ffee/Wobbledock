@@ -17,7 +17,10 @@
  * line (demoSweepSeconds, quitAfterSeconds, reportCounts, verbose, demoMenu,
  * demoReveal and demoSettings) exist for measuring and testing only. This
  * file also owns the settings window, which is a separate ordinary window
- * created only while it is open.
+ * created only while it is open, and the menu of applications the start
+ * button opens, which is a second layer shell surface of its own, also made
+ * only while it is open; that one does take the keyboard, so this one never
+ * has to.
  * </remarks>
  */
 import QtQuick
@@ -85,6 +88,104 @@ Window {
         onQuitRequested: Qt.quit()
         onSettingsRequested: root.openSettings()
         settingsOpen: settingsLoader.active
+        /** <summary>A click on the start button opens the menu of applications, or closes it.</summary> */
+        onStartRequested: root.toggleStartMenu()
+        /** <summary>The dock is held showing only while the menu really exists, not merely while it has been asked for.</summary> */
+        startMenuOpen: startMenuLoader.status === Loader.Ready
+    }
+
+    /** <summary>If the dock's surface moves to another screen, a menu left open would be beside where the dock used to be.</summary> */
+    onScreenChanged: root.closeStartMenu()
+
+    /** <summary>When the menu of applications last began to close, in milliseconds since the epoch.</summary> */
+    property double startMenuClosedAt: 0
+    /** <summary>True from the moment the menu of applications is told to close until it is gone.</summary> */
+    property bool startMenuClosing: false
+
+    /**
+     * <summary>Opens the menu of applications, or closes it if it is open.</summary>
+     * <remarks>
+     * A click on the start button while the menu is open can reach here just
+     * after the menu has closed itself for no longer being the active
+     * surface. Without the short wait that same click would open it again.
+     * </remarks>
+     */
+    function toggleStartMenu() {
+        if (startMenuLoader.active) {
+            closeStartMenu();
+            return;
+        }
+        if (Date.now() - startMenuClosedAt < 400)
+            return;
+        startMenuLoader.active = true;
+    }
+
+    /**
+     * <summary>Closes the menu of applications.</summary>
+     * <remarks>Unloaded a moment later, not now: the request usually comes from inside the menu, which must not be destroyed from within its own handler.</remarks>
+     */
+    function closeStartMenu() {
+        if (!startMenuLoader.active || startMenuClosing)
+            return;
+        startMenuClosing = true;
+        startMenuClosedAt = Date.now();
+        Qt.callLater(() => {
+            startMenuLoader.active = false;
+            root.startMenuClosing = false;
+        });
+    }
+
+    /** <summary>The menu of applications: a surface of its own, made only while it is open (PLAN.md section 17.9).</summary> */
+    Loader {
+        id: startMenuLoader
+        active: false
+        /** <summary>A menu that could not be made is given up at once, so that nothing waits on it.</summary> */
+        onStatusChanged: {
+            if (status === Loader.Error)
+                active = false;
+        }
+        /**
+         * <summary>The menu, placed beside the dock on the dock's screen.</summary>
+         * <remarks>
+         * It is given no parent window: a window declared inside another is
+         * made its child by default, and the dock is a layer shell surface
+         * and cannot have one. The screen is given twice, as the window
+         * reports it and as the layer shell library records it on the dock's
+         * own surface, where the screen follower put it.
+         * </remarks>
+         */
+        sourceComponent: StartMenu {
+            transientParent: null
+            dockScreen: root.screen
+            dockLayerScreen: root.LayerShell.Window.screen
+            atTop: dock.atTop
+            dockDepth: dock.restingHeight
+            dockReserves: root.settings.mode === "reserve"
+            buttonX: dock.startMenuX
+            verbose: root.verbose
+            /** <summary>The menu asked to close: chosen, clicked away from, or Escape.</summary> */
+            onCloseRequested: root.closeStartMenu()
+        }
+    }
+
+    /**
+     * <summary>Closes the menu of applications when a setting changes that moves or removes what it is lined up with.</summary>
+     * <remarks>The dock's surface is made again, somewhere else, for a change of edge or screen; and with the start button switched off there is nothing for the menu to belong to.</remarks>
+     */
+    Connections {
+        target: root.settings
+        /** <summary>The dock moved to the other edge.</summary> */
+        function onEdgeChanged() {
+            root.closeStartMenu();
+        }
+        /** <summary>The dock was put on another screen.</summary> */
+        function onScreenChanged() {
+            root.closeStartMenu();
+        }
+        /** <summary>The start button was switched on or off.</summary> */
+        function onShowStartButtonChanged() {
+            root.closeStartMenu();
+        }
     }
 
     Item {

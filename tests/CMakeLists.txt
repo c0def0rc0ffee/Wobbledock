@@ -24,6 +24,7 @@ wobbledock_add_test(tst_autohide wobbledockcore)
 wobbledock_add_test(tst_swing wobbledockcore)
 wobbledock_add_test(tst_launcherlist wobbledocksettings)
 wobbledock_add_test(tst_launcherdrop wobbledocksettings)
+wobbledock_add_test(tst_applist wobbledocksettings)
 wobbledock_add_test(tst_docksettings wobbledocksettings)
 wobbledock_add_test(tst_docksettings_watch wobbledocksettings)
 wobbledock_add_test(tst_docksettings_placement wobbledocksettings)
@@ -45,3 +46,11 @@ qt_add_executable(tst_pinnedfilter tst_pinnedfilter.cpp ../src/PinnedFilter.cpp 
 target_include_directories(tst_pinnedfilter PRIVATE ../src)
 target_link_libraries(tst_pinnedfilter PRIVATE Qt6::Gui Qt6::Qml Qt6::Test)
 add_test(NAME tst_pinnedfilter COMMAND tst_pinnedfilter)
+
+# The menu's list model is part of the program too. It leans on the launcher
+# drop bridge for the session's application folders, so that is built in.
+qt_add_executable(tst_applistmodel tst_applistmodel.cpp ../src/AppListModel.cpp ../src/AppListModel.h
+    ../src/LauncherDrop.cpp ../src/LauncherDrop.h)
+target_include_directories(tst_applistmodel PRIVATE ../src)
+target_link_libraries(tst_applistmodel PRIVATE wobbledocksettings Qt6::Qml Qt6::Test)
+add_test(NAME tst_applistmodel COMMAND tst_applistmodel)

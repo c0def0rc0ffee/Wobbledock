@@ -144,3 +144,25 @@ Measurements behind them are in the work record, which is kept outside this repo
     two differ, and only `TaskSource.qml` may turn one into the other.
 46. **A declined drag is what draws the no entry pointer.** The dock cannot set the
     pointer during a drag; it can only decline, and the desktop draws the rest.
+
+## Milestone 7: the start button and the menu
+
+47. **The start button is a slot, not a row.** The layout counts slots; the window
+    list counts rows. A row's slot is its number plus `lead` in `src/qml/Dock.qml`.
+    Anything new that turns a position into a row must take `lead` off, and
+    anything that asks the layout about a row must add it.
+48. **Never start an application with `gtk-launch` from the dock.** It leaves the
+    application inside the dock's own session unit. `kioclient exec` with the
+    launcher file gives it a unit of its own, as the desktop's own starts have.
+49. **Never use the "exclusive" keyboard mode on any surface.** It takes all typing
+    from every window. The menu's surface uses "on demand"; the dock's own surface
+    takes no keyboard at all.
+50. **No test, probe or check may call a shut down, restart, sleep or log out
+    request.** Only the owner clicks the power row, and only through the desktop's
+    own confirmation screen.
+51. **A second surface needs its screen given twice, as two different objects.** To
+    the window and to the layer shell library. With the window's screen alone the
+    menu opened on the screen Qt calls primary, not the dock's; the dock itself had
+    the same trap. And the library will not take the screen object a window
+    reports: it logs "Unable to assign" and carries on without one. From QML, read
+    the library's own screen off the dock's surface and pass that.

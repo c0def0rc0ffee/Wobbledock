@@ -12,7 +12,13 @@ later. Order is not priority.
 - A dock on each screen. (Choosing the screen already exists.)
 - Separators and spacers between icons.
 - (Done: an application can be dragged onto the dock to pin it.) Dragging a file or a folder in is not done.
-- A start button: a button on the dock that opens the desktop's own application menu.
+- (Done: a start button that opens a menu of applications, worked by pointer.)
+- The menu of applications: type to search, and arrow keys, Enter and Tab.
+- The menu of applications: restart and shut down, through the desktop's own confirmation screen. Later, sleep and the session choices.
+- The menu of applications: favourites, meaning the applications pinned on the dock.
+- The menu of applications: a right click on an application to pin it to the dock.
+- A way to open the menu of applications from the keyboard.
+- The menu of applications and the dock's own menu: text and sizes that follow the system's font size.
 - A way to pin an application without dragging, for someone who cannot drag.
 - Drop a file on an icon to open it with that application.
 - Folders and stacks that fan out.

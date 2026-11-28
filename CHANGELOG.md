@@ -2,6 +2,13 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 2.2.0, 28/11/2026
+
+- A start button at the left end of the dock. It opens a menu of every installed application, in the same groups as the desktop's own menu. Click an application to start it.
+- The menu closes when you click the button again, click anywhere else, or press Escape.
+- The button is on after an update. To remove it, untick "Show the start button" under Appearance in Settings.
+- The menu is worked by pointer in this version. Search and arrow keys are to follow.
+
 ## 2.1.0, 27/11/2026
 
 - Drag an application onto the dock to pin it. The icons part to show where it will land, and it lands there. An application already on the dock moves to the new place. An autohiding dock comes out for the drag and stays while it is held.

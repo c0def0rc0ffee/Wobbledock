@@ -1,7 +1,7 @@
 /**
- * <summary>Tests for the backgroundOpacity and showRunning keys of DockSettings.</summary>
+ * <summary>Tests for the backgroundOpacity, showRunning and showStartButton keys of DockSettings.</summary>
  * <remarks>
- * Written from PLAN.md section 16.10: the default of each, saving and
+ * Written from PLAN.md sections 16.10 and 17.8: the default of each, saving and
  * reading back, a number outside its range pulled in, a hand edited file,
  * and what "Defaults" restores. Every test works in its own temporary
  * folder, and what was stored is read back through a fresh DockSettings on
@@ -155,6 +155,73 @@ private Q_SLOTS:
         DockSettings again(path);
         QCOMPARE(again.backgroundOpacity(), 72.0);
         QCOMPARE(again.showRunning(), true);
+    }
+
+    /** <summary>The start button is on for a fresh install and for a file from before the key existed (PLAN.md section 17.8).</summary> */
+    void startButtonDefaultsToOn()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        DockSettings fresh(tmp.filePath(QStringLiteral("fresh")));
+        QCOMPARE(fresh.showStartButton(), true);
+        const QString path = tmp.filePath(QStringLiteral("old"));
+        writeFile(path, "baseSize=48\n");
+        DockSettings old(path);
+        QCOMPARE(old.showStartButton(), true);
+    }
+
+    /** <summary>The start button setting is saved when set, announced once, and read back by a fresh object.</summary> */
+    void startButtonSavedAndReadBack()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString path = tmp.filePath(QStringLiteral("rc"));
+        {
+            DockSettings s(path);
+            QSignalSpy spy(&s, &DockSettings::showStartButtonChanged);
+            s.setShowStartButton(false);
+            s.setShowStartButton(false);
+            QCOMPARE(spy.count(), 1);
+            QCOMPARE(s.showStartButton(), false);
+        }
+        DockSettings again(path);
+        QCOMPARE(again.showStartButton(), false);
+    }
+
+    /** <summary>A hand edited start button key is read strictly: the yes and no words, and anything else is the default.</summary> */
+    void startButtonHandEdited()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString path = tmp.filePath(QStringLiteral("rc"));
+        writeFile(path, "showStartButton=off\n");
+        DockSettings s(path);
+        QCOMPARE(s.showStartButton(), false);
+        QSignalSpy spy(&s, &DockSettings::showStartButtonChanged);
+        writeFile(path, "showStartButton=YES\n");
+        s.reload();
+        QCOMPARE(s.showStartButton(), true);
+        QCOMPARE(spy.count(), 1);
+        writeFile(path, "showStartButton=0\n");
+        s.reload();
+        QCOMPARE(s.showStartButton(), false);
+        writeFile(path, "showStartButton=maybe\n");
+        s.reload();
+        QCOMPARE(s.showStartButton(), true);
+    }
+
+    /** <summary>"Defaults" switches the start button back on.</summary> */
+    void defaultsButtonRestoresStartButton()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString path = tmp.filePath(QStringLiteral("rc"));
+        DockSettings s(path);
+        s.setShowStartButton(false);
+        s.resetSizesAndPlacement();
+        QCOMPARE(s.showStartButton(), true);
+        DockSettings again(path);
+        QCOMPARE(again.showStartButton(), true);
     }
 };
 

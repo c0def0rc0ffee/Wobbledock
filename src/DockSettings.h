@@ -94,6 +94,8 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundOpacityChanged)
     /** <summary>Whether applications that are running but not pinned get an icon. On unless switched off. Pinned applications always have one.</summary> */
     Q_PROPERTY(bool showRunning READ showRunning WRITE setShowRunning NOTIFY showRunningChanged)
+    /** <summary>Whether the dock has a start button at its left end, which opens the menu of applications. On unless switched off.</summary> */
+    Q_PROPERTY(bool showStartButton READ showStartButton WRITE setShowStartButton NOTIFY showStartButtonChanged)
     /** <summary>The settings file as a file address, so QML can open it in an editor.</summary> */
     Q_PROPERTY(QUrl fileUrl READ fileUrl CONSTANT)
 
@@ -182,6 +184,7 @@ public:
     qreal swingLimit() const { return m_swingLimit; }
     qreal backgroundOpacity() const { return m_backgroundOpacity; }
     bool showRunning() const { return m_showRunning; }
+    bool showStartButton() const { return m_showStartButton; }
     qreal swingLeanMinimum() const { return minimumSwingLean; }
     qreal swingLeanMaximum() const { return maximumSwingLean; }
     qreal swingPeriodMinimum() const { return minimumSwingPeriod; }
@@ -261,6 +264,11 @@ public:
      */
     void setShowRunning(bool show);
     /**
+     * <summary>Switches the start button on or off and saves.</summary>
+     * <param name="show">True for a start button at the left end of the dock.</param>
+     */
+    void setShowStartButton(bool show);
+    /**
      * <summary>Sets how far one push leans an icon and saves.</summary>
      * <param name="degrees">Wanted lean. Pulled into range; swingLimit is raised with it if it would fall below. Not a finite number means the default.</param>
      */
@@ -287,8 +295,8 @@ public:
      * Covers the icon size, the size under the pointer, the zoom spread, the
      * edge, the screen, the way of sitting with windows, and both effects:
      * zoom and swing go back to on and the swing's four numbers to their
-     * defaults. The strip's opacity and the showing of running applications
-     * go back to their defaults as well. Deliberately
+     * defaults. The strip's opacity, the showing of running applications
+     * and the start button go back to their defaults as well. Deliberately
      * leaves the pinned launchers and their order alone, because losing
      * those cannot be undone by pressing a button again, and leaves "start
      * with the session" alone too (PLAN.md section 11.6). Each value that
@@ -326,6 +334,7 @@ Q_SIGNALS:
     void zoomChanged();
     void backgroundOpacityChanged();
     void showRunningChanged();
+    void showStartButtonChanged();
     void swingLeanChanged();
     void swingPeriodChanged();
     void swingDampingChanged();
@@ -354,6 +363,7 @@ private:
     bool m_zoom = true;
     qreal m_backgroundOpacity = defaultBackgroundOpacity;
     bool m_showRunning = true;
+    bool m_showStartButton = true;
     qreal m_swingLean = defaultSwingLean;
     qreal m_swingPeriod = defaultSwingPeriod;
     qreal m_swingDamping = defaultSwingDamping;

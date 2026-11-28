@@ -5,9 +5,9 @@
 # <remarks>
 # wobbledockcore is the zoom curve, the autohide rules and the swing motion,
 # and has no Qt dependency at all.
-# wobbledocksettings is the settings file, the launcher list rules and the
-# check for the desktop having animations switched off, and needs Qt Core
-# only. Neither needs a display, so the tests stay small and fast.
+# wobbledocksettings is the settings file, the launcher list rules, the list
+# of applications for the start button's menu and the check for the desktop
+# having animations switched off, and needs Qt Core only. Neither needs a display, so the tests stay small and fast.
 # The QML is compiled into the binary. The layer shell and task manager QML
 # modules are loaded from the system at run time and are not linked, which is
 # why CMake warns that those plugins "will not be linked".
@@ -17,7 +17,8 @@ target_include_directories(wobbledockcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Settings, the launcher list rules and the desktop animations check. Qt Core
 # only, no Qt Quick, so these are unit tested without a display as well.
-add_library(wobbledocksettings STATIC DockSettings.cpp DockSettings.h LauncherList.cpp LauncherList.h DesktopMotion.cpp DesktopMotion.h)
+add_library(wobbledocksettings STATIC DockSettings.cpp DockSettings.h LauncherList.cpp LauncherList.h DesktopMotion.cpp DesktopMotion.h
+    AppList.cpp AppList.h)
 target_include_directories(wobbledocksettings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(wobbledocksettings PUBLIC Qt6::Core)
 
@@ -44,6 +45,7 @@ qt_add_qml_module(wobbledock
         SwingController.cpp SwingController.h
         LauncherDrop.cpp LauncherDrop.h
         PinnedFilter.cpp PinnedFilter.h
+        AppListModel.cpp AppListModel.h
     QML_FILES
         qml/Main.qml
         qml/Dock.qml
@@ -51,6 +53,7 @@ qt_add_qml_module(wobbledock
         qml/TaskSource.qml
         qml/DockMenu.qml
         qml/SettingsWindow.qml
+        qml/StartMenu.qml
 )
 
 target_compile_definitions(wobbledock PRIVATE WOBBLEDOCK_VERSION="${WOBBLEDOCK_VERSION}")

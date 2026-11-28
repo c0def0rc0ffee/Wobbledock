@@ -333,6 +333,17 @@ ApplicationWindow {
                     columnSpacing: 12
                     rowSpacing: 8
 
+                    // The button at the left end of the dock that opens the
+                    // menu of applications.
+                    CheckBox {
+                        id: startBox
+                        text: qsTr("Show the start button")
+                        Accessible.description: qsTr("A button at the left end of the dock that opens the menu of applications.")
+                        Layout.columnSpan: 3
+                        checked: win.settings.showStartButton
+                        onToggled: win.settings.showStartButton = checked
+                    }
+
                     Label {
                         text: qsTr("Background:")
                         wrapMode: Text.WordWrap
@@ -710,7 +721,7 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the showing of running applications, and the zoom and swing. Your pinned applications are not changed.")
+                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing. Your pinned applications are not changed.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true
@@ -752,6 +763,9 @@ ApplicationWindow {
         // just as a slider does once dragged.
         function onShowRunningChanged() {
             runningBox.checked = win.settings.showRunning;
+        }
+        function onShowStartButtonChanged() {
+            startBox.checked = win.settings.showStartButton;
         }
     }
 }

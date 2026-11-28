@@ -2,8 +2,8 @@
  * <summary>
  * The dock itself: a row of icons on a rounded strip that swell and swing
  * under the pointer, each if switched on, with the right click menu, drag
- * to reorder, pinning, and pinning by dragging an application in from
- * another program.
+ * to reorder, pinning, pinning by dragging an application in from
+ * another program, and a start button at the left end.
  * </summary>
  * <remarks>
  * Fills the whole surface, which is as wide as the screen and taller than
@@ -30,6 +30,13 @@
  * program is accepted only when LauncherDrop says it names an installed
  * application, the icons part to show where it would land, and on the drop
  * TaskSource pins it there.
+ *
+ * The start button (PLAN.md section 17.8) is not a row. The layout is told
+ * there is one more icon than there are rows, so slot 0 is the button and a
+ * row's slot is its number plus "lead"; the zoom, the strip and the centring
+ * work on slots and need nothing more. Everything here that turns a position
+ * into a row takes "lead" off again and treats the button's slot as no row.
+ * The window list, the pinned only filter and the settings never hear of it.
  *
  * Two traps. The pointer is tracked in resting row coordinates, which stay
  * valid while zooming only because the zoom is anchored to the pointer.
@@ -69,6 +76,10 @@ Item {
     readonly property real menuRoom: 250
     /** <summary>Whether the right click menu is showing. The window widens its input region while it is.</summary> */
     readonly property bool menuOpen: menu.visible
+    /** <summary>How many slots at the left end of the layout are not rows: 1 when the start button is showing, else 0.</summary> */
+    readonly property int lead: settings.showStartButton ? 1 : 0
+    /** <summary>How many slots the layout has: the rows and the start button.</summary> */
+    readonly property int slots: taskSource.count + lead
     /** <summary>Row being dragged to a new place, or -1.</summary> */
     property int dragRow: -1
     /** <summary>Whether the desktop has animations switched off. The swing then stays still whatever its own setting says.</summary> */
@@ -108,8 +119,8 @@ Item {
         // brings it out as the pointer would, after the same short wait.
         pointerOverDock: (dock.pointerInside || dock.externalDrag) && dock.shown
         pointerOnEdge: dock.pointerOnEdge || dock.demoEdge || (dock.externalDrag && !dock.shown)
-        // The settings window holds the dock just as the menu does.
-        menuOpen: dock.menuOpen || dock.settingsOpen
+        /** <summary>The settings window and the menu of applications hold the dock just as the right click menu does.</summary> */
+        menuOpen: dock.menuOpen || dock.settingsOpen || dock.startMenuOpen
         dragging: dock.dragRow >= 0
     }
 
@@ -139,7 +150,7 @@ Item {
     /**
      * <summary>Which slot a point of the row is in.</summary>
      * <param name="p">Position along the row, in resting row coordinates.</param>
-     * <returns>The slot's row number, or -1 when there are no icons.</returns>
+     * <returns>The slot's number in the layout, the start button's slot included, or -1 when there are no icons at all.</returns>
      * <remarks>
      * A slot is an icon's width with half the gap on each side, so slots tile
      * the row with nothing between them; beyond either end the nearest slot
@@ -148,11 +159,20 @@ Item {
      * </remarks>
      */
     function slotAt(p) {
-        const n = taskSource.count;
+        const n = slots;
         if (n <= 0)
             return -1;
         const pitch = layout.effectiveBase + layout.gap;
         return Math.max(0, Math.min(n - 1, Math.floor((p + layout.gap / 2) / pitch)));
+    }
+
+    /**
+     * <summary>The icon drawn in a slot.</summary>
+     * <param name="slot">A slot number of the layout.</param>
+     * <returns>The start button for its slot, the row's icon for any other, or null.</returns>
+     */
+    function itemForSlot(slot) {
+        return slot < lead ? startButton : icons.itemAt(slot - lead);
     }
 
     /**
@@ -167,7 +187,7 @@ Item {
         const here = slotAt(p);
         if (here < 0)
             return;
-        if (swingSlot < 0 || swingSlot >= taskSource.count) {
+        if (swingSlot < 0 || swingSlot >= slots) {
             // Just woken: note where we are and push nothing yet.
             swingSlot = here;
             swingNotedX = p;
@@ -184,20 +204,22 @@ Item {
             swingSlot = here;
             swingNotedX = p;
             swingPushed = true;
-            const item = icons.itemAt(here);
+            const item = itemForSlot(here);
             if (item)
                 item.kick(direction);
         } else if (!swingPushed && here === swingSlot && Math.abs(p - swingNotedX) >= 6) {
             // Arrived from off the dock, and has now moved sideways enough to
             // say which way it is going.
             swingPushed = true;
-            const item = icons.itemAt(swingSlot);
+            const item = itemForSlot(swingSlot);
             if (item)
                 item.kick(p > swingNotedX ? 1 : -1);
         }
     }
 
     onDemoPointerChanged: swingTrack(demoPointer)
+    /** <summary>The start button coming or going moves every slot under a pointer that may not have moved: the swing tracker forgets its slot, as for a change in the rows.</summary> */
+    onLeadChanged: swingSlot = -1
 
     Connections {
         target: taskSource
@@ -276,8 +298,9 @@ Item {
      * <param name="x">The drag's horizontal position in surface coordinates.</param>
      * <remarks>
      * The place is the boundary between slots nearest the drag, on the
-     * resting row, from before the first icon to after the last. A hidden
-     * dock shows no gap; it gets one once it has come out.
+     * resting row, from before the first icon to after the last, and never
+     * before the start button. A hidden dock shows no gap; it gets one once
+     * it has come out.
      * </remarks>
      */
     function placeGap(x) {
@@ -288,7 +311,8 @@ Item {
         }
         const pitch = layout.effectiveBase + layout.gap;
         const p = x - originX;
-        gapIndex = pitch > 0 ? Math.max(0, Math.min(taskSource.count, Math.round((p + layout.gap / 2) / pitch))) : 0;
+        // The start button's slot is taken off, so the gap never opens before it.
+        gapIndex = pitch > 0 ? Math.max(0, Math.min(taskSource.count, Math.round((p + layout.gap / 2) / pitch) - lead)) : 0;
     }
 
     /** <summary>Ends a drag from another program: the gap closes and the dock is no longer held for it.</summary> */
@@ -345,10 +369,16 @@ Item {
 
     /** <summary>The user chose "Quit Wobbledock".</summary> */
     signal quitRequested
+    /** <summary>The start button was clicked. The window, which will own the menu of applications, acts on it.</summary> */
+    signal startRequested
     /** <summary>The user chose "Settings". The window, which owns the settings window, opens it.</summary> */
     signal settingsRequested
     /** <summary>Whether the settings window is open. An autohiding dock stays showing while it is, so changes can be seen.</summary> */
     property bool settingsOpen: false
+    /** <summary>Whether the menu of applications is open. Set by the window, which owns that menu. An autohiding dock stays showing while it is.</summary> */
+    property bool startMenuOpen: false
+    /** <summary>Where the menu of applications should line up across the surface: the left end of the strip at rest, which does not move with the zoom.</summary> */
+    readonly property real startMenuX: originX - pad
 
     /** <summary>The layout object, so the window can size itself from it.</summary> */
     readonly property alias layout: layout
@@ -395,7 +425,8 @@ Item {
 
     DockLayout {
         id: layout
-        count: taskSource.count
+        /** <summary>One slot more than there are rows when the start button is showing.</summary> */
+        count: dock.slots
         // From the settings object, already checked and in range, whether the
         // value came from the file or from the settings window. The gap is not
         // a setting.
@@ -544,7 +575,7 @@ Item {
     /**
      * <summary>Which row is under a point of the surface.</summary>
      * <param name="x">Horizontal position in surface coordinates.</param>
-     * <returns>The row number, or -1 for a gap or anywhere off the row.</returns>
+     * <returns>The row number, or -1 for a gap, the start button, or anywhere off the row.</returns>
      * <remarks>
      * Worked out on the resting row, which is valid while zoomed because the
      * zoom keeps the point under the pointer under the pointer. Only right
@@ -556,8 +587,9 @@ Item {
         const pitch = layout.effectiveBase + layout.gap;
         if (p < 0 || pitch <= 0)
             return -1;
-        const row = Math.floor(p / pitch);
-        if (row >= taskSource.count || p - row * pitch > layout.effectiveBase)
+        const slot = Math.floor(p / pitch);
+        const row = slot - lead;
+        if (row < 0 || row >= taskSource.count || p - slot * pitch > layout.effectiveBase)
             return -1;
         return row;
     }
@@ -568,7 +600,7 @@ Item {
      * <returns>A point in surface coordinates. Used by the drag self test to aim its pretend pointer.</returns>
      */
     function rowCentre(row) {
-        return Qt.point(originX + row * (layout.effectiveBase + layout.gap) + layout.effectiveBase / 2,
+        return Qt.point(originX + (row + lead) * (layout.effectiveBase + layout.gap) + layout.effectiveBase / 2,
                         atTop ? edgeMargin + pad + layout.effectiveBase / 2 : height - edgeMargin - pad - layout.effectiveBase / 2);
     }
 
@@ -695,7 +727,9 @@ Item {
             dock.lastPointer = p;
             dock.pointerInside = true;
             const pitch = layout.effectiveBase + layout.gap;
-            const target = Math.max(0, Math.min(taskSource.count - 1, Math.floor(p / pitch)));
+            // In rows: the start button's slot is taken off, and an icon
+            // can never be carried in front of it.
+            const target = Math.max(0, Math.min(taskSource.count - 1, Math.floor(p / pitch) - dock.lead));
             if (target === dock.dragRow)
                 return;
             const began = Date.now();
@@ -719,6 +753,51 @@ Item {
                 ++running;
         }
         return "rows=" + icons.count + " running=" + running + " launchersOnly=" + (icons.count - running);
+    }
+
+    /**
+     * <summary>The start button: slot 0 of the layout when it is showing.</summary>
+     * <remarks>
+     * Drawn with the same component as an icon, so it grows and swings with
+     * its neighbours, but it stands for no row: it has no running mark, it
+     * cannot be dragged, and while the drop gap is open it stands aside with
+     * the icons before the gap. A left click asks for the menu of
+     * applications; a right click falls through to the dock's own menu.
+     * </remarks>
+     */
+    DockIcon {
+        id: startButton
+        visible: dock.lead === 1
+        // The desktop's own mark for its application menu, from the icon theme.
+        source: "start-here-kde"
+        maxSize: layout.effectiveMax
+        width: layout.sizes[0] ?? layout.effectiveBase
+        height: width
+        x: dock.originX + (layout.lefts[0] ?? 0) - (dock.gapIndex >= 0 ? (layout.effectiveBase + layout.gap) / 2 : 0)
+        y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
+        z: swinging ? 1 : 0
+        atTop: dock.atTop
+        edgeRoom: dock.edgeMargin + dock.pad
+        settings: dock.settings
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Applications menu")
+        /** <summary>A screen reader's "press" does what a click does.</summary> */
+        Accessible.onPressAction: dock.startRequested()
+        /** <summary>A left click asks the window for the menu of applications.</summary> */
+        onLeftClicked: {
+            if (dock.verbose)
+                console.info("START clicked");
+            dock.startRequested();
+        }
+
+        /** <summary>Slides aside with the icons when the drop gap opens and closes, and otherwise follows the zoom frame by frame.</summary> */
+        Behavior on x {
+            enabled: dock.reordering || dock.gapSliding
+            SmoothedAnimation {
+                duration: 140
+                velocity: -1
+            }
+        }
     }
 
     /** <summary>One icon for each row the dock shows.</summary> */
@@ -750,14 +829,14 @@ Item {
             launcherUrl: model.LauncherUrlWithoutIcon ?? ""
             dragged: dock.dragRow === index
             maxSize: layout.effectiveMax
-            width: layout.sizes[index] ?? layout.effectiveBase
+            width: layout.sizes[index + dock.lead] ?? layout.effectiveBase
             height: width
             // The held icon rides under the pointer; every other icon sits
             // in its slot. While reordering, a change of slot is a slide,
             // not a jump, which is what makes the drag readable.
             // During a drag from another program the icons also stand
             // aside for the gap.
-            x: dragged ? dock.dragX - width / 2 : dock.originX + (layout.lefts[index] ?? 0) + dock.gapShift(index)
+            x: dragged ? dock.dragX - width / 2 : dock.originX + (layout.lefts[index + dock.lead] ?? 0) + dock.gapShift(index)
             // A dragged icon in front of everything, a swinging one in front
             // of its still neighbours, since it leans over them.
             z: dragged ? 2 : swinging ? 1 : 0
