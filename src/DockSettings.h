@@ -106,6 +106,8 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal swingLimitMaximum READ swingLimitMaximum CONSTANT)
     /** <summary>How solid the strip behind the icons is, as a whole number of per cent from 0 (not drawn) to 100. The icons are not affected.</summary> */
     Q_PROPERTY(qreal backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundOpacityChanged)
+    /** <summary>Where the dock sits along its edge, as a whole number of per cent from 0 (the left end) to 100 (the right end). 50, the middle, unless set.</summary> */
+    Q_PROPERTY(qreal position READ position WRITE setPosition NOTIFY positionChanged)
     /** <summary>Whether applications that are running but not pinned get an icon. On unless switched off. Pinned applications always have one. True for both "all" and "screen" of the fuller choice below.</summary> */
     Q_PROPERTY(bool showRunning READ showRunning WRITE setShowRunning NOTIFY showRunningChanged)
     /** <summary>Which running applications that are not pinned get an icon: "all", "screen" for those on this dock's screen, or "none".</summary> */
@@ -147,6 +149,14 @@ public:
     static constexpr qreal defaultBackgroundOpacity = 72.0;
     static constexpr qreal minimumBackgroundOpacity = 0.0;
     static constexpr qreal maximumBackgroundOpacity = 100.0;
+    // Where the dock sits along its edge, in per cent. The default is the
+    // middle, where every dock sat before this was a setting.
+    /** <summary>The middle of the edge.</summary> */
+    static constexpr qreal defaultPosition = 50.0;
+    /** <summary>The left end of the edge.</summary> */
+    static constexpr qreal minimumPosition = 0.0;
+    /** <summary>The right end of the edge.</summary> */
+    static constexpr qreal maximumPosition = 100.0;
 
     /**
      * <summary>Loads the settings, creating the file with defaults if it does not exist.</summary>
@@ -229,6 +239,8 @@ public:
     qreal swingDamping() const { return m_swingDamping; }
     qreal swingLimit() const { return m_swingLimit; }
     qreal backgroundOpacity() const { return m_backgroundOpacity; }
+    /** <summary>Where the dock sits along its edge, 0 to 100.</summary> */
+    qreal position() const { return m_position; }
     bool showRunning() const { return m_running != QLatin1String("none"); }
     QString running() const { return m_running; }
     QString part() const { return m_group; }
@@ -313,6 +325,11 @@ public:
      */
     void setBackgroundOpacity(qreal percent);
     /**
+     * <summary>Sets where the dock sits along its edge and saves.</summary>
+     * <param name="percent">0 for the left end, 100 for the right. Rounded to a whole number and pulled into 0 to 100. Not a finite number means the middle.</param>
+     */
+    void setPosition(qreal percent);
+    /**
      * <summary>Switches icons for running applications that are not pinned on or off and saves.</summary>
      * <param name="show">True to show them, false for pinned applications only.</param>
      * <remarks>The simple form of setRunning. Switched on from off, the dock goes back to the choice it starts with: all of them for the first dock, its own screen's for any other. Switched on when already on, nothing changes, so "screen" is not turned into "all".</remarks>
@@ -395,6 +412,8 @@ Q_SIGNALS:
     void swingFromChanged();
     void zoomChanged();
     void backgroundOpacityChanged();
+    /** <summary>The position along the edge changed, by a setter or by a reload.</summary> */
+    void positionChanged();
     void showRunningChanged();
     void runningChanged();
     void showStartButtonChanged();
@@ -445,6 +464,8 @@ private:
     QString m_swingFrom = QStringLiteral("edge");
     bool m_zoom = true;
     qreal m_backgroundOpacity = defaultBackgroundOpacity;
+    /** <summary>Where the dock sits along its edge, a whole number from 0 to 100.</summary> */
+    qreal m_position = defaultPosition;
     /** <summary>Which running applications that are not pinned get an icon: "all", "screen" or "none".</summary> */
     QString m_running = QStringLiteral("all");
     /** <summary>The choice this dock starts with and goes back to: "all" for the first dock, as it has always been, and "screen" for any other.</summary> */

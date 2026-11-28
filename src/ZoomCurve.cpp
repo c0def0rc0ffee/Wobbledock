@@ -131,4 +131,42 @@ ZoomParams ZoomCurve::fitToWidth(const ZoomParams &params, double available)
     return fitted;
 }
 
+double ZoomCurve::reach(const ZoomParams &params)
+{
+    if (params.count <= 0 || !(params.max > params.base) || !(params.spread > 0.0)) {
+        return 0.0;
+    }
+    const double resting = restingWidth(params);
+    double furthest = 0.0;
+    for (double pointer = 0.0; pointer < resting; pointer += 1.0) {
+        furthest = std::max(furthest, -layout(params, pointer, 1.0).left);
+    }
+    furthest = std::max(furthest, -layout(params, resting, 1.0).left);
+    return std::ceil(furthest) + 1.0;
+}
+
+double ZoomCurve::room(const ZoomParams &params)
+{
+    if (params.count <= 0) {
+        return 0.0;
+    }
+    return std::max(reach(params), std::ceil((params.base + params.gap) / 2.0));
+}
+
+double ZoomCurve::startAlong(double surfaceWidth, double restingWidth, double position, double room, double clear)
+{
+    const double lowest = clear + room;
+    const double highest = surfaceWidth - restingWidth - clear - room;
+    if (!(highest > lowest)) {
+        return std::round((surfaceWidth - restingWidth) / 2.0);
+    }
+    const double along = std::clamp(position, 0.0, 100.0);
+    if (along == 50.0) {
+        // Said outright, so that no rounding of the sum can ever move a dock
+        // that was left in the middle.
+        return std::round((surfaceWidth - restingWidth) / 2.0);
+    }
+    return std::round(lowest + (highest - lowest) * along / 100.0);
+}
+
 } // namespace Wobbledock

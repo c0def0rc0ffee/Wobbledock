@@ -28,7 +28,8 @@
  * button that shows that dock's own settings in place of these, and buttons
  * to add a dock and to remove this one; those three are asked for by signal
  * and carried out by whoever owns the docks. Running applications are a box
- * of three choices, and which side icons swing from a box of five.
+ * of three choices, and which side icons swing from a box of five. Where the
+ * dock sits along its edge is a slider under "Where the dock sits".
  * </remarks>
  */
 import QtQuick
@@ -339,7 +340,7 @@ ApplicationWindow {
                     }
 
                     Label {
-                        text: qsTr("Position:")
+                        text: qsTr("Screen edge:")
                         wrapMode: Text.WordWrap
                         Layout.maximumWidth: win.width / 3
                         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -347,9 +348,11 @@ ApplicationWindow {
                     RowLayout {
                         spacing: 16
                         // Announced as a group, so "Bottom" and "Top" are not
-                        // read out with nothing to say what they are positions of.
+                        // read out with nothing to say what they are. Called
+                        // the screen edge, not the position, which is what the
+                        // slider below sets.
                         Accessible.role: Accessible.Grouping
-                        Accessible.name: qsTr("Position")
+                        Accessible.name: qsTr("Screen edge")
 
                         ButtonGroup {
                             id: edgeGroup
@@ -367,6 +370,42 @@ ApplicationWindow {
                             checked: win.settings.edge === "top"
                             onToggled: if (checked)
                                 win.settings.edge = "top"
+                        }
+                    }
+
+                    // Says what the slider beside it sets.
+                    Label {
+                        text: qsTr("Along the edge:")
+                        wrapMode: Text.WordWrap
+                        Layout.maximumWidth: win.width / 3
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    }
+                    // The slider and, beside it, where it stands in words.
+                    RowLayout {
+                        spacing: 12
+                        Layout.fillWidth: true
+
+                        // Where the dock sits along its edge. Steps of 2, so
+                        // the arrow keys cross the range in 50 presses and the
+                        // middle and both ends can be reached exactly.
+                        Slider {
+                            id: positionSlider
+                            Layout.fillWidth: true
+                            Accessible.name: qsTr("Along the edge, in per cent")
+                            Accessible.description: qsTr("Where the dock sits along its screen edge. 0 is the left end, 50 is the middle, 100 is the right end. The dock moves as you adjust this. At the ends it stops short of the corner by the room its icons need to grow, and a dock too wide to move stays in the middle. Two docks on one edge can be set apart with this.")
+                            from: 0
+                            to: 100
+                            stepSize: 2
+                            snapMode: Slider.SnapAlways
+                            value: win.settings.position
+                            onMoved: win.settings.position = value
+                        }
+                        // In plain view for someone using the pointer; a
+                        // screen reader has the slider's own value.
+                        Label {
+                            text: win.settings.position === 0 ? qsTr("Left end") : win.settings.position === 50 ? qsTr("Middle") : win.settings.position === 100 ? qsTr("Right end") : qsTr("%1 per cent").arg(Math.round(win.settings.position))
+                            Accessible.ignored: true
+                            Layout.minimumWidth: 110
                         }
                     }
                 }
@@ -932,6 +971,10 @@ ApplicationWindow {
         }
         function onBackgroundOpacityChanged() {
             opacitySlider.value = win.settings.backgroundOpacity;
+        }
+        /** <summary>Puts the position slider right when the value changes from elsewhere.</summary> */
+        function onPositionChanged() {
+            positionSlider.value = win.settings.position;
         }
         /** <summary>Puts the running applications box right. A box stops following its binding once a choice has been made in it, just as a slider does once dragged.</summary> */
         function onRunningChanged() {

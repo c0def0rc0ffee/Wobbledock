@@ -208,3 +208,12 @@ Measurements behind them are in the work record, which is kept outside this repo
 61. **Inside one timer, a name such as "restart" means that timer's own method.**
     A probe stopped after its first step because of this. Name things so that the
     clash cannot happen, and run a probe to its end before handing it over.
+62. **Where the row starts is worked out inside the layout object, not by a function
+    called from QML.** The first version called a function with the layout's own
+    values as arguments, and Qt reported a binding loop on `originX` at every start.
+    Why that form loops was not established; the plain value from the layout does
+    not. "Binding loop" does not contain the word warning or error, so search a log
+    for it by name.
+63. **The settings library does not notice a file rewritten at the same length within
+    one millisecond.** It cannot happen with a hand edit, but a test that rewrites a
+    file twice must make the second a different length.

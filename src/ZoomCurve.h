@@ -113,6 +113,42 @@ public:
      */
     static ZoomParams fitToWidth(const ZoomParams &params, double available);
 
+    /**
+     * <summary>How far the zoomed row can come out past either end of the resting row.</summary>
+     * <param name="params">The row, taken as given: it is not shrunk to fit.</param>
+     * <returns>A whole number of pixels, 0 or more. 0 when the row is empty or cannot zoom.</returns>
+     * <remarks>
+     * Found by laying the row out at full engagement with the pointer at
+     * every whole pixel along it and taking the furthest the left end goes,
+     * rounded up, plus one pixel for what lies between whole pixels. The
+     * row is symmetrical, so one figure serves both ends. There is no short
+     * cut: the furthest reach is often with the pointer inside the row, not
+     * at its end. It costs a layout for every pixel of the row, so callers
+     * keep the answer and ask again only when the row changes. PLAN.md
+     * section 20.5.
+     * </remarks>
+     */
+    static double reach(const ZoomParams &params);
+
+    /**
+     * <summary>The room a row needs kept clear at each end of it, so that neither the zoom nor a drag's gap runs off the screen.</summary>
+     * <param name="params">The row, taken as given.</param>
+     * <returns>The greater of reach(params) and half a slot, (base + gap) / 2 rounded up; 0 for an empty row.</returns>
+     */
+    static double room(const ZoomParams &params);
+
+    /**
+     * <summary>Where the resting row starts on its surface, for a position along the edge.</summary>
+     * <param name="surfaceWidth">Width of the surface, in pixels.</param>
+     * <param name="restingWidth">Width of the row at rest.</param>
+     * <param name="position">0 for the left end, 100 for the right, 50 for the middle. Pulled into that range.</param>
+     * <param name="room">Room kept at each end, from room().</param>
+     * <param name="clear">Clear screen always kept beyond that at each end.</param>
+     * <returns>The left end of the resting row, a whole number of pixels. The middle of the surface, whatever the position, when there is no room to move.</returns>
+     * <remarks>Position 50 always gives the middle, (surfaceWidth - restingWidth) / 2 rounded, which is where every dock sat before there was a position.</remarks>
+     */
+    static double startAlong(double surfaceWidth, double restingWidth, double position, double room, double clear);
+
     /** <summary>Smallest base size fitToWidth will ever return, in pixels.</summary> */
     static constexpr double minimumBase = 16.0;
 };

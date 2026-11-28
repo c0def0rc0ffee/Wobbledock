@@ -2,6 +2,11 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.0.1, 28/11/2026
+
+- A slider for each dock, "Along the edge", under "Where the dock sits" in the settings window: from the left end of the edge to the right end, in the middle unless moved. Two docks on one edge can now be set side by side.
+- At either end a dock stops short of the corner by the room its icons need to grow, so no icon is cut off by the edge of the screen. With zoom off it goes almost into the corner.
+
 ## 3.0.0, 28/11/2026
 
 - More than one dock. Add and remove docks under "Docks" in the settings window. Each dock has its own edge, screen, size, zoom, swing, background, pinned applications and start button.

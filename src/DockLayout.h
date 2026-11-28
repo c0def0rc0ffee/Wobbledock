@@ -1,11 +1,14 @@
 /**
  * <summary>
- * The bridge between QML and ZoomCurve: QML sets the row and the pointer,
- * and reads back each icon's size and position.
+ * The bridge between QML and ZoomCurve: QML sets the row, the pointer and
+ * where the row is to sit along its surface, and reads back each icon's
+ * size and position and where the row starts.
  * </summary>
  * <remarks>
- * Holds no logic of its own beyond fitting the row to the space available
- * and calling ZoomCurve; anything worth testing belongs in ZoomCurve. The
+ * Holds no logic of its own beyond fitting the row to the space available,
+ * calling ZoomCurve, and keeping the row's room from one call to the next so
+ * that it is worked out only when the row changes; anything worth testing
+ * belongs in ZoomCurve. The
  * layout is recalculated every time any one input changes, with no
  * batching. During a steady zoom only the pointer changes, so that is once
  * per frame; while the zoom is opening or closing the engagement changes as
@@ -22,8 +25,9 @@
 /**
  * <summary>A zoomable row of icons, exposed to QML as DockLayout.</summary>
  * <remarks>
- * All positions are in resting row coordinates, as in ZoomCurve: zero is the
- * left end of the row at rest. The QML side adds the row's origin on screen.
+ * Icon positions are in resting row coordinates, as in ZoomCurve: zero is
+ * the left end of the row at rest. The one exception is start, which is
+ * where that zero sits on the surface; the QML side adds it to the rest.
  * A pointer that is not a finite number means there is no pointer.
  * </remarks>
  */
@@ -65,6 +69,16 @@ class DockLayout : public QObject
     Q_PROPERTY(qreal effectiveBase READ effectiveBase NOTIFY layoutChanged)
     /** <summary>Icon size under the pointer after fitting.</summary> */
     Q_PROPERTY(qreal effectiveMax READ effectiveMax NOTIFY layoutChanged)
+    /** <summary>Width of the surface the row sits on, in pixels. Used only to place the row along it.</summary> */
+    Q_PROPERTY(qreal surfaceWidth MEMBER m_surfaceWidth NOTIFY inputsChanged)
+    /** <summary>Where the row sits along the surface: 0 for the left end, 100 for the right, 50 for the middle.</summary> */
+    Q_PROPERTY(qreal position MEMBER m_position NOTIFY inputsChanged)
+    /** <summary>Clear screen always kept beyond the room at each end, in pixels.</summary> */
+    Q_PROPERTY(qreal clear MEMBER m_clear NOTIFY inputsChanged)
+    /** <summary>Where the left end of the resting row sits on the surface, a whole number of pixels: ZoomCurve::startAlong for the inputs above and the room below. The middle when position is 50.</summary> */
+    Q_PROPERTY(qreal start READ start NOTIFY layoutChanged)
+    /** <summary>Room the row needs kept at each end of it, so that neither the zoom nor a drag's gap runs off the screen. For the row after fitting; it does not change with the pointer.</summary> */
+    Q_PROPERTY(qreal room READ room NOTIFY layoutChanged)
 
 public:
     /**
@@ -81,6 +95,10 @@ public:
     qreal restingWidth() const { return m_restingWidth; }
     qreal effectiveBase() const { return m_effectiveBase; }
     qreal effectiveMax() const { return m_effectiveMax; }
+    /** <summary>The room property's value.</summary> */
+    qreal room() const { return m_room; }
+    /** <summary>The start property's value.</summary> */
+    qreal start() const { return m_start; }
 
 Q_SIGNALS:
     /** <summary>Any input property changed.</summary> */
@@ -109,4 +127,27 @@ private:
     qreal m_restingWidth = 0.0;
     qreal m_effectiveBase = 48.0;
     qreal m_effectiveMax = 96.0;
+    /** <summary>Room kept at each end of the row, for the row described by the five members below.</summary> */
+    qreal m_room = 0.0;
+    /** <summary>Width of the surface the row sits on.</summary> */
+    qreal m_surfaceWidth = 0.0;
+    /** <summary>Where the row sits along the surface, 0 to 100.</summary> */
+    qreal m_position = 50.0;
+    /** <summary>Clear screen kept beyond the room at each end.</summary> */
+    qreal m_clear = 0.0;
+    /** <summary>Where the resting row starts on the surface.</summary> */
+    qreal m_start = 0.0;
+    /**
+     * <summary>The count of the row the room was last worked out for; -1 before the first time.</summary>
+     * <remarks>With the four members below it says which row m_room belongs to. Working the room out lays the row out once for every pixel of its width, far too much to do on every frame, and the pointer does not change it.</remarks>
+     */
+    int m_roomCount = -1;
+    /** <summary>That row's base size.</summary> */
+    qreal m_roomBase = 0.0;
+    /** <summary>That row's largest size.</summary> */
+    qreal m_roomMax = 0.0;
+    /** <summary>That row's gap.</summary> */
+    qreal m_roomGap = 0.0;
+    /** <summary>That row's spread.</summary> */
+    qreal m_roomSpread = 0.0;
 };

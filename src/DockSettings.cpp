@@ -198,6 +198,8 @@ void DockSettings::reload()
     const bool zoom = cleanYesNo(settings.value(QStringLiteral("zoom")).toString(), true);
     const qreal opacity = std::clamp(std::round(readNumber(settings, QStringLiteral("backgroundOpacity"), defaultBackgroundOpacity)),
                                      minimumBackgroundOpacity, maximumBackgroundOpacity);
+    const qreal position =
+        std::clamp(std::round(readNumber(settings, QStringLiteral("position"), defaultPosition)), minimumPosition, maximumPosition);
     const QString running = runningFrom(settings.value(QStringLiteral("showRunning")).toString(), m_runningDefault);
     const bool showStartButton = cleanYesNo(settings.value(QStringLiteral("showStartButton")).toString(), true);
     const qreal lean = std::clamp(readNumber(settings, QStringLiteral("swingLean"), defaultSwingLean), minimumSwingLean, maximumSwingLean);
@@ -256,6 +258,10 @@ void DockSettings::reload()
     if (opacity != m_backgroundOpacity) {
         m_backgroundOpacity = opacity;
         Q_EMIT backgroundOpacityChanged();
+    }
+    if (position != m_position) {
+        m_position = position;
+        Q_EMIT positionChanged();
     }
     if (running != m_running) {
         const bool shown = showRunning();
@@ -459,6 +465,18 @@ void DockSettings::setBackgroundOpacity(qreal percent)
     Q_EMIT backgroundOpacityChanged();
 }
 
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setPosition(qreal percent)
+{
+    const qreal clamped = std::clamp(std::round(std::isfinite(percent) ? percent : defaultPosition), minimumPosition, maximumPosition);
+    if (clamped == m_position) {
+        return;
+    }
+    m_position = clamped;
+    save();
+    Q_EMIT positionChanged();
+}
+
 void DockSettings::setShowRunning(bool show)
 {
     if (show == showRunning()) {
@@ -560,6 +578,7 @@ void DockSettings::resetSizesAndPlacement()
     setSwingFrom(swingFromChoices.constFirst());
     setZoom(true);
     setBackgroundOpacity(defaultBackgroundOpacity);
+    setPosition(defaultPosition);
     setRunning(m_runningDefault);
     setShowStartButton(true);
     // Lean before limit, for the same reason as base before max: with a large
@@ -591,6 +610,7 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("swingFrom"), m_swingFrom);
     settings.setValue(QStringLiteral("zoom"), m_zoom);
     settings.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
+    settings.setValue(QStringLiteral("position"), m_position);
     // Written as the older yes or no where it can be, so that a version from
     // before the third choice reads the file as it always did.
     if (m_running == QLatin1String("screen")) {

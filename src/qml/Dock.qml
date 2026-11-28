@@ -8,7 +8,7 @@
  * <remarks>
  * Fills the whole surface, which is as wide as the screen and taller than
  * the strip so zoomed icons have room (PLAN.md section 5.2). The row sits
- * centred along the bottom or the top edge, as the settings say. All the
+ * along the bottom or the top edge, where the settings say. All the
  * sizes come from DockLayout; this file turns the pointer into an input for
  * it and draws the result. With the zoom switched off the layout is simply
  * given no larger size to grow to. The rows
@@ -386,8 +386,19 @@ Item {
     readonly property real restingHeight: layout.effectiveBase + 2 * pad + edgeMargin
     /** <summary>Height the surface needs: room for the largest icon, or for the menu beside the strip, whichever is more.</summary> */
     readonly property real surfaceHeight: Math.max(layout.effectiveMax + 2 * pad + edgeMargin, restingHeight + menuRoom)
-    /** <summary>Where the left end of the resting row sits on the surface.</summary> */
-    readonly property real originX: Math.round((width - layout.restingWidth) / 2)
+    /**
+     * <summary>Where the left end of the resting row sits on the surface.</summary>
+     * <remarks>
+     * From the dock's position along its edge (PLAN.md section 20.5): the
+     * middle at 50, which is where every dock sat before there was a
+     * position, and towards either end as far as leaves room for the zoom
+     * and for the 16 pixels of clear screen beyond the strip's padding.
+     * Worked out by the layout object from the inputs given to it below.
+     * Everything drawn and every rectangle that takes the pointer is placed
+     * from this one value.
+     * </remarks>
+     */
+    readonly property real originX: layout.start
     /**
      * <summary>The dock's own rectangle for pointer input, in this item's coordinates, before any autohide slide.</summary>
      * <remarks>
@@ -440,6 +451,11 @@ Item {
         // and 16 pixels of clear screen at each end, so it never touches
         // the corners.
         available: Math.max(1, dock.width - 2 * dock.pad - 32)
+        // Where the row sits along the surface: the dock's own setting, with
+        // the same 16 pixels of clear screen beyond the strip's padding.
+        surfaceWidth: dock.width
+        position: dock.settings.position
+        clear: dock.pad + 16
         pointer: isNaN(dock.demoPointer) ? dock.lastPointer : dock.demoPointer
         engagement: dock.engagement
     }

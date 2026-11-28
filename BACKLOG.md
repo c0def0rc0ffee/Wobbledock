@@ -7,9 +7,9 @@ later. Order is not priority.
 
 - Hide only when a window overlaps the dock. (Plain autohide already exists.)
 - Dock on the left and right screen edges. (The top edge already exists.)
-- Alignment along the edge: start, centre, end.
 - (Done: more than one dock, added and removed in the settings window, each on the screen and edge of its choice.)
-- Where a dock sits along its edge, so that two docks can share one.
+- (Done: where a dock sits along its edge, so that two docks can share one.)
+- Keeping two docks on one edge from being set on top of each other. They overlap if their positions are the same.
 - The start menu of a dock that sits beside a shallower dock holding the reserved space on the same edge can open over its own dock by the difference in depth. Needs two docks on one edge, set differently and of unequal size.
 - Names for docks.
 - Separators and spacers between icons.

@@ -19,6 +19,7 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `startWithSession` | Keep an entry that starts the dock when you log in | `true` or `false` | `true` |
 | `mode` | How the dock sits with windows | `reserve`, `front`, `autohide` | `reserve` |
 | `edge` | Which edge of the screen | `bottom`, `top` | `bottom` |
+| `position` | Where the dock sits along its edge, in per cent: 0 is the left end, 50 the middle, 100 the right end | 0 to 100, whole numbers | 50 |
 | `screen` | Which screen, by the name the desktop gives it | a screen name, or empty | empty, the desktop's first screen |
 | `zoom` | Icons grow under the pointer | yes or no | yes |
 | `swing` | Icons swing as the pointer passes | yes or no | yes |
@@ -42,6 +43,8 @@ inUse=Dock, Dock2
 
 - A file with no `[Docks]` part means one dock, `[Dock]`, which is how every file was before there could be several.
 - Docks are added and removed in the settings window, under "Docks". Removing a dock takes it out of the list and leaves its part in the file, so adding a dock later brings it back as it was.
+- Two docks on the same edge of the same screen both start in the middle, one over the other. Set them apart with `position`, the "Along the edge" slider. Nothing stops two docks being set to the same place.
+- At 0 and 100 a dock stops short of the corner by the room its icons need to grow, so a zoomed icon is never cut off by the edge of the screen. If a dock is too wide to move at all, it stays in the middle whatever `position` says.
 - `startWithSession` belongs to the program, not to a dock. It is kept in `[Dock]`, where it always was.
 - The first time a file from before several docks is opened, it is copied beside itself as `wobbledockrc.before-3.0.0`. That copy is made once and never written again.
 

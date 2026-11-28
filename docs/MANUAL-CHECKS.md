@@ -181,7 +181,13 @@ With a keyboard only, after opening the menu with the pointer.
 - [x] The box at the top of the settings window, with the button beside it, goes to another dock's settings, and the title says which dock. 28/11/2026, on the owner's word.
 - [ ] The only dock cannot be removed.
 - [ ] Running applications: "Show all", "Show those on this screen" and "Show none" each do what they say, per dock.
-- [ ] Two docks on one edge sit side by side when one keeps its own space. Needs the slider for where a dock sits, which comes next.
+- [x] Two docks on one edge sit side by side when one keeps its own space, set apart with the "Along the edge" slider, and each works as a dock: zoom, swing, menus, clicks. 28/11/2026, on the owner's word, on the first form of the change; not shown by the log to have been tried again after the binding loop was fixed.
+- [x] "Along the edge": the dock follows the slider; at each end it stops short of the corner and no zoomed icon is cut off; "Middle" is where the dock was before. 28/11/2026, on the owner's word, on the first form of the change; not shown by the log to have been tried again after the binding loop was fixed.
+- [ ] A hidden dock at an end comes out when the pointer touches the edge under it, and not from elsewhere along the edge.
+- [x] A start menu opened from a dock at each end opens at that dock and stays on the screen. 28/11/2026, on the owner's word, on the first form of the change; not shown by the log to have been tried again after the binding loop was fixed.
+- [ ] Dragging an application onto a dock at an end: the gap opens and nothing is cut off.
+- [ ] Defaults puts the dock back in the middle and the slider with it.
+- [ ] With two docks side by side on one edge and one dock's right click menu open: a click on the other dock only closes the menu, and the menu does not close by itself while the pointer rests on the other dock. Expected from the code, since an open menu gives its dock the whole surface; to be seen, and judged, by a person.
 - [ ] A dock on each of two screens, each showing only its own screen's running applications.
 - [ ] "Start when I log in" switched in one dock's settings shows the same in every dock's.
 - Known limit: adding or removing a dock makes every dock's window again, so all of them blink once.
