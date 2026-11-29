@@ -55,8 +55,34 @@ Window {
      * </remarks>
      */
     property var dockLayerScreen: null
-    /** <summary>Whether the dock is on the top edge; the menu then hangs below it, else it stands above.</summary> */
+    /** <summary>Whether the dock is on the top edge; the menu then hangs below it, else it stands above. Not used for a dock on a side edge.</summary> */
     property bool atTop: false
+    /**
+     * <summary>"left" or "right" when the dock is on that side edge, else empty.</summary>
+     * <remarks>
+     * The menu then stands beside the dock, towards the middle of the
+     * screen, with its top level with the start button where it fits.
+     * buttonX is then how far down the dock the button is, since a side
+     * dock runs down the screen.
+     * </remarks>
+     */
+    property string sideEdge: ""
+    /** <summary>Whether the dock is on a side edge.</summary> */
+    readonly property bool beside: sideEdge === "left" || sideEdge === "right"
+    /**
+     * <summary>How long the dock's own surface is down the screen, in pixels, for a dock on a side edge; 0 when not known.</summary>
+     * <remarks>
+     * Less than the screen's height where a panel or another dock takes
+     * space along the top or the bottom. The menu is kept within this
+     * length, not the screen's, so that it is not pushed off the bottom.
+     * It is still a near enough answer and not an exact one: this surface's
+     * place is measured from the space panels leave, the dock's from its
+     * own surface (PLAN.md section 22.7a).
+     * </remarks>
+     */
+    property real dockLength: 0
+    /** <summary>The length the menu must stay within down the screen: the dock's own where known, else the screen's.</summary> */
+    readonly property real besideLength: dockLength > 0 ? Math.min(dockLength, Screen.height) : Screen.height
     /** <summary>How far the dock reaches in from its screen edge, in pixels. The menu starts just beyond.</summary> */
     property real dockDepth: 70
     /**
@@ -71,7 +97,7 @@ Window {
     property bool dockReserves: false
     /** <summary>How far in from the screen edge, or from the space reserved along it, the menu starts.</summary> */
     readonly property int edgeGap: Math.round(dockReserves ? 0 : dockDepth) + 8
-    /** <summary>Where the start button's left side is across the screen, in pixels. The menu lines up with it where it fits.</summary> */
+    /** <summary>Where the start button's first side is along the dock, in pixels: across the screen, or down it for a side dock. The menu lines up with it where it fits.</summary> */
     property real buttonX: 0
     /** <summary>When true, opening, choosing and closing are written to the log, with counts and never names.</summary> */
     property bool verbose: false
@@ -232,9 +258,10 @@ Window {
         return icons[group] ?? "applications-other";
     }
 
-    width: Math.min(640, Screen.width - 16)
+    // Beside a side dock the dock's depth comes off the width, not the height.
+    width: Math.min(640, Screen.width - 16 - (menu.beside ? Math.ceil(dockDepth) + 8 : 0))
     // Never less than something usable, however short the screen.
-    height: Math.max(240, Math.min(480, Screen.height - Math.ceil(dockDepth) - 24))
+    height: Math.max(240, Math.min(480, (menu.beside ? menu.besideLength : Screen.height - Math.ceil(dockDepth)) - 24))
     color: "transparent"
     flags: Qt.FramelessWindowHint
     // Shown from Component.onCompleted, once the screen and the layer shell
@@ -243,12 +270,16 @@ Window {
     title: qsTr("Applications")
     screen: dockScreen
 
-    /** <summary>Against the dock's edge and the left of the screen; the margins below then say exactly where.</summary> */
-    LayerShell.Window.anchors: (menu.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft
-    LayerShell.Window.margins.top: menu.atTop ? menu.edgeGap : 0
-    LayerShell.Window.margins.bottom: menu.atTop ? 0 : menu.edgeGap
-    /** <summary>Lined up with the start button, pulled in where it would leave the screen.</summary> */
-    LayerShell.Window.margins.left: Math.round(Math.max(8, Math.min(Screen.width - menu.width - 8, menu.buttonX)))
+    /** <summary>Against the dock's edge and the left of the screen, or for a side dock against that side and the top; the margins below then say exactly where.</summary> */
+    LayerShell.Window.anchors: menu.beside ? ((menu.sideEdge === "left" ? LayerShell.Window.AnchorLeft : LayerShell.Window.AnchorRight) | LayerShell.Window.AnchorTop)
+                                           : ((menu.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft)
+    /** <summary>Beside a side dock, level with the start button, pulled up where it would leave the screen. Otherwise the gap from a top dock.</summary> */
+    LayerShell.Window.margins.top: menu.beside ? Math.round(Math.max(8, Math.min(menu.besideLength - menu.height - 8, menu.buttonX))) : (menu.atTop ? menu.edgeGap : 0)
+    LayerShell.Window.margins.bottom: menu.beside || menu.atTop ? 0 : menu.edgeGap
+    /** <summary>Lined up with the start button, pulled in where it would leave the screen; or, beside a left dock, the gap from it.</summary> */
+    LayerShell.Window.margins.left: menu.beside ? (menu.sideEdge === "left" ? menu.edgeGap : 0) : Math.round(Math.max(8, Math.min(Screen.width - menu.width - 8, menu.buttonX)))
+    /** <summary>Beside a right dock, the gap from it.</summary> */
+    LayerShell.Window.margins.right: menu.sideEdge === "right" ? menu.edgeGap : 0
     LayerShell.Window.layer: LayerShell.Window.LayerTop
     LayerShell.Window.screen: menu.dockLayerScreen
     /** <summary>Reserves nothing itself, and stays clear of what panels have reserved.</summary> */

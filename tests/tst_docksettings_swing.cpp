@@ -444,7 +444,8 @@ private Q_SLOTS:
         s.resetSizesAndPlacement();
         QCOMPARE(s.baseSize(), 48.0);
         QCOMPARE(s.mode(), QStringLiteral("reserve"));
-        QCOMPARE(s.edge(), QStringLiteral("bottom"));
+        // The edge is left where it was, since 3.2.0 (PLAN.md section 22.7).
+        QCOMPARE(s.edge(), QStringLiteral("top"));
         QCOMPARE(s.swing(), true);
     }
 

@@ -1,12 +1,17 @@
 /**
  * <summary>
- * One dock's window: a layer shell surface along the bottom or the top edge
- * of the screen, as that dock's settings say, holding one Dock. Root.qml
+ * One dock's window: a layer shell surface along one edge of the screen,
+ * bottom, top, left or right, as that dock's settings say, holding one Dock. Root.qml
  * makes one of these for each dock in use.
  * </summary>
  * <remarks>
- * The surface spans the screen's width and is tall enough for the largest
- * zoomed icon and for the right click menu, which is drawn inside it. Only
+ * The surface spans the screen along its edge and is deep enough for the
+ * largest zoomed icon and for the right click menu, which is drawn inside
+ * it. On the left and right edges the dock is drawn turned a quarter turn
+ * clockwise: the Dock goes on believing it is a bottom or a top dock, as
+ * wide as the surface is tall, and this file turns it, and turns the
+ * rectangles it hands to the desktop the same way (PLAN.md sections 22.2
+ * and 22.11). On the bottom and top edges nothing is turned. Only
  * the strip's resting height is reserved from other windows, and that only
  * in the "reserve" mode. When several docks share an edge, the settings
  * store says which of them carries the reservation and tells the rest to
@@ -132,29 +137,83 @@ Window {
      * <summary>The strip along the screen edge where a hidden dock waits for the pointer, in surface coordinates.</summary>
      * <remarks>2 pixels deep and as wide as the dock at rest (PLAN.md section 11.4). It does not move when the dock slides.</remarks>
      */
-    readonly property rect edgeStrip: Qt.rect(dock.originX - dock.pad, dock.atTop ? 0 : root.height - 2, dock.layout.restingWidth + 2 * dock.pad, 2)
+    readonly property rect edgeStrip: root.toSurface(Qt.rect(dock.originX - dock.pad, dock.atTop ? 0 : dock.height - 2, dock.layout.restingWidth + 2 * dock.pad, 2))
+    /** <summary>Whether the dock is on the left or the right edge and so drawn turned a quarter turn.</summary> */
+    readonly property bool turned: dock.turned
 
-    width: Screen.width
-    height: Math.ceil(dock.surfaceHeight)
+    /**
+     * <summary>Turns a rectangle from the dock's own frame to this surface's.</summary>
+     * <param name="r">A rectangle as the dock sees it, before any hiding slide.</param>
+     * <returns>The same rectangle on the surface. Unchanged for a dock that is not turned.</returns>
+     * <remarks>Qt does the turning, through the item that holds the dock, which does not slide with it. The surface's size is read here so that a binding which calls this is worked out again when the surface changes size.</remarks>
+     */
+    function toSurface(r) {
+        if (!root.turned)
+            return r;
+        const along = root.height + root.width;
+        return along > 0 ? turner.mapToItem(root.contentItem, r.x, r.y, r.width, r.height) : r;
+    }
+
+    // Along the edge, the screen's length; across it, the dock's depth.
+    width: root.turned ? Math.ceil(dock.surfaceHeight) : Screen.width
+    height: root.turned ? Screen.height : Math.ceil(dock.surfaceHeight)
     color: "transparent"
     flags: Qt.FramelessWindowHint
     // Starts hidden on purpose: ScreenFollower picks the screen and then
     // shows the window. Do not set this to true here.
     visible: false
 
-    LayerShell.Window.anchors: (dock.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft
-        | LayerShell.Window.AnchorRight
+    LayerShell.Window.anchors: root.turned ? ((root.settings.edge === "left" ? LayerShell.Window.AnchorLeft : LayerShell.Window.AnchorRight) | LayerShell.Window.AnchorTop
+                                              | LayerShell.Window.AnchorBottom)
+                                           : ((dock.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft
+                                              | LayerShell.Window.AnchorRight)
     LayerShell.Window.layer: LayerShell.Window.LayerTop
     /** <summary>What the store worked out for this dock: its own reservation, none, or to ignore reservations and sit beside the dock that carries one.</summary> */
     LayerShell.Window.exclusionZone: root.zone
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
     LayerShell.Window.scope: "wobbledock"
 
+    /**
+     * <summary>Holds the dock, and turns it a quarter turn clockwise for a side edge.</summary>
+     * <remarks>
+     * As long as the surface and as deep, in the dock's own frame. Turned
+     * about its top left corner and then moved across by the surface's
+     * width, the bottom of the frame lands on the surface's left side and
+     * its top on the right, with the frame's left end at the top. For the
+     * bottom and top edges it is simply the size of the surface, turned by
+     * nought degrees and moved by nought. It does not slide when the dock hides, which is why the
+     * rectangles handed to the desktop are turned through this item.
+     * </remarks>
+     */
+    Item {
+        id: turner
+        width: root.turned ? root.height : root.width
+        height: root.turned ? root.width : root.height
+        // The quarter turn, and the move that brings the turned frame back
+        // onto the surface. For the bottom and top edges both are nought,
+        // which changes nothing.
+        transform: [
+            Rotation {
+                origin.x: 0
+                origin.y: 0
+                angle: root.turned ? 90 : 0
+            },
+            Translate {
+                x: root.turned ? root.width : 0
+            }
+        ]
+    }
+
     Dock {
         id: dock
         // Found by name from main.cpp for the drag self test.
         objectName: "dock"
+        parent: turner
         anchors.fill: parent
+        // For a turned dock the menu and the clock's panel belong to the
+        // surface itself, which is never turned. Otherwise to the dock, as
+        // they always did.
+        popupHost: root.turned ? root.contentItem : dock
         settings: root.settings
         animationsOff: root.motion.animationsOff
         verbose: root.verbose
@@ -237,6 +296,8 @@ Window {
             dockScreen: root.screen
             dockLayerScreen: root.LayerShell.Window.screen
             atTop: dock.atTop
+            sideEdge: root.turned ? root.settings.edge : ""
+            dockLength: root.turned ? root.height : 0
             dockDepth: dock.restingHeight
             // Any answer but "plain" puts this dock inside a reserved strip
             // that the menu is then placed beyond.
@@ -375,7 +436,7 @@ Window {
         // moved by however far it is slid, and on the strip as well.
         rects: dock.menuOpen ? [Qt.rect(0, 0, root.width, root.height)]
              : !dock.shown ? [root.edgeStrip]
-             : [Qt.rect(dock.activeRect.x, dock.activeRect.y + dock.slideY, dock.activeRect.width, dock.activeRect.height), root.edgeStrip]
+             : [root.toSurface(Qt.rect(dock.activeRect.x, dock.activeRect.y + dock.slideY, dock.activeRect.width, dock.activeRect.height)), root.edgeStrip]
     }
 
     SequentialAnimation {

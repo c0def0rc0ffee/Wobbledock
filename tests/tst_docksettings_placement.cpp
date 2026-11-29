@@ -199,7 +199,8 @@ private Q_SLOTS:
         QTest::newRow("edge missing") << "edge" << other << "bottom";
         QTest::newRow("edge empty") << "edge" << QByteArray("edge=\n") << "bottom";
         QTest::newRow("edge spaces only") << "edge" << QByteArray("edge=    \n") << "bottom";
-        QTest::newRow("edge unknown") << "edge" << QByteArray("edge=left\n") << "bottom";
+        // "left" was the unknown word here until 3.2.0 made it a real edge.
+        QTest::newRow("edge unknown") << "edge" << QByteArray("edge=middle\n") << "bottom";
         QTest::newRow("edge near miss") << "edge" << QByteArray("edge=tops\n") << "bottom";
     }
     void modeAndEdge_defaultOnBadInput()
@@ -223,7 +224,7 @@ private Q_SLOTS:
         QTest::newRow("mode unknown") << "mode" << "sideways" << "reserve";
         QTest::newRow("mode empty") << "mode" << "" << "reserve";
         QTest::newRow("mode spaces only") << "mode" << "   " << "reserve";
-        QTest::newRow("edge unknown") << "edge" << "left" << "bottom";
+        QTest::newRow("edge unknown") << "edge" << "middle" << "bottom";
         QTest::newRow("edge empty") << "edge" << "" << "bottom";
         QTest::newRow("edge spaces only") << "edge" << "   " << "bottom";
     }

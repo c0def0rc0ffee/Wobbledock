@@ -2,6 +2,12 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.2.0, 29/11/2026
+
+- Docks on the left and right edges of the screen. "Screen edge" in a dock's settings now offers Bottom, Top, Left and Right. A dock on a side edge runs down the screen with the start button at the top, and does what any dock does: icons grow and swing, menus open beside it, it keeps its own space, stays in front or hides, and sits anywhere along its edge.
+- The Defaults button no longer moves a dock to the bottom edge. It leaves the dock on whichever edge it is on, and still puts back its position along that edge.
+- Going back to 3.1.0 or earlier loses a left or right setting: those versions read it as bottom.
+
 ## 3.1.0, 28/11/2026
 
 - A clock for any dock: a round face with an hour hand and a minute hand, in the dock's own colours. Tick "Show a clock" under Appearance in a dock's settings. No dock has one until you do.

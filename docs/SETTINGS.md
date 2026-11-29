@@ -18,8 +18,8 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `spread` | How far from the pointer icons are still enlarged, in pixels | 20 to 600 | 150 |
 | `startWithSession` | Keep an entry that starts the dock when you log in | `true` or `false` | `true` |
 | `mode` | How the dock sits with windows | `reserve`, `front`, `autohide` | `reserve` |
-| `edge` | Which edge of the screen | `bottom`, `top` | `bottom` |
-| `position` | Where the dock sits along its edge, in per cent: 0 is the left end, 50 the middle, 100 the right end | 0 to 100, whole numbers | 50 |
+| `edge` | Which edge of the screen. On `left` or `right` the dock runs down the screen from the top | `bottom`, `top`, `left`, `right` | `bottom` |
+| `position` | Where the dock sits along its edge, in per cent: 0 is the left end, 50 the middle, 100 the right end. On a side edge, the top end and the bottom end | 0 to 100, whole numbers | 50 |
 | `screen` | Which screen, by the name the desktop gives it | a screen name, or empty | empty, the desktop's first screen |
 | `zoom` | Icons grow under the pointer | yes or no | yes |
 | `swing` | Icons swing as the pointer passes | yes or no | yes |
@@ -29,9 +29,9 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `swingLimit` | The most an icon may ever lean, in degrees. Settings file only | `swingLean` to 45 | 16 |
 | `swingFrom` | Which side of an icon stays put while it swings. `edge` is the side nearest the dock's screen edge, and follows the dock if it is moved | `edge`, `top`, `bottom`, `left`, `right` | `edge` |
 | `backgroundOpacity` | How solid the strip behind the icons is, in per cent. At 0 it is not drawn. The icons are not affected | 0 to 100, whole numbers | 72 |
-| `showStartButton` | A start button at the left end of the dock | yes or no | yes |
+| `showStartButton` | A start button at the left end of the dock, or the top end on a side edge | yes or no | yes |
 | `showClock` | A clock on the dock: a round face with an hour hand and a minute hand | yes or no | no |
-| `clockPlace` | Which end of the dock the clock sits at. At the left end it comes after the start button. Kept while the clock is off | `left`, `right` | `right` |
+| `clockPlace` | Which end of the dock the clock sits at. At the left end it comes after the start button. On a side edge `left` is the top end and `right` the bottom. Kept while the clock is off | `left`, `right` | `right` |
 | `showRunning` | Which applications that are running but not pinned get an icon. Pinned ones always have one | yes for all of them, `screen` for those on the dock's own screen, no for none | yes for the first dock, `screen` for any other |
 
 ## More than one dock
@@ -67,6 +67,19 @@ Icons swing from the side nearest the dock's screen edge unless you choose anoth
 
 If animations are switched off for the whole desktop (System Settings, animation speed at Instant), the swing is meant not to run, whatever `swing` says, and your setting is kept for when they are switched back on. The settings window then greys out the swing switch and says why. Wobbledock reads this from Plasma's own settings when it starts and each time the settings window opens, so a change made while the dock runs is picked up the next time Settings is opened.
 
+## Docks on the left and right edges
+
+Choose Left or Right under "Screen edge" for a dock that runs down the side of the screen. The start button is at the top end, the applications follow, and the clock sits at whichever end it is set to. Icons grow towards the middle of the screen, and the menus, the clock's panel and the menu of applications open beside the dock.
+
+- Every setting keeps its meaning along the dock. `position` 0 is the top end of the edge and 100 the bottom end. `clockPlace` `left` is the top end, after the start button, and `right` the bottom end. The settings window says "top end" and "bottom end" for a side dock.
+- `swingFrom` is as you see it on the screen, whichever edge the dock is on: `left` is the icon's left side.
+- A screen is less tall than it is wide, so a dock with many applications may have its icons made smaller to fit down a side where they fitted along the bottom.
+- Where a dock on a side edge meets one along the bottom or the top that also keeps its own space, one of them stops at the other. In a test with strips it was the side one that stopped; with real docks this has not been checked.
+- The menu of applications is placed level with the start button. On a screen where a panel takes space along the top this has not been checked, and the menu may sit out of line by the panel's depth.
+- Going back to version 3.1.0 or earlier loses the setting: those versions read `left` and `right` as `bottom`, and write that back the first time they save.
+
+What has and has not been tried by a person on side edges is listed in [MANUAL-CHECKS.md](MANUAL-CHECKS.md), under "Docks on the left and right edges".
+
 ## The clock
 
 Tick "Show a clock" under Appearance for a dock to have one. It takes a place on the dock like an icon, at the right end or, by "Clock at:", at the left end after the start button, and grows and swings with its neighbours. It shows the machine's own local time and moves once a minute. A click on it opens a small panel with the time in figures and the day and date, in the desktop's own format; a second click, a click elsewhere on the dock, or moving the pointer away for a few seconds closes it.
@@ -85,7 +98,7 @@ Tick "Show a clock" under Appearance for a dock to have one. It takes a place on
 
 ## Defaults
 
-Defaults, in the settings window, puts back the sizes, the position, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications and the clock are not changed.
+Defaults, in the settings window, puts back the sizes, the position along the edge, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications, the clock and the screen edge the dock is on are not changed. (Before 3.2.0, Defaults moved the dock to the bottom edge.)
 
 ## Starting at login
 

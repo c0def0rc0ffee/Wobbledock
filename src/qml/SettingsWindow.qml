@@ -45,6 +45,12 @@ ApplicationWindow {
     required property QtObject settings
     /** <summary>The settings store: the docks in use, and whether the settings file may be written. Used by the "Docks" part of the window.</summary> */
     required property QtObject store
+
+    /** <summary>What this dock's screen edge means for the words used here: a dock on a side edge has a top end and a bottom end where others have a left and a right (PLAN.md section 22.7).</summary> */
+    DockEdge {
+        id: edgeWords
+        edge: win.settings.edge
+    }
     /** <summary>Where this window's dock is in the store's list, from 0; -1 if it is no longer there.</summary> */
     readonly property int dockIndex: store.docks.indexOf(settings)
 
@@ -346,10 +352,14 @@ ApplicationWindow {
                         Layout.maximumWidth: win.width / 3
                         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                     }
-                    RowLayout {
-                        spacing: 16
-                        // Announced as a group, so "Bottom" and "Top" are not
-                        // read out with nothing to say what they are. Called
+                    GridLayout {
+                        columns: 2
+                        columnSpacing: 16
+                        rowSpacing: 4
+                        // Announced as a group, so the four edges are not read
+                        // out with nothing to say what they are. Two to a row,
+                        // so that all four fit a narrow window and large
+                        // text. Called
                         // the screen edge, not the position, which is what the
                         // slider below sets.
                         Accessible.role: Accessible.Grouping
@@ -372,6 +382,24 @@ ApplicationWindow {
                             onToggled: if (checked)
                                 win.settings.edge = "top"
                         }
+                        // A dock on a side edge runs down the screen from the top.
+                        RadioButton {
+                            text: qsTr("Left")
+                            ButtonGroup.group: edgeGroup
+                            checked: win.settings.edge === "left"
+                            /** <summary>Puts this dock on the left edge.</summary> */
+                            onToggled: if (checked)
+                                win.settings.edge = "left"
+                        }
+                        // The same, on the right edge.
+                        RadioButton {
+                            text: qsTr("Right")
+                            ButtonGroup.group: edgeGroup
+                            checked: win.settings.edge === "right"
+                            /** <summary>Puts this dock on the right edge.</summary> */
+                            onToggled: if (checked)
+                                win.settings.edge = "right"
+                        }
                     }
 
                     // Says what the slider beside it sets.
@@ -393,7 +421,7 @@ ApplicationWindow {
                             id: positionSlider
                             Layout.fillWidth: true
                             Accessible.name: qsTr("Along the edge, in per cent")
-                            Accessible.description: qsTr("Where the dock sits along its screen edge. 0 is the left end, 50 is the middle, 100 is the right end. The dock moves as you adjust this. At the ends it stops short of the corner by the room its icons need to grow, and a dock too wide to move stays in the middle. Two docks on one edge can be set apart with this.")
+                            Accessible.description: (edgeWords.turned ? qsTr("Where the dock sits along its screen edge. 0 is the top end, 50 is the middle, 100 is the bottom end.") : qsTr("Where the dock sits along its screen edge. 0 is the left end, 50 is the middle, 100 is the right end.")) + " " + qsTr("The dock moves as you adjust this. At the ends it stops short of the corner by the room its icons need to grow, and a dock too long to move stays in the middle. Two docks on one edge can be set apart with this.")
                             from: 0
                             to: 100
                             stepSize: 2
@@ -404,7 +432,7 @@ ApplicationWindow {
                         // In plain view for someone using the pointer; a
                         // screen reader has the slider's own value.
                         Label {
-                            text: win.settings.position === 0 ? qsTr("Left end") : win.settings.position === 50 ? qsTr("Middle") : win.settings.position === 100 ? qsTr("Right end") : qsTr("%1 per cent").arg(Math.round(win.settings.position))
+                            text: win.settings.position === 0 ? (edgeWords.turned ? qsTr("Top end") : qsTr("Left end")) : win.settings.position === 50 ? qsTr("Middle") : win.settings.position === 100 ? (edgeWords.turned ? qsTr("Bottom end") : qsTr("Right end")) : qsTr("%1 per cent").arg(Math.round(win.settings.position))
                             Accessible.ignored: true
                             Layout.minimumWidth: 110
                         }
@@ -526,7 +554,7 @@ ApplicationWindow {
                     CheckBox {
                         id: startBox
                         text: qsTr("Show the start button")
-                        Accessible.description: qsTr("A button at the left end of the dock that opens the menu of applications.")
+                        Accessible.description: edgeWords.turned ? qsTr("A button at the top end of the dock that opens the menu of applications.") : qsTr("A button at the left end of the dock that opens the menu of applications.")
                         Layout.columnSpan: 3
                         checked: win.settings.showStartButton
                         onToggled: win.settings.showStartButton = checked
@@ -563,9 +591,11 @@ ApplicationWindow {
                         Layout.columnSpan: 2
                         enabled: win.settings.showClock
                         Accessible.name: qsTr("Clock at")
-                        Accessible.description: win.settings.showClock ? qsTr("Which end of the dock the clock sits at. At the left end it comes after the start button.") : qsTr("Which end of the dock the clock sits at. Tick Show a clock to use this.")
-                        model: [qsTr("The right end"), qsTr("The left end, after the start button")]
+                        Accessible.description: win.settings.showClock ? (edgeWords.turned ? qsTr("Which end of the dock the clock sits at. At the top end it comes after the start button.") : qsTr("Which end of the dock the clock sits at. At the left end it comes after the start button.")) : qsTr("Which end of the dock the clock sits at. Tick Show a clock to use this.")
+                        model: edgeWords.turned ? [qsTr("The bottom end"), qsTr("The top end, after the start button")] : [qsTr("The right end"), qsTr("The left end, after the start button")]
                         currentIndex: Math.max(0, choices.indexOf(win.settings.clockPlace))
+                        /** <summary>The words change when the dock moves between a side edge and the bottom or top, and a new list puts the box back on its first entry: it is set right again.</summary> */
+                        onModelChanged: currentIndex = Math.max(0, choices.indexOf(win.settings.clockPlace))
                         /** <summary>Moves this dock's clock to the chosen end.</summary> */
                         onActivated: index => win.settings.clockPlace = choices[index]
                     }
@@ -849,7 +879,7 @@ ApplicationWindow {
                         Layout.columnSpan: 2
                         enabled: win.swingUsable
                         Accessible.name: qsTr("Icons swing from")
-                        Accessible.description: qsTr("The side of an icon that stays put while it swings. The screen edge is the side nearest the edge of the screen the dock is on, and follows the dock if it is moved. Swinging from the left or the right leans less, most of all with large icons, so that icons stay on the screen.")
+                        Accessible.description: qsTr("The side of an icon that stays put while it swings. The screen edge is the side nearest the edge of the screen the dock is on, and follows the dock if it is moved.") + " " + (edgeWords.turned ? qsTr("On a dock down the side of the screen, swinging from the top or the bottom leans less, most of all with large icons, so that icons stay on the screen.") : qsTr("Swinging from the left or the right leans less, most of all with large icons, so that icons stay on the screen."))
                         model: [qsTr("The screen edge"), qsTr("The top"), qsTr("The bottom"), qsTr("The left"), qsTr("The right")]
                         currentIndex: Math.max(0, choices.indexOf(win.settings.swingFrom))
                         onActivated: index => win.settings.swingFrom = choices[index]
@@ -982,7 +1012,7 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back the sizes, the position, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications and the clock are not changed.")
+                text: qsTr("Defaults puts back the sizes, the position along the edge, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications, the clock and the screen edge are not changed.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true

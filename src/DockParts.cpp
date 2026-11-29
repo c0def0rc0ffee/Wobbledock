@@ -1,11 +1,12 @@
 /**
- * <summary>The QML bridges to DockSlots and ClockHands: see DockParts.h.</summary>
- * <remarks>Nothing is decided here beyond when the clock is running; the order of slots and every number about the clock come from the two tested rules.</remarks>
+ * <summary>The QML bridges to DockSlots, ClockHands and EdgeFrame: see DockParts.h.</summary>
+ * <remarks>Nothing is decided here beyond when the clock is running; the order of slots, every number about the clock and everything about the edge come from the tested rules.</remarks>
  */
 #include "DockParts.h"
 
 #include "ClockHands.h"
 #include "DockSlots.h"
+#include "EdgeFrame.h"
 
 #include <QDateTime>
 #include <QLocale>
@@ -127,4 +128,34 @@ void ClockTime::look()
         // given the short wait that is left, so it cannot miss the turn.
         m_timer.start(static_cast<int>(Wobbledock::ClockHands::waitForNextLook(now.toMSecsSinceEpoch())));
     }
+}
+
+DockEdge::DockEdge(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QString DockEdge::frame() const
+{
+    return QString::fromStdString(Wobbledock::EdgeFrame::frame(m_edge.toStdString()));
+}
+
+bool DockEdge::turned() const
+{
+    return Wobbledock::EdgeFrame::turned(m_edge.toStdString());
+}
+
+QString DockEdge::swingSide() const
+{
+    return QString::fromStdString(Wobbledock::EdgeFrame::swingSide(m_edge.toStdString(), m_side.toStdString()));
+}
+
+QString DockEdge::startEnd() const
+{
+    return QString::fromStdString(Wobbledock::EdgeFrame::startEnd(m_edge.toStdString()));
+}
+
+QString DockEdge::otherEnd() const
+{
+    return QString::fromStdString(Wobbledock::EdgeFrame::otherEnd(m_edge.toStdString()));
 }

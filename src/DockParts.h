@@ -1,10 +1,12 @@
 /**
  * <summary>
- * The bridge between QML and two of the tested rules: which slot of a dock
- * holds what (DockSlots), and the clock's hands and timing (ClockHands).
+ * The bridge between QML and three of the tested rules: which slot of a dock
+ * holds what (DockSlots), the clock's hands and timing (ClockHands), and
+ * what a dock's screen edge means for its drawing (EdgeFrame).
  * </summary>
  * <remarks>
- * Neither class here decides anything. DockSlotMap hands the dock's four
+ * No class here decides anything. DockEdge hands the dock's edge and the
+ * chosen swing side to EdgeFrame and offers the answers as properties. DockSlotMap hands the dock's four
  * facts to DockSlots and offers the answers as properties, so the drawing
  * code never works the order out for itself. ClockTime reads the machine's
  * local time when ClockHands says to look again and offers the hour, the
@@ -179,4 +181,63 @@ private:
     QDate m_date;
     /** <summary>Fires once for each look; set again by look().</summary> */
     QTimer m_timer;
+};
+
+/**
+ * <summary>What a dock's screen edge means for its drawing, exposed to QML as DockEdge.</summary>
+ * <remarks>
+ * Set the edge and the swing side as the settings hold them; read the rest.
+ * The dock's drawing knows only a bottom frame and a top frame; a dock on a
+ * side edge is one of those turned a quarter turn clockwise (PLAN.md
+ * section 22.7). The outputs change together, with one signal.
+ * </remarks>
+ */
+class DockEdge : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+
+    /** <summary>The dock's screen edge: "bottom", "top", "left" or "right".</summary> */
+    Q_PROPERTY(QString edge MEMBER m_edge NOTIFY changed)
+    /** <summary>The side icons swing from, as the owner chose it, seen on the screen: "edge", "top", "bottom", "left" or "right".</summary> */
+    Q_PROPERTY(QString side MEMBER m_side NOTIFY changed)
+
+    /** <summary>The frame the dock is drawn in: "bottom" or "top".</summary> */
+    Q_PROPERTY(QString frame READ frame NOTIFY changed)
+    /** <summary>Whether the dock is drawn turned a quarter turn clockwise.</summary> */
+    Q_PROPERTY(bool turned READ turned NOTIFY changed)
+    /** <summary>The swing side in the dock's own frame.</summary> */
+    Q_PROPERTY(QString swingSide READ swingSide NOTIFY changed)
+    /** <summary>What the end with the start button is called: "left" or "top".</summary> */
+    Q_PROPERTY(QString startEnd READ startEnd NOTIFY changed)
+    /** <summary>What the other end is called: "right" or "bottom".</summary> */
+    Q_PROPERTY(QString otherEnd READ otherEnd NOTIFY changed)
+
+public:
+    /**
+     * <summary>Creates the rule for a bottom dock swinging from its screen edge side.</summary>
+     * <param name="parent">Usual QObject parent.</param>
+     */
+    explicit DockEdge(QObject *parent = nullptr);
+
+    /** <summary>The frame property's value.</summary> */
+    QString frame() const;
+    /** <summary>The turned property's value.</summary> */
+    bool turned() const;
+    /** <summary>The swingSide property's value.</summary> */
+    QString swingSide() const;
+    /** <summary>The startEnd property's value.</summary> */
+    QString startEnd() const;
+    /** <summary>The otherEnd property's value.</summary> */
+    QString otherEnd() const;
+
+Q_SIGNALS:
+    /** <summary>An input changed, and so every output may have.</summary> */
+    void changed();
+
+private:
+    /** <summary>The dock's screen edge.</summary> */
+    QString m_edge = QStringLiteral("bottom");
+    /** <summary>The swing side as seen on the screen.</summary> */
+    QString m_side = QStringLiteral("edge");
 };

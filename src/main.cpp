@@ -165,7 +165,9 @@ int main(int argc, char *argv[])
                                       QStringLiteral("Open the menu on the first icon shortly after start. For checking in a screenshot."));
     const QCommandLineOption demoDrag(QStringLiteral("demo-drag"),
                                       QStringLiteral("Drag the first icon two places along and back with pretend mouse events. "
-                                                     "The order ends as it began. For testing."));
+                                                     "The order ends as it began. For testing, and for a dock on the bottom or "
+                                                     "top edge only: it aims by the dock's own measurements, which on a side "
+                                                     "edge are not the window's."));
     parser.addOption(report);
     parser.addOption(verbose);
     parser.addOption(demoMenu);

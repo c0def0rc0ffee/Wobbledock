@@ -93,7 +93,7 @@ QString runningFrom(const QString &raw, const QString &fallback)
 // For both lists the first entry is the default, which is what cleanChoice
 // falls back to.
 const QStringList modeChoices{QStringLiteral("reserve"), QStringLiteral("front"), QStringLiteral("autohide")};
-const QStringList edgeChoices{QStringLiteral("bottom"), QStringLiteral("top")};
+const QStringList edgeChoices{QStringLiteral("bottom"), QStringLiteral("top"), QStringLiteral("left"), QStringLiteral("right")};
 // Which side of an icon stays put while it swings. "edge" is the side nearest
 // the dock's screen edge, whichever that is.
 const QStringList swingFromChoices{QStringLiteral("edge"), QStringLiteral("top"), QStringLiteral("bottom"), QStringLiteral("left"),
@@ -606,7 +606,9 @@ void DockSettings::resetSizesAndPlacement()
     setBaseSize(defaultBase);
     setMaxSize(defaultMax);
     setSpread(defaultSpread);
-    setEdge(edgeChoices.constFirst());
+    // The edge is left as it is: a dock put on a side, or on the top, stays
+    // there (the owner, 29th November 2026). Before 3.2.0 it went back to
+    // the bottom.
     setScreen(QString());
     setMode(modeChoices.constFirst());
     setSwing(true);

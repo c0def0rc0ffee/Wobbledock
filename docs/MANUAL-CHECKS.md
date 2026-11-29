@@ -193,6 +193,29 @@ With a keyboard only, after opening the menu with the pointer.
 - Known limit: adding or removing a dock makes every dock's window again, so all of them blink once.
 - Known limit: where a Plasma panel shares an edge with docks of which one keeps its own space, the docks beside the reserving one sit over the panel.
 
+## Docks on the left and right edges
+
+- [x] A test strip on the left and on the right edge is placed as asked and keeps its own space: a maximised window 3440 wide became 3330 beside a strip 110 deep. 29/11/2026, measured by a test program on the owner's screen.
+- [x] A turned icon is as sharp as a plain one: identical pixel for pixel, 1725 icon pixels compared. 29/11/2026, measured from the real drawing.
+- [x] A dock set to the left edge runs down it, icons upright and sharp, strip against the edge. 29/11/2026, on the owner's word; set in the settings file with the owner's leave.
+- [x] A right click on a side dock opens the menu beside the strip, level with the icon clicked. 29/11/2026, by the log: five times, each 74 pixels in from the edge and at the click's height.
+- [x] An application dragged from another program onto a side dock opens a gap and is pinned where dropped. 29/11/2026, by the log.
+- [x] The settings window opens from a side dock. 29/11/2026, by the log.
+- [x] The start button on a side dock opens the menu of applications beside the dock, level with the button. 29/11/2026, on the owner's word and by the log, on the screen where nothing takes space along the top.
+- [ ] The same on a screen where a panel takes space along the top. In doubt: the menu may be out of line by the panel's depth.
+- [x] A dock on the right edge: drawn down the edge, its right click menu to its left and level with the icon clicked, the menu of applications opened from its start button to its left. 29/11/2026, on the owner's word for the look; by the log for the two menus (the right click menu 164 pixels across a surface 390 wide, which is just left of the strip, and at the click's height).
+- [ ] Left click starts or raises the application clicked, on a side dock. A left click writes nothing to the log.
+- [ ] Dragging an icon up or down a side dock to reorder it.
+- [ ] Zoom and swing on a side dock, and each of the five swing sides as seen on the screen.
+- [ ] A hiding dock on a side edge: slides off its edge and comes back from the strip at that edge.
+- [ ] The "Along the edge" slider on a side dock moves it up and down and says "Top end" and "Bottom end". 29/11/2026: the owner moved a side dock's position to 2, near the top end, and the dock ran there without complaint; the words on the slider have not been confirmed.
+- [ ] The clock and its panel on a side dock.
+- [ ] A side dock beside a dock along the bottom or top: which gives way at the corner. In the test the side strip stopped at the bottom strip.
+- [ ] Two docks on one side edge, set apart with the slider.
+- [ ] Defaults on a side dock leaves it on its edge and puts back the rest.
+- [ ] A dock with more applications than fit down the side at full size.
+- [ ] Top and bottom docks are as they were in 3.1.0, by a person on a list. 29/11/2026: looked right to the owner; the log clean.
+
 ## Clock
 
 - [x] The face in a test window at 16, 32, 48, 96 and 256 pixels and five times of day: approved. 28/11/2026, by the owner.

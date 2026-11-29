@@ -226,3 +226,21 @@ Measurements behind them are in the work record, which is kept outside this repo
 66. **Qt's timers do not count time the machine spends asleep.** The clock looks at
     the time at least every ten seconds for that reason, and redraws only when the
     minute has changed. Known of Qt, not tested here.
+67. **A dock on a side edge is the same dock turned a quarter turn.** `Dock.qml` goes
+    on believing it is a bottom or a top dock; `Main.qml` turns it, and each picture
+    is turned back. Pointer positions inside a turned item arrive in its own frame,
+    so nothing in the dock needed changing for clicks or drags. "atTop" is true for
+    the right edge as well as the top.
+68. **A popup placed from inside a turned item lands in the wrong place.** It stays
+    upright, but its position is carried through the turn and its size is not. For a
+    turned dock the menu and the clock's panel belong to the surface itself.
+69. **Turning rectangles is Qt's job.** `mapToItem` with four numbers turns a
+    rectangle exactly. It also takes in any slide on the item asked, so the hiding
+    slide is added once, and the edge strip is turned through the item that does not
+    slide.
+70. **A window measured against a strip on another screen measures nothing.** With
+    two screens, a plain window opens where the desktop likes; even the control
+    showed no effect until both were forced onto one screen.
+71. **Defaults leaves the screen edge alone since 3.2.0.** Tests from before said it
+    went back to the bottom; they were changed on the owner's decision, with a note
+    in each.

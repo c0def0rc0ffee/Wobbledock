@@ -3,13 +3,21 @@
  * The dock itself: a row of icons on a rounded strip that swell and swing
  * under the pointer, each if switched on, with the right click menu, drag
  * to reorder, pinning, pinning by dragging an application in from
- * another program, a start button at the left end, and a clock at either
+ * another program, a start button at its first end, and a clock at either
  * end with a panel for the date.
  * </summary>
  * <remarks>
- * Fills the whole surface, which is as wide as the screen and taller than
- * the strip so zoomed icons have room (PLAN.md section 5.2). The row sits
- * along the bottom or the top edge, where the settings say. All the
+ * Everything here is written for a dock that lies along the bottom or the
+ * top of its surface, left to right, and that is how this file sees itself
+ * on all four screen edges. For the left and right edges the window draws
+ * it turned a quarter turn clockwise (PLAN.md sections 22.2 and 22.11): its
+ * left end is then at the top of the screen, "width" is the screen's
+ * height, and the bottom frame stands on the left edge and the top frame on
+ * the right. Wherever a comment below says left, right, width, above or
+ * below, it means in this file's own frame.
+ *
+ * Fills the whole surface, which is as long as the screen's edge and deeper
+ * than the strip so zoomed icons have room (PLAN.md section 5.2). All the
  * sizes come from DockLayout; this file turns the pointer into an input for
  * it and draws the result. With the zoom switched off the layout is simply
  * given no larger size to grow to. The rows
@@ -65,19 +73,91 @@ Item {
     /** <summary>The settings object: sizes for the layout, the pinned launchers, where the dock sits, and whether and how icons zoom and swing.</summary> */
     required property QtObject settings
     /**
-     * <summary>Whether the dock is on the top edge of the screen.</summary>
+     * <summary>Whether the dock is drawn in the top frame, with its screen edge side at its head: true on the top edge and, turned, on the right edge.</summary>
      * <remarks>
-     * Everything vertical is mirrored when this is true: the strip and the
-     * icons sit against the top, icons grow downwards, the menu opens below,
-     * and each icon puts its running mark and its drag lift on the other
-     * side (PLAN.md section 11.5). Nothing horizontal changes.
+     * Everything vertical in this file's own frame is mirrored when this is
+     * true: the strip and the icons sit against the top, icons grow
+     * downwards, the menu opens below, and each icon puts its running mark
+     * and its drag lift on the other side (PLAN.md section 11.5). Nothing
+     * horizontal changes.
      * </remarks>
      */
-    readonly property bool atTop: settings.edge === "top"
+    readonly property bool atTop: edgeRule.frame === "top"
+    /**
+     * <summary>Whether this dock is drawn turned a quarter turn clockwise, as it is on the left and right edges.</summary>
+     * <remarks>
+     * This file knows nothing of the turn beyond handing it to the icons,
+     * which stand their pictures upright again. It goes on believing it is a
+     * bottom dock or a top dock as wide as the screen is tall; the window
+     * turns it (PLAN.md sections 22.2 and 22.11). A left dock is the bottom
+     * dock turned and a right dock the top dock turned, so "atTop" above is
+     * true for the top and the right edges.
+     * </remarks>
+     */
+    readonly property bool turned: edgeRule.turned
+    /** <summary>The side icons swing from, in this dock's own frame: "edge", "top", "bottom", "left" or "right". The owner chooses it as seen on the screen; for a turned dock that is translated.</summary> */
+    readonly property string swingSide: edgeRule.swingSide
+
+    /** <summary>What the dock's screen edge means for its drawing (PLAN.md section 22.7).</summary> */
+    DockEdge {
+        id: edgeRule
+        edge: dock.settings.edge
+        side: dock.settings.swingFrom
+    }
     /** <summary>When true, menu and drag events are written to the log with their positions. For testing.</summary> */
     property bool verbose: false
-    /** <summary>Height kept free beside the strip, on the side away from the screen edge, so the menu has room inside the surface.</summary> */
-    readonly property real menuRoom: 250
+    /**
+     * <summary>Room kept free beside the strip, on the side away from the screen edge, so the menu and the clock's panel fit inside the surface.</summary>
+     * <remarks>
+     * For a dock that is not turned this need only be as tall as a menu:
+     * 250. For a turned dock it is across the screen and must be as wide as
+     * the wider popup. A closed popup does not know its width until it has
+     * opened, so a floor of 320 is kept, wide enough for a long date at an
+     * ordinary text size, and the surface does not have to grow under the
+     * first click.
+     * </remarks>
+     */
+    readonly property real menuRoom: turned ? Math.max(320, menu.width + 12, clockPanel.width + 12) : 250
+    /**
+     * <summary>The item the right click menu and the clock's panel belong to and are placed in.</summary>
+     * <remarks>
+     * This dock itself unless the window says otherwise. For a turned dock
+     * the window gives an item of its own that is not turned: a popup placed
+     * from inside a turned item stays upright but lands in the wrong place,
+     * because its position is carried through the turn and its size is not
+     * (PLAN.md section 22.11).
+     * </remarks>
+     */
+    property Item popupHost: dock
+    /** <summary>How wide the popups' host is: this dock's width, or its depth when it is turned.</summary> */
+    readonly property real hostWidth: turned ? height : width
+    /** <summary>How tall the popups' host is: this dock's depth, or its length when it is turned.</summary> */
+    readonly property real hostHeight: turned ? width : height
+
+    /**
+     * <summary>Where a popup's left side goes in the host.</summary>
+     * <param name="along">Where the popup should start along the dock, in this dock's own frame.</param>
+     * <param name="popupWidth">The popup's width.</param>
+     * <returns>For a dock that is not turned, the place along it, kept inside the host. For a turned dock, just clear of the strip on the side away from the screen edge.</returns>
+     */
+    function popupLeft(along, popupWidth) {
+        if (!turned)
+            return Math.max(4, Math.min(hostWidth - popupWidth - 4, along));
+        // The top frame turned is the right edge; the bottom frame, the left.
+        return atTop ? Math.max(0, hostWidth - restingHeight - popupWidth - 4) : Math.min(hostWidth - popupWidth, restingHeight + 4);
+    }
+
+    /**
+     * <summary>Where a popup's top goes in the host.</summary>
+     * <param name="along">Where the popup should start along the dock, in this dock's own frame.</param>
+     * <param name="popupHeight">The popup's height.</param>
+     * <returns>For a dock that is not turned, just clear of the strip on the side away from the screen edge. For a turned dock, the place along it, which is down the screen, kept inside the host.</returns>
+     */
+    function popupTop(along, popupHeight) {
+        if (turned)
+            return Math.max(4, Math.min(hostHeight - popupHeight - 4, along));
+        return atTop ? Math.min(hostHeight - popupHeight, restingHeight + 4) : Math.max(0, hostHeight - restingHeight - popupHeight - 4);
+    }
     /** <summary>Whether the right click menu or the clock's panel is showing. The window widens its input region while either is, and the dock is held in view.</summary> */
     readonly property bool menuOpen: menu.visible || clockPanel.visible
     /** <summary>How many slots at the left end of the layout are not rows: the start button and a clock at the left end, whichever are showing.</summary> */
@@ -408,7 +488,7 @@ Item {
     property bool settingsOpen: false
     /** <summary>Whether the menu of applications is open. Set by the window, which owns that menu. An autohiding dock stays showing while it is.</summary> */
     property bool startMenuOpen: false
-    /** <summary>Where the menu of applications should line up across the surface: the left end of the strip at rest, which does not move with the zoom.</summary> */
+    /** <summary>Where the menu of applications should line up along the dock: the first end of the strip at rest, which does not move with the zoom. Across the screen, or down it for a turned dock.</summary> */
     readonly property real startMenuX: originX - pad
 
     /** <summary>The layout object, so the window can size itself from it.</summary> */
@@ -478,9 +558,9 @@ Item {
         maxSize: dock.settings.zoom ? dock.settings.maxSize : dock.settings.baseSize
         gap: 8
         spread: dock.settings.spread
-        // The resting strip may use the screen's width less its own padding
-        // and 16 pixels of clear screen at each end, so it never touches
-        // the corners.
+        // The resting strip may use the surface's length less its own
+        // padding and 16 pixels of clear screen at each end, so it never
+        // touches the corners.
         available: Math.max(1, dock.width - 2 * dock.pad - 32)
         // Where the row sits along the surface: the dock's own setting, with
         // the same 16 pixels of clear screen beyond the strip's padding.
@@ -680,8 +760,9 @@ Item {
 
         // Sits just clear of the strip, on the side away from the screen edge,
         // kept inside the surface on both axes.
-        x: Math.max(4, Math.min(dock.width - width - 4, wantedX))
-        y: dock.atTop ? Math.min(dock.height - height, dock.restingHeight + 4) : Math.max(0, dock.height - dock.restingHeight - height - 4)
+        parent: dock.popupHost
+        x: dock.popupLeft(wantedX, width)
+        y: dock.popupTop(wantedX, height)
 
         onOpened: {
             openedAt = Date.now();
@@ -831,6 +912,8 @@ Item {
         y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
         z: swinging ? 1 : 0
         atTop: dock.atTop
+        turned: dock.turned
+        swingSide: dock.swingSide
         edgeRoom: dock.edgeMargin + dock.pad
         settings: dock.settings
         Accessible.role: Accessible.Button
@@ -883,6 +966,8 @@ Item {
         y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
         z: swinging ? 1 : 0
         atTop: dock.atTop
+        turned: dock.turned
+        swingSide: dock.swingSide
         edgeRoom: dock.edgeMargin + dock.pad
         settings: dock.settings
         Accessible.role: Accessible.Button
@@ -971,8 +1056,11 @@ Item {
 
         dateText: clockTime.dateText
         timeText: clockTime.text
-        x: Math.max(4, Math.min(dock.width - width - 4, wantedCentre - width / 2))
-        y: dock.atTop ? Math.min(dock.height - height, dock.restingHeight + 4) : Math.max(0, dock.height - dock.restingHeight - height - 4)
+        parent: dock.popupHost
+        // Centred on the clock: across for a dock that is not turned, down
+        // the screen for one that is.
+        x: dock.popupLeft(wantedCentre - width / 2, width)
+        y: dock.popupTop(wantedCentre - height / 2, height)
         /** <summary>Notes the moment, for toggleClockPanel.</summary> */
         onClosed: {
             closedAt = Date.now();
@@ -1045,6 +1133,8 @@ Item {
             }
             y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
             atTop: dock.atTop
+            turned: dock.turned
+            swingSide: dock.swingSide
         }
     }
 }

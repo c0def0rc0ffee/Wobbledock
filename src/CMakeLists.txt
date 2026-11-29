@@ -4,8 +4,8 @@
 # </summary>
 # <remarks>
 # wobbledockcore is the zoom curve, the autohide rules, the swing motion, the
-# order of a dock's slots and the arithmetic of the clock's hands, and has no
-# Qt dependency at all.
+# order of a dock's slots, the arithmetic of the clock's hands and what a
+# dock's screen edge means for its drawing, and has no Qt dependency at all.
 # wobbledocksettings is the settings file, the launcher list rules, the list
 # of applications for the start button's menu, the rules for having several
 # docks, and the check for the desktop having animations switched off, and
@@ -15,7 +15,7 @@
 # why CMake warns that those plugins "will not be linked".
 # </remarks>
 add_library(wobbledockcore STATIC ZoomCurve.cpp ZoomCurve.h AutoHide.cpp AutoHide.h Swing.cpp Swing.h DockSlots.cpp DockSlots.h
-    ClockHands.cpp ClockHands.h)
+    ClockHands.cpp ClockHands.h EdgeFrame.cpp EdgeFrame.h)
 target_include_directories(wobbledockcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Settings, the launcher list rules and the desktop animations check. Qt Core

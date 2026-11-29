@@ -59,7 +59,7 @@ class DockSettings : public QObject
     Q_PROPERTY(bool startWithSession READ startWithSession WRITE setStartWithSession NOTIFY startWithSessionChanged)
     /** <summary>How the dock sits with windows: "reserve", "front" or "autohide". Always one of those, in lower case.</summary> */
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
-    /** <summary>Which edge of the screen the dock is on: "bottom" or "top". Always one of those, in lower case.</summary> */
+    /** <summary>Which edge of the screen the dock is on: "bottom", "top", "left" or "right". Always one of those, in lower case.</summary> */
     Q_PROPERTY(QString edge READ edge WRITE setEdge NOTIFY edgeChanged)
     /** <summary>Name of the screen the dock should be on, as the desktop reports it. Empty means the first screen in the desktop's own order.</summary> */
     Q_PROPERTY(QString screen READ screen WRITE setScreen NOTIFY screenChanged)
@@ -106,7 +106,7 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal swingLimitMaximum READ swingLimitMaximum CONSTANT)
     /** <summary>How solid the strip behind the icons is, as a whole number of per cent from 0 (not drawn) to 100. The icons are not affected.</summary> */
     Q_PROPERTY(qreal backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundOpacityChanged)
-    /** <summary>Where the dock sits along its edge, as a whole number of per cent from 0 (the left end) to 100 (the right end). 50, the middle, unless set.</summary> */
+    /** <summary>Where the dock sits along its edge, as a whole number of per cent from 0 (the left end, or the top end on a side edge) to 100 (the right end, or the bottom). 50, the middle, unless set.</summary> */
     Q_PROPERTY(qreal position READ position WRITE setPosition NOTIFY positionChanged)
     /** <summary>Whether applications that are running but not pinned get an icon. On unless switched off. Pinned applications always have one. True for both "all" and "screen" of the fuller choice below.</summary> */
     Q_PROPERTY(bool showRunning READ showRunning WRITE setShowRunning NOTIFY showRunningChanged)
@@ -116,7 +116,7 @@ class DockSettings : public QObject
     Q_PROPERTY(QString part READ part CONSTANT)
     /** <summary>This dock's number, for showing: 1 for the first.</summary> */
     Q_PROPERTY(int number READ number CONSTANT)
-    /** <summary>Whether the dock has a start button at its left end, which opens the menu of applications. On unless switched off.</summary> */
+    /** <summary>Whether the dock has a start button at its first end, the left or on a side edge the top, which opens the menu of applications. On unless switched off.</summary> */
     Q_PROPERTY(bool showStartButton READ showStartButton WRITE setShowStartButton NOTIFY showStartButtonChanged)
     /** <summary>Whether the dock has a clock. Off unless switched on.</summary> */
     Q_PROPERTY(bool showClock READ showClock WRITE setShowClock NOTIFY showClockChanged)
@@ -303,7 +303,7 @@ public:
     void setMode(const QString &mode);
     /**
      * <summary>Sets which edge the dock is on and saves.</summary>
-     * <param name="edge">"bottom" or "top", in any letter case and with spaces around it. Anything else means "bottom".</param>
+     * <param name="edge">"bottom", "top", "left" or "right", in any letter case and with spaces around it. Anything else means "bottom".</param>
      */
     void setEdge(const QString &edge);
     /**
@@ -334,7 +334,7 @@ public:
     void setBackgroundOpacity(qreal percent);
     /**
      * <summary>Sets where the dock sits along its edge and saves.</summary>
-     * <param name="percent">0 for the left end, 100 for the right. Rounded to a whole number and pulled into 0 to 100. Not a finite number means the middle.</param>
+     * <param name="percent">0 for the left end, 100 for the right; on a side edge the top and the bottom. Rounded to a whole number and pulled into 0 to 100. Not a finite number means the middle.</param>
      */
     void setPosition(qreal percent);
     /**
@@ -350,7 +350,7 @@ public:
     void setRunning(const QString &choice);
     /**
      * <summary>Switches the start button on or off and saves.</summary>
-     * <param name="show">True for a start button at the left end of the dock.</param>
+     * <param name="show">True for a start button at the first end of the dock.</param>
      */
     void setShowStartButton(bool show);
     /**
@@ -388,14 +388,17 @@ public:
      * <summary>Puts the sizes and the placement back to their defaults and saves.</summary>
      * <remarks>
      * Covers the icon size, the size under the pointer, the zoom spread, the
-     * edge, the screen, the way of sitting with windows, and both effects:
+     * position along the edge, the screen, the way of sitting with windows,
+     * and both effects:
      * zoom and swing go back to on and the swing's four numbers to their
      * defaults, and the side icons swing from back to the
      * screen edge's. The strip's opacity, the showing of running applications
      * and the start button go back to their defaults as well. Deliberately
      * leaves the pinned launchers and their order alone, because losing
      * those cannot be undone by pressing a button again, and leaves "start
-     * with the session" alone too (PLAN.md section 11.6). Each value that
+     * with the session" alone too (PLAN.md section 11.6). Leaves the screen
+     * edge alone as well, since 3.2.0: a dock put on a side or on the top
+     * stays there (PLAN.md section 22.7). And leaves the clock alone. Each value that
      * really changes is announced once.
      * </remarks>
      */

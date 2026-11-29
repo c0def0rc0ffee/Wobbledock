@@ -517,7 +517,10 @@ private Q_SLOTS:
         QFile::setPermissions(folder, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     }
 
-    /** <summary>The reset puts back sizes and placement, announces each once, and leaves the pinned launchers and session start alone.</summary> */
+    /**
+     * <summary>The reset puts back sizes and placement, announces each once, and leaves the pinned launchers, session start and screen edge alone.</summary>
+     * <remarks>Until 3.2.0 the reset moved the dock to the bottom edge. The owner decided on 29th November 2026 that it leaves the edge where it is (PLAN.md section 22.7), and this test was changed to say so.</remarks>
+     */
     void reset_sizesAndPlacementOnly()
     {
         QTemporaryDir dir;
@@ -547,7 +550,7 @@ private Q_SLOTS:
         QCOMPARE(s.baseSize(), 48.0);
         QCOMPARE(s.maxSize(), 96.0);
         QCOMPARE(s.spread(), 150.0);
-        QCOMPARE(s.edge(), QStringLiteral("bottom"));
+        QCOMPARE(s.edge(), QStringLiteral("top"));
         QCOMPARE(s.screen(), QString());
         QCOMPARE(s.mode(), QStringLiteral("reserve"));
         QCOMPARE(s.launchers(), pinned);
@@ -555,7 +558,7 @@ private Q_SLOTS:
         QCOMPARE(base.count(), 1);
         QCOMPARE(max.count(), 1);
         QCOMPARE(spread.count(), 1);
-        QCOMPARE(edge.count(), 1);
+        QCOMPARE(edge.count(), 0);
         QCOMPARE(screen.count(), 1);
         QCOMPARE(mode.count(), 1);
         QCOMPARE(launchers.count(), 0);
@@ -567,7 +570,7 @@ private Q_SLOTS:
         QCOMPARE(again.mode(), QStringLiteral("reserve"));
         QCOMPARE(again.launchers(), pinned);
         s.resetSizesAndPlacement();
-        QCOMPARE(base.count() + max.count() + spread.count() + edge.count() + screen.count() + mode.count(), 6);
+        QCOMPARE(base.count() + max.count() + spread.count() + edge.count() + screen.count() + mode.count(), 5);
     }
 
     /** <summary>The ranges offered to the settings window's sliders are the limits the settings enforce.</summary> */

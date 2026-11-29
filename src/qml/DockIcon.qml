@@ -14,7 +14,9 @@
  * The picture is usually an icon, rasterised once at its largest size (see
  * IconItem) so neither zooming nor swinging repaints it. It may instead be
  * something drawn, handed in as "picture": the clock is. Either way it is
- * the picture that leans. The running mark sits in the
+ * the picture that leans. When the dock is drawn turned a quarter turn, on
+ * a side edge, the picture is also turned back so that it stands upright;
+ * the lean is still about a side of the icon in the dock's own frame. The running mark sits in the
  * strip's padding on the side of the icon nearest the screen edge and does
  * not scale with the zoom. Clicks are reported as signals and acted on by
  * the dock, so this file knows nothing about the task manager.
@@ -38,17 +40,21 @@ Item {
     property bool active: false
     /** <summary>Whether this icon is the one being dragged to a new place. Lifts and fades it a little.</summary> */
     property bool dragged: false
-    /** <summary>Whether the dock is on the top edge. Puts the running mark above the icon and lifts a dragged icon downwards.</summary> */
+    /** <summary>Whether the dock is drawn in the top frame: on the top edge, or turned on the right edge. Puts the running mark above the icon and lifts a dragged icon downwards, both in the dock's own frame.</summary> */
     property bool atTop: false
     /** <summary>Pixels between this icon and the edge of the surface on its screen edge side. Limits how far the icon may be drawn leaning.</summary> */
     property real edgeRoom: 14
     /** <summary>True while the icon is swinging, so the dock can draw it in front of its neighbours.</summary> */
     readonly property bool swinging: !swing.atRest
+    /** <summary>Whether the dock is drawn turned a quarter turn clockwise. The picture is then turned back, so that it stands upright on the screen.</summary> */
+    property bool turned: false
+    /** <summary>The side icons swing from, in the dock's own frame: "edge", or a side by name. Handed in by the dock, which has already translated the owner's choice for a turned dock.</summary> */
+    property string swingSide: "edge"
     /**
-     * <summary>The side of the icon that stays put while it swings: "top", "bottom", "left" or "right".</summary>
-     * <remarks>The dock's own choice; "edge" there means the side nearest the dock's screen edge, which is how every dock swung before this was a setting.</remarks>
+     * <summary>The side of the icon that stays put while it swings, in the dock's own frame: "top", "bottom", "left" or "right".</summary>
+     * <remarks>"edge" means the side nearest the dock's screen edge, which is how every dock swung before this was a setting.</remarks>
      */
-    readonly property string pivot: settings.swingFrom === "edge" ? (atTop ? "top" : "bottom") : settings.swingFrom
+    readonly property string pivot: swingSide === "edge" ? (atTop ? "top" : "bottom") : swingSide
     /**
      * <summary>The lean actually drawn, in degrees clockwise.</summary>
      * <remarks>
@@ -79,7 +85,7 @@ Item {
         swing.kick(direction);
     }
 
-    /** <summary>The settings object, for the swing's four numbers and the side the icon swings from.</summary> */
+    /** <summary>The settings object, for the swing's four numbers.</summary> */
     required property QtObject settings
 
     SwingController {
@@ -129,9 +135,13 @@ Item {
             angle: icon.shownAngle
         }
 
-        // The icon, unless something drawn stands in for it.
+        // The icon, unless something drawn stands in for it. Turned back a
+        // quarter turn about its own middle when the dock is turned, inside
+        // the swing's rotation, so the swing still leans it about the side
+        // that stays put.
         IconItem {
             anchors.fill: parent
+            rotation: icon.turned ? -90 : 0
             visible: icon.picture === null
             source: icon.source
             maxSize: icon.maxSize
@@ -140,6 +150,7 @@ Item {
         // icon is hidden, so a dock without a clock carries no clock face.
         Loader {
             anchors.fill: parent
+            rotation: icon.turned ? -90 : 0
             active: icon.picture !== null && icon.visible
             sourceComponent: icon.picture
         }

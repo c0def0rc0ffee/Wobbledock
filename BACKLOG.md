@@ -6,7 +6,7 @@ later. Order is not priority.
 ## Dock behaviour
 
 - Hide only when a window overlaps the dock. (Plain autohide already exists.)
-- Dock on the left and right screen edges. (The top edge already exists.)
+- (Done: docks on the left and right screen edges.)
 - (Done: more than one dock, added and removed in the settings window, each on the screen and edge of its choice.)
 - (Done: where a dock sits along its edge, so that two docks can share one.)
 - Keeping two docks on one edge from being set on top of each other. They overlap if their positions are the same.

@@ -4,7 +4,7 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain Plasma panel.
 
-Status: version 3.1.0, early. There is no release or package yet; you build it from source.
+Status: version 3.2.0, early. There is no release or package yet; you build it from source.
 
 <!-- Hero image: a short recording of the dock on the desktop goes here. -->
 
@@ -33,7 +33,7 @@ dev/run.sh
 - Drag an icon to reorder.
 - A right click menu and a settings window.
 - A clock for any dock: a round face with an hour and a minute hand, at either end. Click it for the date.
-- The top or the bottom edge, on the screen of your choice, anywhere along it.
+- Any edge of the screen of your choice, bottom, top, left or right, anywhere along it. A dock on a side edge runs down the screen.
 - More than one dock, each with its own settings and its own pinned applications.
 - Three ways of sitting with windows: keep its own space, stay in front, or hide when not in use.
 - A background as solid or as faint as you like, and a choice of showing every running application or only the pinned ones.
@@ -42,7 +42,7 @@ dev/run.sh
 
 - Left click an icon to start the application, bring it forward, or minimise it when it is already at the front. Middle click starts another instance.
 - Right click an icon to pin or unpin it, start another instance or close it. Right click anywhere on the dock for Settings or Quit Wobbledock.
-- Click the start button at the left end for a menu of applications. Pick a group, then click an application to start it. Click the button again, click elsewhere or press Escape to close the menu.
+- Click the start button at the left end of the dock, or the top end of a dock on a side edge, for a menu of applications. Pick a group, then click an application to start it. Click the button again, click elsewhere or press Escape to close the menu.
 - With the menu open, type to search. Arrow keys move, Tab goes between the groups and the applications, and Enter starts what is outlined.
 - Restart and Shut Down, at the foot of the menu, ask the desktop to show its own confirmation screen.
 - Drag an installed application onto the dock to pin it. The icons part to show where it will land. Anything that is not an installed application is refused.
