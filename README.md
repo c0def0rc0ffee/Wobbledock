@@ -4,7 +4,7 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain Plasma panel.
 
-Status: version 3.3.0, early. There is no release or package yet; you build it from source.
+Status: version 3.3.1, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
 
 <p align="center"><img src="docs/media/zoom-swing.gif" width="499" alt="Wobbledock, its icons tilting and swinging as the pointer sweeps along them and settling once it leaves"></p>
 
@@ -43,7 +43,7 @@ dev/run.sh
 
 <table>
 <tr>
-<td align="center" valign="top"><img src="docs/media/swing-hover.gif" width="478" alt="The pointer resting on one icon after another, each one swinging as the pointer arrives"><br>Swing under the pointer</td>
+<td align="center" valign="top"><img src="docs/media/swing-bounce.gif" width="478" alt="First the icons swing and tilt as the pointer sweeps along them, then each icon hops once as the pointer arrives on it"><br>Swing and bounce under the pointer</td>
 <td align="center" valign="top" rowspan="3"><img src="docs/media/side-edge.gif" width="84" alt="A dock running down the side of the screen, its icons swinging from the edge as the pointer moves down and back up"><br>On a side edge</td>
 </tr>
 <tr>
@@ -79,7 +79,7 @@ Every setting, its range and its default: [docs/SETTINGS.md](docs/SETTINGS.md).
 |---|---|
 | `src/` | The program: C++ for the logic that is tested, QML for drawing |
 | `tests/` | Unit tests |
-| `data/` | The launcher entry template, the icons, and a per user install script for packaged builds (none is published yet) |
+| `data/` | The launcher entry template, the icons, and the per user install script that goes in the release zip |
 | `dev/` | Scripts for building and running while developing |
 | `docs/` | Settings, building, traps, the manual checklist, and the animations on this page with how they were made |
 

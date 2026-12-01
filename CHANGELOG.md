@@ -2,6 +2,12 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.3.1, 01/12/2026
+
+- The first published release: a `.deb`, a zip of the program with its install script, and a source zip, on the GitHub Releases page.
+- The README shows the dock moving: zoom and swing, swing then bounce, a dock on a side edge, hiding when not in use, and the clock and notifications bell.
+- `dev/demo-dock.sh` runs a demo dock pinned with well known applications, kept apart from your own settings, for recording; `dev/make-gifs.sh` turns the recordings into GIFs. `docs/SCREENSHOTS.md` has the shot list.
+
 ## 3.3.0, 30/11/2026
 
 - The clock can show the time in figures instead of a face with hands, with the day and date underneath if you like. "Clock shows:" on the Docklets tab.
