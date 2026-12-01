@@ -357,3 +357,14 @@ With a keyboard only, after opening the menu with the pointer.
 - [ ] The icon shows in the settings window's title bar.
 - [ ] The About section at the foot of the settings window shows the mark, the name and the right version.
 - [ ] The README banner as GitHub shows it.
+
+## Updates
+
+Tried on 1st December 2026 against a pretend release 9.9.9 served on this machine, with a harness driving the updater and no display: the zip update downloaded, checked, unpacked, kept `wobbledock.previous`, ran `install.sh` and started the new program; a wrong checksum, a new program that would not start, a zip with a `../` entry and a zip holding a link were each refused with the program left as it was, and a quit asked for during the install was held until it had finished. The `.deb` script's second checksum was tried as the user with a stand in for apt-get: a swapped file was refused. Redirects to hosts other than GitHub's are covered by unit tests only. GitHub's real answer for 3.3.1 was read as up to date.
+
+- [ ] With the next real release, a zip install updates from the notification's Update now and comes back as the new version, with its settings and pinned applications as they were.
+- [ ] A `.deb` install: Update now brings up the desktop's password prompt; cancelling it says nothing was installed; giving it installs and restarts the dock.
+- [ ] The notification shows Update now, Release notes and Not this version, and each does what it says.
+- [ ] Not this version stops the notification at the next start; Check now still shows the version.
+- [ ] Unticking "Look for a new version once a day" stops the daily check.
+- [ ] After an update with "Move Plasma's panel out of the way" ticked, the panel ends up moved, not left in its usual place.

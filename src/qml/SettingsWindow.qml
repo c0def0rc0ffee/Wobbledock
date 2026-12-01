@@ -69,6 +69,8 @@ ApplicationWindow {
     required property QtObject settings
     /** <summary>The settings store: the docks in use, and whether the settings file may be written. Used by the "Docks" part of the window.</summary> */
     required property QtObject store
+    /** <summary>The updater, for the Updates box in About. Null when the window is made without one; the box is then hidden.</summary> */
+    property QtObject updater: null
 
     /** <summary>What this dock's screen edge means for the words used here: a dock on a side edge has a top end and a bottom end where others have a left and a right (PLAN.md section 22.7).</summary> */
     DockEdge {
@@ -1705,6 +1707,65 @@ ApplicationWindow {
                                 }
                             }
                         }
+
+                        // New versions: the program's, not this dock's (PLAN.md section 24).
+                        GroupBox {
+                            title: qsTr("Updates")
+                            Layout.fillWidth: true
+                            visible: win.updater !== null
+
+                            ColumnLayout {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+
+                                CheckBox {
+                                    id: checkUpdatesBox
+                                    text: qsTr("Look for a new version once a day")
+                                    Accessible.description: qsTr("Asks GitHub for the latest release. Nothing else is sent, and nothing is installed unless you choose Update now.")
+                                    checked: win.store.checkForUpdates
+                                    /** <summary>Switches the daily look for a new version on or off.</summary> */
+                                    onToggled: win.store.checkForUpdates = checked
+                                }
+                                // Where things stand, in one sentence from the updater.
+                                Label {
+                                    id: updateMessage
+                                    text: win.updater ? (win.updater.message !== "" ? win.updater.message : qsTr("Not looked yet since Wobbledock started.")) : ""
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
+                                }
+                                RowLayout {
+                                    spacing: 8
+
+                                    Button {
+                                        text: qsTr("Check now")
+                                        enabled: win.updater !== null && !win.updater.busy
+                                        /** <summary>Asks GitHub now.</summary> */
+                                        onClicked: win.updater.checkNow()
+                                    }
+                                    Button {
+                                        text: qsTr("Update now")
+                                        visible: win.updater !== null && win.updater.canInstall
+                                        Accessible.description: qsTr("Downloads the new version, checks it, installs it and restarts the dock.")
+                                        /** <summary>Installs the newer version and restarts the dock.</summary> */
+                                        onClicked: win.updater.install()
+                                    }
+                                    Button {
+                                        text: qsTr("Release notes")
+                                        visible: win.updater !== null && win.updater.latestVersion !== "" && win.updater.state === "available"
+                                        /** <summary>Opens the release's page in the browser.</summary> */
+                                        onClicked: win.updater.openReleasePage()
+                                    }
+                                    Button {
+                                        text: qsTr("Not this version")
+                                        visible: win.updater !== null && win.updater.state === "available"
+                                        /** <summary>Stops offering this version until a newer one comes out.</summary> */
+                                        onClicked: win.updater.skipThisVersion()
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1834,6 +1895,10 @@ ApplicationWindow {
                 /** <summary>Moving Plasma's panel was switched on or off.</summary> */
                 function onHidePlasmaPanelChanged() {
                     hidePanelBox.checked = win.store.hidePlasmaPanel;
+                }
+                /** <summary>Looking for new versions was switched on or off.</summary> */
+                function onCheckForUpdatesChanged() {
+                    checkUpdatesBox.checked = win.store.checkForUpdates;
                 }
             }
         }

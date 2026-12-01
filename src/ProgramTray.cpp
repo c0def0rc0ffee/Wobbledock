@@ -4,6 +4,7 @@
 #include "ProgramTray.h"
 
 #include "DockStore.h"
+#include "Updater.h"
 
 #include <KStatusNotifierItem>
 
@@ -47,6 +48,17 @@ void ProgramTray::follow()
     connect(add, &QAction::triggered, this, &ProgramTray::addDockRequested);
     m_toggle = menu->addAction(QString());
     connect(m_toggle, &QAction::triggered, this, &ProgramTray::toggleDocksRequested);
+    m_update = menu->addAction(QIcon::fromTheme(QStringLiteral("update-none")), QString());
+    connect(m_update, &QAction::triggered, this, [this] {
+        if (!m_updater) {
+            return;
+        }
+        if (m_updater->canInstall()) {
+            m_updater->install();
+        } else {
+            m_updater->openReleasePage();
+        }
+    });
     menu->addSeparator();
     QAction *quit = menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), tr("Quit Wobbledock"));
     connect(quit, &QAction::triggered, this, &ProgramTray::quitRequested);
@@ -57,6 +69,27 @@ void ProgramTray::follow()
     connect(item, &KStatusNotifierItem::secondaryActivateRequested, this, &ProgramTray::toggleDocksRequested);
     m_item = item;
     wordToggle();
+    wordUpdate();
+}
+
+void ProgramTray::setUpdater(Updater *updater)
+{
+    m_updater = updater;
+    connect(m_updater, &Updater::changed, this, &ProgramTray::wordUpdate);
+    wordUpdate();
+}
+
+void ProgramTray::wordUpdate()
+{
+    if (!m_update) {
+        return;
+    }
+    const bool out = m_updater && m_updater->state() == QStringLiteral("available");
+    m_update->setVisible(out);
+    if (out) {
+        m_update->setText(m_updater->canInstall() ? tr("Update to version %1").arg(m_updater->latestVersion())
+                                                  : tr("Version %1 is out: release page").arg(m_updater->latestVersion()));
+    }
 }
 
 void ProgramTray::setDocksHidden(bool hidden)

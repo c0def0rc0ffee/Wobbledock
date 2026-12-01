@@ -50,6 +50,8 @@ QtObject {
 
     /** <summary>The program's own tray icon, whose menu asks for the settings, a new dock, the docks hidden or shown, and quitting. Null when run without one.</summary> */
     property QtObject tray: null
+    /** <summary>The updater, which looks for a new version and installs it when asked. Shown in the settings window's About section. Null when run without one.</summary> */
+    property QtObject updater: null
 
     /** <summary>Whether every dock has been hidden from the tray icon. Their windows are taken away until shown again; nothing in the settings changes.</summary> */
     property bool docksHidden: false
@@ -150,6 +152,7 @@ QtObject {
         delegate: SettingsWindow {
             settings: root.settingsShown
             store: root.store
+            updater: root.updater
             animationsOff: root.motion.animationsOff
             /** <summary>Asks the desktop for the keyboard, as bringing an open settings window forward does. Whether it is given is the desktop's to decide.</summary> */
             Component.onCompleted: requestActivate()

@@ -2,6 +2,10 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.4.0, 01/12/2026
+
+- Wobbledock looks once a day for a new release on GitHub and offers it in a notification, in About in the settings window and in the tray icon's menu. Update now installs it and restarts the dock: from the release zip with no password, or from the `.deb` through the desktop's password prompt. Every download is checked against the release's checksums first, and a copy installed any other way is only told. "Look for a new version once a day", under Updates in About, switches it off.
+
 ## 3.3.1, 01/12/2026
 
 - The first published release: a `.deb`, a zip of the program with its install script, and a source zip, on the GitHub Releases page.

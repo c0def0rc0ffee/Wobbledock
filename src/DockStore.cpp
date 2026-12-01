@@ -26,6 +26,10 @@ const QString kTrayKey = QStringLiteral("Program/trayIcon");
 const QString kHidePanelKey = QStringLiteral("Program/hidePlasmaPanel");
 /** <summary>What Plasma's panels were before they were moved, to put them back.</summary> */
 const QString kPanelSavedKey = QStringLiteral("Program/plasmaPanelSaved");
+/** <summary>Whether the program looks for a new version once a day. Since 3.4.0.</summary> */
+const QString kCheckUpdatesKey = QStringLiteral("Program/checkForUpdates");
+/** <summary>The version the user said "Not this version" to. Since 3.4.0.</summary> */
+const QString kSkippedUpdateKey = QStringLiteral("Program/skippedUpdate");
 
 } // namespace
 
@@ -53,6 +57,8 @@ DockStore::DockStore(const QString &filePath, const QString &autostartPath, cons
         m_trayIcon = DockSettings::readYesNo(settings.value(kTrayKey).toString(), true);
         m_hidePlasmaPanel = DockSettings::readYesNo(settings.value(kHidePanelKey).toString(), false);
         m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
+        m_checkForUpdates = DockSettings::readYesNo(settings.value(kCheckUpdatesKey).toString(), true);
+        m_skippedUpdate = settings.value(kSkippedUpdateKey).toString().trimmed();
     }
 
     // Before anything is written to a file from before several docks, it is
@@ -221,6 +227,10 @@ void DockStore::writeEverything()
     if (!m_plasmaPanelSaved.isEmpty()) {
         settings.setValue(kPanelSavedKey, m_plasmaPanelSaved);
     }
+    settings.setValue(kCheckUpdatesKey, m_checkForUpdates);
+    if (!m_skippedUpdate.isEmpty()) {
+        settings.setValue(kSkippedUpdateKey, m_skippedUpdate);
+    }
     settings.sync();
 }
 
@@ -256,6 +266,27 @@ void DockStore::setHidePlasmaPanel(bool hide)
     m_hidePlasmaPanel = hide;
     writeProgramKey(kHidePanelKey, m_hidePlasmaPanel);
     Q_EMIT hidePlasmaPanelChanged();
+}
+
+void DockStore::setCheckForUpdates(bool check)
+{
+    if (check == m_checkForUpdates) {
+        return;
+    }
+    m_checkForUpdates = check;
+    writeProgramKey(kCheckUpdatesKey, m_checkForUpdates);
+    Q_EMIT checkForUpdatesChanged();
+}
+
+void DockStore::setSkippedUpdate(const QString &version)
+{
+    const QString v = version.trimmed();
+    if (v == m_skippedUpdate) {
+        return;
+    }
+    m_skippedUpdate = v;
+    writeProgramKey(kSkippedUpdateKey, v.isEmpty() ? QVariant() : QVariant(v));
+    Q_EMIT skippedUpdateChanged();
 }
 
 void DockStore::setPlasmaPanelSaved(const QString &saved)
@@ -367,6 +398,8 @@ void DockStore::reload()
     bool start = m_startWithSession;
     bool tray = m_trayIcon;
     bool hidePanel = m_hidePlasmaPanel;
+    bool checkUpdates = m_checkForUpdates;
+    QString skipped = m_skippedUpdate;
     {
         const QSettings settings(m_filePath, QSettings::IniFormat);
         const bool hasList = settings.childGroups().contains(kListPart);
@@ -377,6 +410,8 @@ void DockStore::reload()
         // What the panels were is the program's own record, not a setting:
         // it is read back only to follow a hand edit that clears it.
         m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
+        checkUpdates = DockSettings::readYesNo(settings.value(kCheckUpdatesKey).toString(), true);
+        skipped = settings.value(kSkippedUpdateKey).toString().trimmed();
     }
 
     bool changed = false;
@@ -425,6 +460,14 @@ void DockStore::reload()
     if (hidePanel != m_hidePlasmaPanel) {
         m_hidePlasmaPanel = hidePanel;
         Q_EMIT hidePlasmaPanelChanged();
+    }
+    if (checkUpdates != m_checkForUpdates) {
+        m_checkForUpdates = checkUpdates;
+        Q_EMIT checkForUpdatesChanged();
+    }
+    if (skipped != m_skippedUpdate) {
+        m_skippedUpdate = skipped;
+        Q_EMIT skippedUpdateChanged();
     }
 }
 

@@ -10,7 +10,8 @@
 # of applications for the start button's menu, the rules for having several
 # docks, and the check for the desktop having animations switched off, and
 # needs Qt Core only, as do the system tray's rules and the rules for moving
-# Plasma's panel out of the way, which need no desktop.
+# Plasma's panel out of the way, which need no desktop, and since 3.4.0 the
+# updater's rules (UpdateRules.h).
 # Neither needs a display, so the tests stay small and fast.
 # The QML is compiled into the binary. The layer shell and task manager QML
 # modules are loaded from the system at run time and are not linked, which is
@@ -23,7 +24,8 @@ target_include_directories(wobbledockcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Settings, the launcher list rules and the desktop animations check. Qt Core
 # only, no Qt Quick, so these are unit tested without a display as well.
 add_library(wobbledocksettings STATIC DockSettings.cpp DockSettings.h LauncherList.cpp LauncherList.h DesktopMotion.cpp DesktopMotion.h
-    AppList.cpp AppList.h DockList.cpp DockList.h DockStore.cpp DockStore.h TrayRules.cpp TrayRules.h PanelRules.cpp PanelRules.h)
+    AppList.cpp AppList.h DockList.cpp DockList.h DockStore.cpp DockStore.h TrayRules.cpp TrayRules.h PanelRules.cpp PanelRules.h
+    UpdateRules.cpp UpdateRules.h)
 target_include_directories(wobbledocksettings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(wobbledocksettings PUBLIC Qt6::Core)
 
@@ -34,6 +36,7 @@ qt_add_executable(wobbledock
     Surfaces.cpp Surfaces.h
     ProgramTray.cpp ProgramTray.h
     PlasmaPanel.cpp PlasmaPanel.h
+    Updater.cpp Updater.h
 )
 # ThemeIconProvider.cpp and .h are still in this folder but no longer built:
 # since phase 2 icons are drawn by IconItem, which also takes the icon objects
@@ -107,8 +110,11 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
 # whose menu is drawn with widgets.
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 find_package(KF6StatusNotifierItem REQUIRED)
+# The updater (Updater.h) asks GitHub for the latest release over HTTPS.
+# Qt's TLS support is a plugin in the same system package as the library.
+find_package(Qt6 REQUIRED COMPONENTS Network)
 target_link_libraries(wobbledock PRIVATE wobbledockcore wobbledocksettings Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus
-    LayerShellQt::Interface KF6::StatusNotifierItem)
+    Qt6::Network LayerShellQt::Interface KF6::StatusNotifierItem)
 
 # Install rules, used by the release build for the .deb. The launcher entry is
 # written with the program's full installed path, because KWin matches the

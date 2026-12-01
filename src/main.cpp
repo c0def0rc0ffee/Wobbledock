@@ -21,6 +21,9 @@
  * leaving the order as it found it, "demo-reveal" pretends a touch on the
  * screen edge so autohide can be shown in a screenshot, and "demo-settings"
  * opens the settings window at start and has it save a picture of itself.
+ * One more is for the updater: "wait-for-lock" makes a newly installed copy,
+ * started by the old one as it quits, wait up to fifteen seconds for the old
+ * one to let go of the one-dock-per-session lock instead of leaving at once.
  * Three environment variables read in this file do the same kind of job:
  * WOBBLEDOCK_SETTINGS_FILE points the dock at another settings file,
  * WOBBLEDOCK_KDEGLOBALS points the "animations off" check at another file,
@@ -28,7 +31,10 @@
  * WOBBLEDOCK_VERBOSE_PANEL logs what is done to Plasma's panel. It also
  * makes the program's tray icon and the follower of the option that moves
  * Plasma's panel out of the way. Another, WOBBLEDOCK_FRAMELOG, is read elsewhere and switches on the frame
- * timing report. The version falls back to "dev" when the build did not
+ * timing report, and two more, WOBBLEDOCK_UPDATE_FEED and
+ * WOBBLEDOCK_UPDATE_TRUST, are read by the updater and point it at a test
+ * server on this machine (Updater.h). Since 3.4.0 it makes the updater,
+ * which holds back any quit while an install is under way (Updater.h). The version falls back to "dev" when the build did not
  * define WOBBLEDOCK_VERSION.
  * </remarks>
  */
@@ -40,6 +46,7 @@
 #include "ProgramTray.h"
 #include "ScreenFollower.h"
 #include "Surfaces.h"
+#include "Updater.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -185,6 +192,10 @@ int main(int argc, char *argv[])
     parser.addOption(demoDrag);
     parser.addOption(demoReveal);
     parser.addOption(demoSettings);
+    const QCommandLineOption waitForLock(QStringLiteral("wait-for-lock"),
+                                         QStringLiteral("Wait up to fifteen seconds for a running dock to quit, instead of leaving at once. "
+                                                        "Used by the updater to start the new version."));
+    parser.addOption(waitForLock);
     parser.process(app);
 
     // One dock per session. The lock lives in the session's runtime folder,
@@ -196,7 +207,7 @@ int main(int argc, char *argv[])
     }
     QLockFile instanceLock(runtimeDir + QStringLiteral("/wobbledock.lock"));
     instanceLock.setStaleLockTime(0);
-    if (!instanceLock.tryLock(0)) {
+    if (!instanceLock.tryLock(parser.isSet(waitForLock) ? 15000 : 0)) {
         qInfo("wobbledock: already running, nothing to do");
         return 0;
     }
@@ -237,6 +248,11 @@ int main(int argc, char *argv[])
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &panel, &PlasmaPanel::putBackNow);
     QObject::connect(&tray, &ProgramTray::quitRequested, &app, &QCoreApplication::quit);
 
+    // Looks for a new version once a day while the option is on, and
+    // installs it when asked (PLAN.md section 24).
+    Updater updater(&store, QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath(), QStringLiteral(WOBBLEDOCK_VERSION));
+    tray.setUpdater(&updater);
+
     // WOBBLEDOCK_KDEGLOBALS points the animations check at another file, for the
     // same reason WOBBLEDOCK_SETTINGS_FILE exists.
     DesktopMotion motion(qEnvironmentVariableIsSet("WOBBLEDOCK_KDEGLOBALS") ? qEnvironmentVariable("WOBBLEDOCK_KDEGLOBALS")
@@ -255,6 +271,7 @@ int main(int argc, char *argv[])
         {QStringLiteral("surfaces"), QVariant::fromValue<QObject *>(&surfaces)},
         {QStringLiteral("motion"), QVariant::fromValue<QObject *>(&motion)},
         {QStringLiteral("tray"), QVariant::fromValue<QObject *>(&tray)},
+        {QStringLiteral("updater"), QVariant::fromValue<QObject *>(&updater)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(2); },
                      Qt::QueuedConnection);
@@ -282,5 +299,6 @@ int main(int argc, char *argv[])
         QObject::connect(&app, &QCoreApplication::aboutToQuit, meter, &FrameMeter::report);
     }
 
+    updater.start();
     return app.exec();
 }

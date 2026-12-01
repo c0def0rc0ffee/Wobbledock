@@ -60,7 +60,7 @@ inUse=Dock, Dock2
 - Two docks on the same edge of the same screen both start in the middle, one over the other. Set them apart with `position`, the "Along the edge" slider. Nothing stops two docks being set to the same place.
 - At 0 and 100 a dock stops short of the corner by the room its icons need to grow, so a zoomed icon is never cut off by the edge of the screen. If a dock is too wide to move at all, it stays in the middle whatever `position` says.
 - `startWithSession` belongs to the program, not to a dock. It is kept in `[Dock]`, where it always was.
-- The program's other settings, since 3.3.0, are in a part of their own, `[Program]`: `trayIcon` (`true` or `false`, `true` unless set) for its icon in the system tray, and `hidePlasmaPanel` (`true` or `false`, `false` unless set) for moving Plasma's panel out of the way. `plasmaPanelSaved` is the program's own record of what that panel was, to put it back; leave it alone.
+- The program's other settings, since 3.3.0, are in a part of their own, `[Program]`: `trayIcon` (`true` or `false`, `true` unless set) for its icon in the system tray, and `hidePlasmaPanel` (`true` or `false`, `false` unless set) for moving Plasma's panel out of the way. Since 3.4.0 it also holds `checkForUpdates` (`true` or `false`, `true` unless set) and `skippedUpdate`, the version you said "Not this version" to; see "Updates" below. `plasmaPanelSaved` is the program's own record of what that panel was, to put it back; leave it alone.
 - The first time a file from before several docks is opened, it is copied beside itself as `wobbledockrc.before-3.0.0`. That copy is made once and never written again.
 
 ## How values are read
@@ -188,3 +188,23 @@ Plasma's own panel and a dock on the same edge get in each other's way: an autoh
 - If the settings file cannot be written, the panel is not moved at all, since there would be nowhere to remember it.
 - Before removing Wobbledock, untick the box or quit it, so the panel is put back. If it is too late for that, set the panel's edge, hiding and size again in Plasma's own panel settings.
 - A dock of your own on the top edge shares it with the moved panel, which pops up there when the pointer touches that edge.
+
+## Updates
+
+Once a day while it runs, the first time a minute and a half after it starts, Wobbledock asks GitHub for its latest release. The request names the program and its version and nothing else; there is no account and nothing is kept about you. If a newer version is out, a notification says so, once each time the dock starts, with Update now, Release notes and Not this version. The same choices are in About in the settings window, with Check now, and the tray icon's menu gains an entry for it.
+
+Untick "Look for a new version once a day", under Updates in About, and nothing is asked again until you tick it or press Check now. In the file this is `checkForUpdates` in `[Program]`.
+
+What Update now does depends on how Wobbledock was installed:
+
+- **From the release zip** (the program is in `~/.local/share/wobbledock/bin`): it downloads the zip and the release's `SHA256SUMS`, and goes no further unless the zip matches its checksum. It checks the list of files in the zip, refusing one that holds links or would unpack to more than 500 MB, before unpacking it into a folder of its own, then runs the new program with `--version` to prove it starts on your machine and is the version promised. Only then does it keep your present program beside the new one as `wobbledock.previous`, run the zip's own `install.sh` and restart the dock. No password is needed. If any step before `install.sh` fails, your program is as it was; at most `wobbledock.previous` has been refreshed with the same program. To go back, quit the dock, copy `wobbledock.previous` over `wobbledock` in that folder and start it again.
+- **From the `.deb`** (the program is `/usr/bin/wobbledock`): it downloads the `.deb` and checks its checksum the same way, then, through the desktop's password prompt, copies it where only the system can write, checks the checksum again on that copy, and has the system's package tool install it. So nothing on your account can swap the file while the prompt is open. Cancel the prompt and nothing is installed. Then it restarts the dock.
+- **Any other way**, a build from source included: nothing is changed. It only tells you a new version is out and offers the release page.
+
+Quitting Wobbledock while an update is installing is held back until the install has finished, so it is never cut short; the settings window says so. Logging out is not held back.
+
+Not this version stops the notification and the offer for that one version only; the next release is offered as usual. Check now shows a version you passed over, so you can still install it. To forget the choice, remove `skippedUpdate` from the file.
+
+The checksum proves the file arrived whole. It comes from the same GitHub release as the file, so it does not prove who made it: the trust is in the download coming over HTTPS from the project's own GitHub releases. Wobbledock takes only a release whose files are listed under the project's own GitHub address, and follows a download on only to GitHub's own file servers. Releases are not signed, and the `--version` run proves only that the new program starts, not where it came from.
+
+The update from the `.deb` has not yet been tried with a real release (see [MANUAL-CHECKS.md](MANUAL-CHECKS.md), "Updates").

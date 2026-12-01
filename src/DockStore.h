@@ -9,7 +9,9 @@
  * and is the only writer of the two things that belong to the program and not
  * to a dock: the list of docks in use, "start with the session" with its
  * autostart entry, and since 3.3.0 the program's own tray icon, the option
- * to move Plasma's panel out of the way and what that panel was before.
+ * to move Plasma's panel out of the way and what that panel was before, and
+ * since 3.4.0 whether to look for new versions and which one the user said
+ * "Not this version" to.
  *
  * A file from before several docks has one part, "Dock", and no list. It is
  * read as it stands and means one dock. Nothing new is written to it until a
@@ -47,6 +49,10 @@ class DockStore : public QObject
     Q_PROPERTY(bool trayIcon READ trayIcon WRITE setTrayIcon NOTIFY trayIconChanged)
     /** <summary>Whether Plasma's main panel is moved out of the docks' way while the program runs. Off unless switched on. The program's, not any one dock's.</summary> */
     Q_PROPERTY(bool hidePlasmaPanel READ hidePlasmaPanel WRITE setHidePlasmaPanel NOTIFY hidePlasmaPanelChanged)
+    /** <summary>Whether the program looks for a new version once a day. On unless switched off. The program's, not any one dock's.</summary> */
+    Q_PROPERTY(bool checkForUpdates READ checkForUpdates WRITE setCheckForUpdates NOTIFY checkForUpdatesChanged)
+    /** <summary>The version the user said "Not this version" to, or empty. The program's, not any one dock's.</summary> */
+    Q_PROPERTY(QString skippedUpdate READ skippedUpdate WRITE setSkippedUpdate NOTIFY skippedUpdateChanged)
     /** <summary>False when the settings file could not be copied aside and so is not written by this run.</summary> */
     Q_PROPERTY(bool writable READ writable CONSTANT)
 
@@ -98,6 +104,23 @@ public:
      * <param name="hide">True to move it out of the way.</param>
      */
     void setHidePlasmaPanel(bool hide);
+
+    /** <summary>The checkForUpdates property's value.</summary> */
+    bool checkForUpdates() const { return m_checkForUpdates; }
+    /**
+     * <summary>Switches the daily look for a new version on or off, and saves. Updater carries it out.</summary>
+     * <param name="check">True to look.</param>
+     */
+    void setCheckForUpdates(bool check);
+
+    /** <summary>The skippedUpdate property's value.</summary> */
+    QString skippedUpdate() const { return m_skippedUpdate; }
+    /**
+     * <summary>Remembers the version the user does not want offered again, and saves at once.</summary>
+     * <param name="version">Such as "3.4.0"; empty to forget, which takes the key out of the file.</param>
+     * <remarks>Only that one version is passed over: UpdateRules::shouldOffer offers any newer one.</remarks>
+     */
+    void setSkippedUpdate(const QString &version);
 
     /**
      * <summary>What Plasma's panels were before they were moved out of the way, as PanelRules::encodeSaved wrote it.</summary>
@@ -170,7 +193,7 @@ public:
     Q_INVOKABLE int zoneFor(QObject *dock) const;
 
     /**
-     * <summary>Reads the file again: the list of docks, every dock in use, "start with the session", the tray icon and the panel option.</summary>
+     * <summary>Reads the file again: the list of docks, every dock in use, "start with the session", the tray icon, the panel option and the two update keys.</summary>
      * <remarks>Used when the file is edited while the program runs. Reading back the program's own write changes nothing and announces nothing. If the file has gone, it is written again in full from what the program holds, so that a later change to one dock cannot leave the others out.</remarks>
      */
     void reload();
@@ -190,6 +213,10 @@ Q_SIGNALS:
     void trayIconChanged();
     /** <summary>Moving Plasma's panel out of the way was switched on or off, by a setter or by a reload.</summary> */
     void hidePlasmaPanelChanged();
+    /** <summary>Looking for new versions was switched on or off, by a setter or by a reload.</summary> */
+    void checkForUpdatesChanged();
+    /** <summary>The version passed over changed, by a setter or by a reload.</summary> */
+    void skippedUpdateChanged();
     /** <summary>What some dock's surface is to be told about reserved space changed. Every surface asks again.</summary> */
     void zonesChanged();
 
@@ -239,6 +266,10 @@ private:
     bool m_trayIcon = true;
     /** <summary>Whether Plasma's main panel is moved out of the way.</summary> */
     bool m_hidePlasmaPanel = false;
+    /** <summary>Whether the program looks for new versions.</summary> */
+    bool m_checkForUpdates = true;
+    /** <summary>The version passed over, or empty.</summary> */
+    QString m_skippedUpdate;
     /** <summary>What Plasma's panels were before being moved; empty when nothing is moved.</summary> */
     QString m_plasmaPanelSaved;
     /**

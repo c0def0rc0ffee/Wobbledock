@@ -7,7 +7,9 @@
  * on, and taken away, item and all, while it is off. A left click opens the
  * settings, a middle click hides or shows every dock, a right click opens
  * the menu. It is also a way back to a dock that a window covers, for a
- * dock that stays behind windows.
+ * dock that stays behind windows. Since 3.4.0 the menu also has an entry
+ * for a newer version while the updater has found one: it installs it when
+ * this copy can, and opens the release page when it cannot.
  * </remarks>
  */
 #pragma once
@@ -18,6 +20,7 @@
 class DockStore;
 class KStatusNotifierItem;
 class QAction;
+class Updater;
 
 /** <summary>The program's tray icon, for QML as the root's "tray".</summary> */
 class ProgramTray : public QObject
@@ -42,6 +45,11 @@ public:
      * <param name="hidden">True while they are hidden.</param>
      */
     void setDocksHidden(bool hidden);
+    /**
+     * <summary>Follows an updater, so the menu offers a newer version while one is out.</summary>
+     * <param name="updater">The updater. Must outlive this object.</param>
+     */
+    void setUpdater(Updater *updater);
 
 Q_SIGNALS:
     /** <summary>The settings were asked for, by a left click or the menu.</summary> */
@@ -60,6 +68,8 @@ private:
     void follow();
     /** <summary>Words the hide and show entry by docksHidden.</summary> */
     void wordToggle();
+    /** <summary>Shows, words or hides the update entry by what the updater has found.</summary> */
+    void wordUpdate();
 
     /** <summary>The store holding the option.</summary> */
     DockStore *m_store;
@@ -67,6 +77,10 @@ private:
     QPointer<KStatusNotifierItem> m_item;
     /** <summary>The menu's hide and show entry, while the item exists.</summary> */
     QPointer<QAction> m_toggle;
+    /** <summary>The menu's entry for a newer version, while the item exists. Hidden unless one is out.</summary> */
+    QPointer<QAction> m_update;
+    /** <summary>The updater, once set.</summary> */
+    Updater *m_updater = nullptr;
     /** <summary>Whether every dock is hidden.</summary> */
     bool m_docksHidden = false;
 };

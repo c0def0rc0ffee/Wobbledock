@@ -40,6 +40,7 @@ dev/run.sh
 - Four ways of sitting with windows: keep its own space, stay in front, stay behind windows until you use it, or hide when not in use.
 - Its own icon in the system tray, and an option to move Plasma's panel out of the way while it runs, put back when it quits.
 - A background as solid or as faint as you like, and a choice of showing every running application or only the pinned ones.
+- Looks once a day for a new release and offers to install it, from the release zip with no password or from the `.deb` with one. It can be switched off; see [docs/SETTINGS.md](docs/SETTINGS.md#updates).
 
 <table>
 <tr>
