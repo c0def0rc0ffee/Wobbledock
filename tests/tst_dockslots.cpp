@@ -442,6 +442,229 @@ private Q_SLOTS:
                 }
             }
     }
+
+    // ------------------------------------------------------------------
+    // The docklets of 3.3.0: the line widened to the show desktop button
+    // (D), the bell (N) and the tray (T, one per item).
+    // ------------------------------------------------------------------
+
+    /**
+     * <summary>A dock's line written as letters, from the slot map itself.</summary>
+     * <param name="d">The line.</param>
+     * <returns>S, C, D, N, T or R for each slot, left to right.</returns>
+     */
+    static QString letters(const DockSlots &d)
+    {
+        QString line;
+        for (int s = 0; s < d.count(); ++s) {
+            switch (d.kindAt(s)) {
+            case SlotKind::Start: line += QLatin1Char('S'); break;
+            case SlotKind::Clock: line += QLatin1Char('C'); break;
+            case SlotKind::Desktop: line += QLatin1Char('D'); break;
+            case SlotKind::Notices: line += QLatin1Char('N'); break;
+            case SlotKind::Tray: line += QLatin1Char('T'); break;
+            case SlotKind::Row: line += QLatin1Char('R'); break;
+            case SlotKind::None: line += QLatin1Char('?'); break;
+            }
+        }
+        return line;
+    }
+
+    /** <summary>Everything at the right end: rows, then tray, clock, bell, show desktop, from the rows outwards.</summary> */
+    void allAtTheRight()
+    {
+        DockExtras e;
+        e.clock = e.desktop = e.notices = true;
+        e.tray = 2;
+        const DockSlots d(2, true, e);
+        QCOMPARE(letters(d), QStringLiteral("SRRTTCND"));
+        QCOMPARE(d.lead(), 1);
+        QCOMPARE(d.trail(), 5);
+        QCOMPARE(d.count(), 8);
+    }
+
+    /** <summary>Everything at the left end: the mirror, start first, show desktop next to it, tray next to the rows.</summary> */
+    void allAtTheLeft()
+    {
+        DockExtras e;
+        e.clock = e.desktop = e.notices = true;
+        e.clockLeft = e.desktopLeft = e.noticesLeft = e.trayLeft = true;
+        e.tray = 2;
+        const DockSlots d(2, true, e);
+        QCOMPARE(letters(d), QStringLiteral("SDNCTTRR"));
+        QCOMPARE(d.lead(), 6);
+        QCOMPARE(d.trail(), 0);
+    }
+
+    /** <summary>A mix: clock at the left, the rest at the right, no start button.</summary> */
+    void mixedEnds()
+    {
+        DockExtras e;
+        e.clock = true;
+        e.clockLeft = true;
+        e.desktop = true;
+        e.tray = 1;
+        e.notices = true;
+        e.noticesLeft = true;
+        const DockSlots d(3, false, e);
+        QCOMPARE(letters(d), QStringLiteral("NCRRRTD"));
+        QCOMPARE(d.firstSlotOf(SlotKind::Notices), 0);
+        QCOMPARE(d.clockSlot(), 1);
+        QCOMPARE(d.slotOfRow(0), 2);
+        QCOMPARE(d.firstSlotOf(SlotKind::Tray), 5);
+        QCOMPARE(d.firstSlotOf(SlotKind::Desktop), 6);
+    }
+
+    /** <summary>Tray slots know which item they hold; other slots answer -1.</summary> */
+    void trayIndexes()
+    {
+        DockExtras e;
+        e.tray = 3;
+        e.clock = true;
+        const DockSlots d(1, true, e);
+        // S R T T T C
+        QCOMPARE(letters(d), QStringLiteral("SRTTTC"));
+        QCOMPARE(d.trayIndexAt(2), 0);
+        QCOMPARE(d.trayIndexAt(3), 1);
+        QCOMPARE(d.trayIndexAt(4), 2);
+        QCOMPARE(d.trayIndexAt(1), -1);
+        QCOMPARE(d.trayIndexAt(5), -1);
+        QCOMPARE(d.trayIndexAt(-1), -1);
+        QCOMPARE(d.trayIndexAt(6), -1);
+    }
+
+    /** <summary>A tray of no items, or fewer, takes no slots; a tray placed at the left with none is the same.</summary> */
+    void emptyTrayTakesNothing()
+    {
+        DockExtras e;
+        e.tray = 0;
+        QCOMPARE(letters(DockSlots(2, true, e)), QStringLiteral("SRR"));
+        e.tray = -4;
+        e.trayLeft = true;
+        QCOMPARE(letters(DockSlots(2, true, e)), QStringLiteral("SRR"));
+        QCOMPARE(DockSlots(2, true, e).firstSlotOf(SlotKind::Tray), -1);
+    }
+
+    /** <summary>The full form with only the clock gives the same line as the old form, for every case the old form covers.</summary> */
+    void fullFormMatchesTheOldOne()
+    {
+        for (int rows : rowCounts())
+            for (int mask = 0; mask < 8; ++mask) {
+                DockExtras e;
+                e.clock = mask & 2;
+                e.clockLeft = mask & 4;
+                const DockSlots full(rows, mask & 1, e);
+                const DockSlots old(rows, mask & 1, mask & 2, mask & 4);
+                QCOMPARE(letters(full), letters(old));
+                QCOMPARE(letters(full), reference(rows, mask & 1, mask & 2, mask & 4));
+            }
+    }
+
+    /** <summary>Rows and slots map both ways with docklets at both ends, and no slot is ever two things.</summary> */
+    void rowsRoundTripWithDocklets()
+    {
+        DockExtras e;
+        e.clock = e.desktop = e.notices = true;
+        e.desktopLeft = true;
+        e.tray = 2;
+        e.trayLeft = true;
+        const DockSlots d(4, true, e);
+        // S D T T R R R R C N
+        QCOMPARE(letters(d), QStringLiteral("SDTTRRRRCN"));
+        for (int row = 0; row < 4; ++row)
+            QCOMPARE(d.rowAt(d.slotOfRow(row)), row);
+        QCOMPARE(d.slotOfRow(4), -1);
+        QCOMPARE(d.rowAt(0), -1);
+        QCOMPARE(d.rowAt(9), -1);
+        QCOMPARE(d.firstSlotOf(SlotKind::Row), -1);
+        QCOMPARE(d.firstSlotOf(SlotKind::None), -1);
+    }
+
+    /** <summary>The wide clock at the right end takes two slots together, and clockSlot is the left one.</summary> */
+    void wideClockAtTheRight()
+    {
+        DockExtras e;
+        e.clock = true;
+        e.clockWide = true;
+        e.desktop = true;
+        e.tray = 1;
+        const DockSlots d(2, true, e);
+        // S R R T C C D: start, two rows, tray, the clock's two halves, show desktop.
+        QCOMPARE(letters(d), QStringLiteral("SRRTCCD"));
+        QCOMPARE(d.clockSlot(), 4);
+        QCOMPARE(d.trail(), 4);
+        QCOMPARE(d.count(), 7);
+        QCOMPARE(d.firstSlotOf(SlotKind::Desktop), 6);
+    }
+
+    /** <summary>The wide clock at the left end: both halves before the rows, the rows shifted by two.</summary> */
+    void wideClockAtTheLeft()
+    {
+        DockExtras e;
+        e.clock = true;
+        e.clockWide = true;
+        e.clockLeft = true;
+        const DockSlots d(3, true, e);
+        // S C C R R R
+        QCOMPARE(letters(d), QStringLiteral("SCCRRR"));
+        QCOMPARE(d.clockSlot(), 1);
+        QCOMPARE(d.lead(), 3);
+        QCOMPARE(d.slotOfRow(0), 3);
+        QCOMPARE(d.rowAt(2), -1);
+    }
+
+    /** <summary>Wide asked for with the clock off takes nothing.</summary> */
+    void wideWithNoClockTakesNothing()
+    {
+        DockExtras e;
+        e.clockWide = true;
+        const DockSlots d(2, false, e);
+        QCOMPARE(letters(d), QStringLiteral("RR"));
+        QCOMPARE(d.clockSlot(), -1);
+    }
+
+    /** <summary>The extra wide clock at the right end: three clock slots between the tray and show desktop.</summary> */
+    void extraWideClockAtTheRight()
+    {
+        DockExtras e;
+        e.clock = true;
+        e.clockExtraWide = true;
+        e.desktop = true;
+        e.tray = 1;
+        const DockSlots d(2, true, e);
+        // S R R T C C C D
+        QCOMPARE(letters(d), QStringLiteral("SRRTCCCD"));
+        QCOMPARE(d.clockSlot(), 4);
+        QCOMPARE(d.trail(), 5);
+        QCOMPARE(d.count(), 8);
+        QCOMPARE(d.firstSlotOf(SlotKind::Desktop), 7);
+    }
+
+    /** <summary>The extra wide clock at the left end shifts the rows by three, and wins over wide when both are set.</summary> */
+    void extraWideClockAtTheLeftWinsOverWide()
+    {
+        DockExtras e;
+        e.clock = true;
+        e.clockWide = true;
+        e.clockExtraWide = true;
+        e.clockLeft = true;
+        const DockSlots d(2, true, e);
+        // S C C C R R
+        QCOMPARE(letters(d), QStringLiteral("SCCCRR"));
+        QCOMPARE(d.lead(), 4);
+        QCOMPARE(d.slotOfRow(0), 4);
+        QCOMPARE(d.rowAt(3), -1);
+    }
+
+    /** <summary>Extra wide asked for with the clock off takes nothing.</summary> */
+    void extraWideWithNoClockTakesNothing()
+    {
+        DockExtras e;
+        e.clockExtraWide = true;
+        const DockSlots d(2, false, e);
+        QCOMPARE(letters(d), QStringLiteral("RR"));
+        QCOMPARE(d.clockSlot(), -1);
+    }
 };
 
 QTEST_APPLESS_MAIN(TstDockSlots)

@@ -7,8 +7,9 @@
  * PLAN.md sections 19.8 and 19.9. The rules are DockList's, which is tested
  * by itself; this class reads the file, keeps the objects in step with it,
  * and is the only writer of the two things that belong to the program and not
- * to a dock: the list of docks in use, and "start with the session" with its
- * autostart entry.
+ * to a dock: the list of docks in use, "start with the session" with its
+ * autostart entry, and since 3.3.0 the program's own tray icon, the option
+ * to move Plasma's panel out of the way and what that panel was before.
  *
  * A file from before several docks has one part, "Dock", and no list. It is
  * read as it stands and means one dock. Nothing new is written to it until a
@@ -26,6 +27,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 
 class QFileSystemWatcher;
 
@@ -41,6 +43,10 @@ class DockStore : public QObject
     Q_PROPERTY(QList<QObject *> docks READ dockObjects NOTIFY docksChanged)
     /** <summary>Whether the program starts with the session. The program's, not any one dock's.</summary> */
     Q_PROPERTY(bool startWithSession READ startWithSession WRITE setStartWithSession NOTIFY startWithSessionChanged)
+    /** <summary>Whether the program shows its own icon in the system tray. On unless switched off. The program's, not any one dock's.</summary> */
+    Q_PROPERTY(bool trayIcon READ trayIcon WRITE setTrayIcon NOTIFY trayIconChanged)
+    /** <summary>Whether Plasma's main panel is moved out of the docks' way while the program runs. Off unless switched on. The program's, not any one dock's.</summary> */
+    Q_PROPERTY(bool hidePlasmaPanel READ hidePlasmaPanel WRITE setHidePlasmaPanel NOTIFY hidePlasmaPanelChanged)
     /** <summary>False when the settings file could not be copied aside and so is not written by this run.</summary> */
     Q_PROPERTY(bool writable READ writable CONSTANT)
 
@@ -76,6 +82,35 @@ public:
      * <param name="start">True to start at login.</param>
      */
     void setStartWithSession(bool start);
+
+    /** <summary>The trayIcon property's value.</summary> */
+    bool trayIcon() const { return m_trayIcon; }
+    /**
+     * <summary>Shows or hides the program's tray icon, and saves.</summary>
+     * <param name="shown">True to show it.</param>
+     */
+    void setTrayIcon(bool shown);
+
+    /** <summary>The hidePlasmaPanel property's value.</summary> */
+    bool hidePlasmaPanel() const { return m_hidePlasmaPanel; }
+    /**
+     * <summary>Switches moving Plasma's panel out of the way on or off, and saves. PlasmaPanel carries it out.</summary>
+     * <param name="hide">True to move it out of the way.</param>
+     */
+    void setHidePlasmaPanel(bool hide);
+
+    /**
+     * <summary>What Plasma's panels were before they were moved out of the way, as PanelRules::encodeSaved wrote it.</summary>
+     * <returns>Empty when nothing has been moved, or everything has been put back.</returns>
+     * <remarks>Kept in the file, so that it outlives a program that was stopped without quitting.</remarks>
+     */
+    QString plasmaPanelSaved() const { return m_plasmaPanelSaved; }
+    /**
+     * <summary>Remembers, or forgets, what Plasma's panels were before they were moved, and saves at once.</summary>
+     * <param name="saved">The text to keep; empty to forget.</param>
+     * <remarks>Kept in memory only when the file may not be written.</remarks>
+     */
+    void setPlasmaPanelSaved(const QString &saved);
 
     bool writable() const { return m_writable; }
 
@@ -135,7 +170,7 @@ public:
     Q_INVOKABLE int zoneFor(QObject *dock) const;
 
     /**
-     * <summary>Reads the file again: the list of docks, every dock in use, and "start with the session".</summary>
+     * <summary>Reads the file again: the list of docks, every dock in use, "start with the session", the tray icon and the panel option.</summary>
      * <remarks>Used when the file is edited while the program runs. Reading back the program's own write changes nothing and announces nothing. If the file has gone, it is written again in full from what the program holds, so that a later change to one dock cannot leave the others out.</remarks>
      */
     void reload();
@@ -151,6 +186,10 @@ Q_SIGNALS:
     void docksChanged();
     /** <summary>"Start with the session" changed.</summary> */
     void startWithSessionChanged();
+    /** <summary>The tray icon was switched on or off, by a setter or by a reload.</summary> */
+    void trayIconChanged();
+    /** <summary>Moving Plasma's panel out of the way was switched on or off, by a setter or by a reload.</summary> */
+    void hidePlasmaPanelChanged();
     /** <summary>What some dock's surface is to be told about reserved space changed. Every surface asks again.</summary> */
     void zonesChanged();
 
@@ -169,7 +208,7 @@ private:
     bool writeList();
     /** <summary>The names of every part the file holds.</summary> */
     QStringList partsInFile() const;
-    /** <summary>Writes every dock in use, the list and "start with the session" to a file that has gone missing.</summary> */
+    /** <summary>Writes every dock in use, the list, "start with the session" and the program's own keys to a file that has gone missing.</summary> */
     void writeEverything();
     /** <summary>Works the reserved space out again for every dock in use, and announces it if any answer changed.</summary> */
     void workOutZones();
@@ -196,4 +235,16 @@ private:
     bool m_startWithSession = true;
     /** <summary>False when the file could not be copied aside; nothing is then ever written by this run.</summary> */
     bool m_writable = true;
+    /** <summary>Whether the program shows its tray icon.</summary> */
+    bool m_trayIcon = true;
+    /** <summary>Whether Plasma's main panel is moved out of the way.</summary> */
+    bool m_hidePlasmaPanel = false;
+    /** <summary>What Plasma's panels were before being moved; empty when nothing is moved.</summary> */
+    QString m_plasmaPanelSaved;
+    /**
+     * <summary>Writes one of the program's own keys at once, when the file may be written.</summary>
+     * <param name="key">The key, in the program's part.</param>
+     * <param name="value">The value.</param>
+     */
+    void writeProgramKey(const QString &key, const QVariant &value);
 };

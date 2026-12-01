@@ -24,8 +24,10 @@
  * Three environment variables read in this file do the same kind of job:
  * WOBBLEDOCK_SETTINGS_FILE points the dock at another settings file,
  * WOBBLEDOCK_KDEGLOBALS points the "animations off" check at another file,
- * and WOBBLEDOCK_NO_AUTOSTART stops the dock registering to start at login.
- * A fourth, WOBBLEDOCK_FRAMELOG, is read elsewhere and switches on the frame
+ * and WOBBLEDOCK_NO_AUTOSTART stops the dock registering to start at login;
+ * WOBBLEDOCK_VERBOSE_PANEL logs what is done to Plasma's panel. It also
+ * makes the program's tray icon and the follower of the option that moves
+ * Plasma's panel out of the way. Another, WOBBLEDOCK_FRAMELOG, is read elsewhere and switches on the frame
  * timing report. The version falls back to "dev" when the build did not
  * define WOBBLEDOCK_VERSION.
  * </remarks>
@@ -34,6 +36,8 @@
 #include "DockSettings.h"
 #include "DockStore.h"
 #include "FrameMeter.h"
+#include "PlasmaPanel.h"
+#include "ProgramTray.h"
 #include "ScreenFollower.h"
 #include "Surfaces.h"
 
@@ -41,7 +45,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFileInfo>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QIcon>
 #include <QLockFile>
 #include <QMouseEvent>
@@ -134,7 +138,9 @@ void queueDrag(QQuickWindow *window, QObject *dock, int from, int to, int startM
  */
 int main(int argc, char *argv[])
 {
-    QGuiApplication app(argc, argv);
+    // A widgets application, not only a graphical one, for the tray icon's
+    // menu, which KDE's tray item draws with widgets. Nothing else uses them.
+    QApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("wobbledock"));
     QGuiApplication::setApplicationVersion(QStringLiteral(WOBBLEDOCK_VERSION));
     // Must equal the installed launcher entry's file name without ".desktop".
@@ -221,6 +227,16 @@ int main(int argc, char *argv[])
     // Gives each dock's window a screen follower of its own.
     Surfaces surfaces;
 
+    // The program's own tray icon, while the option is on, and Plasma's
+    // main panel moved out of the way, while that option is on. The panel
+    // is put back on a normal quit; a program stopped without quitting
+    // leaves it for the next start to deal with (PlasmaPanel.h).
+    ProgramTray tray(&store);
+    PlasmaPanel panel(&store, qEnvironmentVariableIsSet("WOBBLEDOCK_VERBOSE_PANEL"));
+    panel.start();
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &panel, &PlasmaPanel::putBackNow);
+    QObject::connect(&tray, &ProgramTray::quitRequested, &app, &QCoreApplication::quit);
+
     // WOBBLEDOCK_KDEGLOBALS points the animations check at another file, for the
     // same reason WOBBLEDOCK_SETTINGS_FILE exists.
     DesktopMotion motion(qEnvironmentVariableIsSet("WOBBLEDOCK_KDEGLOBALS") ? qEnvironmentVariable("WOBBLEDOCK_KDEGLOBALS")
@@ -238,6 +254,7 @@ int main(int argc, char *argv[])
         {QStringLiteral("store"), QVariant::fromValue<QObject *>(&store)},
         {QStringLiteral("surfaces"), QVariant::fromValue<QObject *>(&surfaces)},
         {QStringLiteral("motion"), QVariant::fromValue<QObject *>(&motion)},
+        {QStringLiteral("tray"), QVariant::fromValue<QObject *>(&tray)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(2); },
                      Qt::QueuedConnection);

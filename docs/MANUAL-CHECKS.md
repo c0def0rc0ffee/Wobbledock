@@ -178,7 +178,7 @@ With a keyboard only, after opening the menu with the pointer.
 - [x] A second dock listed in the settings file appears, on its own edge, with its own pinned applications, size and start button. 28/11/2026, by the owner, from a scratch copy of the settings.
 - [x] "Add a dock" in the settings window adds a dock, and the settings window opens on it. 28/11/2026, on the owner's word, the dock added being one removed earlier that came back; a wholly new, empty dock has not been seen by a person.
 - [ ] "Remove this dock" takes the dock away; "Add a dock" then brings it back as it was, pinned applications included.
-- [x] The box at the top of the settings window, with the button beside it, goes to another dock's settings, and the title says which dock. 28/11/2026, on the owner's word.
+- [x] The box at the top of the settings window, with the button beside it, goes to another dock's settings, and the title says which dock. 28/11/2026, on the owner's word. Since 3.3.0 there is no button: a pick from the list, or Enter on the box, moves the one window to that dock in place.
 - [ ] The only dock cannot be removed.
 - [ ] Running applications: "Show all", "Show those on this screen" and "Show none" each do what they say, per dock.
 - [x] Two docks on one edge sit side by side when one keeps its own space, set apart with the "Along the edge" slider, and each works as a dock: zoom, swing, menus, clicks. 28/11/2026, on the owner's word, on the first form of the change; not shown by the log to have been tried again after the binding loop was fixed.
@@ -237,6 +237,119 @@ With a keyboard only, after opening the menu with the pointer.
 - [ ] A change of time zone while the dock runs. Not tried: it means changing system settings.
 - [ ] The date changes at midnight in the panel.
 - [ ] A screen reader reads the clock as "Clock" with the time, and the panel's two lines.
+
+## Digital clock
+
+- [ ] "The time in figures" shows the right time, and the short day and date under it.
+- [ ] With the date unticked the time fills the tile.
+- [ ] A twelve hour format, with AM or PM, fits the tile.
+- [ ] It stays sharp as it grows under the pointer, and on a side dock it stands upright.
+
+## Wide clock
+
+- [x] The face reads at 32, 48 and 96 pixel icons, wide and upright, with and without the date. 1st December 2026, picture of the face drawn on its own.
+- [ ] On the dock it spans exactly two icons and the gap, and grows with the zoom without leaving a gap or overlapping its neighbours.
+- [ ] It hops once, not twice, as the pointer crosses it; the glow covers it all.
+- [ ] Reordering and the drop gap never land inside it.
+- [ ] On a side dock it is two icons tall and reads upright.
+
+## Extra wide clock
+
+- [x] The face reads at 32, 48 and 72 pixel icons, wide and upright, with and without the date and with AM or PM, and the digital and wide faces have no border. 1st December 2026, picture of the faces drawn on their own.
+- [ ] On the dock it spans exactly three icons and the two gaps, and grows with the zoom without leaving a gap or overlapping its neighbours.
+- [ ] It hops once, not three times, as the pointer crosses it; the glow covers it all.
+- [ ] Reordering and the drop gap never land inside it.
+- [ ] On a side dock it is three icons tall and reads upright.
+
+## Stay behind windows
+
+- [ ] A window dragged over the dock is drawn over it.
+- [ ] Moving the pointer onto a visible part of the dock brings it to the front; icons grow over the window.
+- [ ] A menu or panel opened from it shows in front, and the dock stays in front while it is open.
+- [ ] Moving away, the dock goes back behind after a moment, without flickering as the pointer brushes its edge.
+- [ ] Windows still use the whole screen: nothing is reserved.
+- [x] The dock starts behind windows and rises when its menu opens. 1st December 2026, throwaway dock with the protocol log: the layer was set to the top when the menu opened.
+
+## Tray icon
+
+- [x] The icon registers in the system tray as "Wobbledock". 1st December 2026, throwaway dock, read from the tray's list on the bus.
+- [ ] It shows the Wobbledock icon, and its tooltip says what the clicks do.
+- [ ] A click opens the settings; with the window open, a click brings it forward.
+- [ ] A middle click hides every dock, and a second brings them back as they were.
+- [ ] The menu: Settings, Add a dock, Hide the docks or Show the docks to match, Quit Wobbledock.
+- [ ] Unticking "Show an icon in the system tray" takes it away at once, and ticking brings it back.
+
+## Plasma's panel
+
+- [ ] Ticking the box moves the panel with the task manager to the top edge, autohiding, 20 pixels thick.
+- [ ] Unticking puts back its edge, hiding and thickness as they were.
+- [ ] Quit Wobbledock from the tray or the dock's menu puts it back.
+- [ ] Logging out and in with the box ticked: the panel stays out of the way, and quitting afterwards still puts it back as it was before.
+- [ ] Plasma restarted while ticked: the panel is moved out of the way again.
+
+## Dock flash from Settings
+
+- [ ] With two docks, opening Settings from a dock flashes that dock's outline three times.
+- [ ] Switching dock in the box flashes the newly chosen dock, not the old one.
+- [ ] Adding a dock flashes the new dock.
+- [ ] With one dock nothing flashes.
+- [ ] With the desktop's animations off the outline shows steadily for about a second and a half and does not flash.
+- [ ] An autohiding dock comes into view and the flash is seen.
+
+## Show desktop
+
+- [ ] A click shows the desktop; a second brings the windows back.
+- [ ] The mark shows while the desktop is showing, also when shown by Plasma's own shortcut.
+- [ ] At the left end it sits next to the start button; at the right end it is last.
+
+## System tray
+
+- [ ] The same items show as in Plasma's own tray, less the ones Plasma tucks away. 30th November 2026: nine of eleven items were Active on this machine, and the dock registered as a host; the icons themselves have not been looked at.
+- [ ] Left click opens each program, or its menu for a program that only offers a menu.
+- [ ] Right click opens the menu; entries work; a submenu opens with Back. 30th November 2026: two real menus were read correctly by a scratch probe using the dock's parsing; nothing was clicked.
+- [ ] Greyed out entries cannot be chosen; ticks and radio marks show.
+- [ ] The wheel on a volume icon changes the volume.
+- [ ] An icon whose picture changes (a download, an unread count) updates on the dock.
+- [ ] A program that quits takes its icon off the dock; one that starts adds it.
+- [ ] Killing and restarting Plasma's tray watcher brings the tray back.
+- [ ] A program that wants an activation token brings its window forward on a click.
+- [ ] Two docks with a tray show the same items, and the host is registered once.
+
+## Notifications bell
+
+- [x] Plasma passes each notification to the dock as a watcher. 30th November 2026, bus monitor: a test notification reached the dock's watcher object from Plasma's notification server.
+- [ ] The count goes up with each notification and clears when the list is opened.
+- [ ] The list shows the program, time, heading and text, newest first.
+- [ ] Clicking a notification that has a default action brings its program forward.
+- [ ] Clear empties the list.
+- [ ] Do not disturb holds popups back, the bell's picture changes, and switching it off lets them through.
+- [ ] Do not disturb switched on in Plasma's own tray shows on the bell with the note.
+- [ ] Quitting the dock with do not disturb on lets Plasma show popups again.
+- [ ] Restarting Plasma keeps the bell working.
+
+## Settings window sections
+
+- [x] Each of the five sections fits an 860 by 900 window without scrolling, and the window keeps one size from section to section. 1st December 2026, pictures of every section.
+- [ ] At the narrowest window, 700 pixels, the docklets go one to a row and no words are cut off; the same at a larger system text size.
+- [ ] The section list looks right in a dark colour scheme, and its pictures are the theme's own.
+- [ ] Up and down arrows move through the section list, with an outline round the chosen one while it has the keyboard.
+- [ ] Control and Page Down or Page Up, and Control and Tab, move between sections.
+- [x] With one dock the dock chooser is hidden and Add a dock is at the foot of the list; with two the chooser and Remove this dock show at the top. 1st December 2026, pictures of both.
+- [ ] Adding a second dock from the foot of the list, then removing it, brings the window back to the one dock layout.
+- [x] Choosing another dock in the box moves the one window to its settings in place, on the same section. 1st December 2026, a test run that switched from dock 1 to dock 2 mid way and pictured both.
+- [ ] Switching docks by the keyboard: the arrow keys in the closed box move dock by dock, and the keyboard stays on the box.
+- [ ] Settings opened from the second dock's right click menu show the second dock, and an autohiding dock stays out while its settings are showing and not while another's are.
+- [ ] Tab moves through the controls of the section showing only, and a control that takes the focus is scrolled into view on a short screen.
+- [ ] A screen reader names the sections and reads the dock chooser's description.
+
+## Glow and hop
+
+- [ ] The glow follows the pointer from icon to icon, docklets and start button included.
+- [ ] The glow swings and grows with its icon, and is not cut off at the icon's edge.
+- [ ] The hop goes away from the screen edge on all four edges.
+- [ ] A large icon (256 pixels under the pointer) hops without being cut off.
+- [ ] No glow or hop during a drag, with a menu open, or while hidden.
+- [ ] With desktop animations off, no hop, and the settings window says why.
 
 ## Icon
 

@@ -122,6 +122,7 @@ private Q_SLOTS:
         QTest::newRow("mode reserve") << "mode" << "reserve";
         QTest::newRow("mode front") << "mode" << "front";
         QTest::newRow("mode autohide") << "mode" << "autohide";
+        QTest::newRow("mode behind") << "mode" << "behind";
         QTest::newRow("edge bottom") << "edge" << "bottom";
         QTest::newRow("edge top") << "edge" << "top";
     }
@@ -144,6 +145,7 @@ private Q_SLOTS:
         QTest::addColumn<QString>("expected");
         QTest::newRow("mode spaces and capital") << "mode" << QByteArray(" Front ") << "front";
         QTest::newRow("mode upper") << "mode" << QByteArray("FRONT") << "front";
+        QTest::newRow("mode behind mixed") << "mode" << QByteArray(" Behind ") << "behind";
         QTest::newRow("mode mixed") << "mode" << QByteArray("AutoHide") << "autohide";
         QTest::newRow("mode padded upper") << "mode" << QByteArray("   RESERVE   ") << "reserve";
         QTest::newRow("edge upper") << "edge" << QByteArray("TOP") << "top";

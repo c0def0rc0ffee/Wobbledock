@@ -92,7 +92,8 @@ QString runningFrom(const QString &raw, const QString &fallback)
 
 // For both lists the first entry is the default, which is what cleanChoice
 // falls back to.
-const QStringList modeChoices{QStringLiteral("reserve"), QStringLiteral("front"), QStringLiteral("autohide")};
+const QStringList modeChoices{QStringLiteral("reserve"), QStringLiteral("front"), QStringLiteral("autohide"),
+                               QStringLiteral("behind")};
 const QStringList edgeChoices{QStringLiteral("bottom"), QStringLiteral("top"), QStringLiteral("left"), QStringLiteral("right")};
 // Which side of an icon stays put while it swings. "edge" is the side nearest
 // the dock's screen edge, whichever that is.
@@ -100,6 +101,11 @@ const QStringList swingFromChoices{QStringLiteral("edge"), QStringLiteral("top")
                                    QStringLiteral("right")};
 /** <summary>The ends of a dock a clock may sit at. The first is the default.</summary> */
 const QStringList clockPlaceChoices{QStringLiteral("right"), QStringLiteral("left")};
+/** <summary>The ends of a dock any other docklet may sit at. The first is the default.</summary> */
+const QStringList placeChoices{QStringLiteral("right"), QStringLiteral("left")};
+/** <summary>How the clock may be drawn. The first is the default.</summary> */
+const QStringList clockStyleChoices{QStringLiteral("analogue"), QStringLiteral("digital"), QStringLiteral("wide"),
+                                     QStringLiteral("extrawide")};
 
 } // namespace
 
@@ -206,6 +212,16 @@ void DockSettings::reload()
     const bool showStartButton = cleanYesNo(settings.value(QStringLiteral("showStartButton")).toString(), true);
     const bool showClock = cleanYesNo(settings.value(QStringLiteral("showClock")).toString(), false);
     const QString clockPlace = cleanChoice(settings.value(QStringLiteral("clockPlace")).toString(), clockPlaceChoices);
+    const bool hoverGlow = cleanYesNo(settings.value(QStringLiteral("hoverGlow")).toString(), false);
+    const bool hoverBounce = cleanYesNo(settings.value(QStringLiteral("hoverBounce")).toString(), false);
+    const QString clockStyle = cleanChoice(settings.value(QStringLiteral("clockStyle")).toString(), clockStyleChoices);
+    const bool clockDate = cleanYesNo(settings.value(QStringLiteral("clockDate")).toString(), true);
+    const bool showDesktopButton = cleanYesNo(settings.value(QStringLiteral("showDesktopButton")).toString(), false);
+    const QString desktopPlace = cleanChoice(settings.value(QStringLiteral("desktopPlace")).toString(), placeChoices);
+    const bool showTray = cleanYesNo(settings.value(QStringLiteral("showTray")).toString(), false);
+    const QString trayPlace = cleanChoice(settings.value(QStringLiteral("trayPlace")).toString(), placeChoices);
+    const bool showNotifications = cleanYesNo(settings.value(QStringLiteral("showNotifications")).toString(), false);
+    const QString notificationsPlace = cleanChoice(settings.value(QStringLiteral("notificationsPlace")).toString(), placeChoices);
     const qreal lean = std::clamp(readNumber(settings, QStringLiteral("swingLean"), defaultSwingLean), minimumSwingLean, maximumSwingLean);
     const qreal period =
         std::clamp(readNumber(settings, QStringLiteral("swingPeriod"), defaultSwingPeriod), minimumSwingPeriod, maximumSwingPeriod);
@@ -286,6 +302,46 @@ void DockSettings::reload()
     if (clockPlace != m_clockPlace) {
         m_clockPlace = clockPlace;
         Q_EMIT clockPlaceChanged();
+    }
+    if (hoverGlow != m_hoverGlow) {
+        m_hoverGlow = hoverGlow;
+        Q_EMIT hoverGlowChanged();
+    }
+    if (hoverBounce != m_hoverBounce) {
+        m_hoverBounce = hoverBounce;
+        Q_EMIT hoverBounceChanged();
+    }
+    if (clockStyle != m_clockStyle) {
+        m_clockStyle = clockStyle;
+        Q_EMIT clockStyleChanged();
+    }
+    if (clockDate != m_clockDate) {
+        m_clockDate = clockDate;
+        Q_EMIT clockDateChanged();
+    }
+    if (showDesktopButton != m_showDesktopButton) {
+        m_showDesktopButton = showDesktopButton;
+        Q_EMIT showDesktopButtonChanged();
+    }
+    if (desktopPlace != m_desktopPlace) {
+        m_desktopPlace = desktopPlace;
+        Q_EMIT desktopPlaceChanged();
+    }
+    if (showTray != m_showTray) {
+        m_showTray = showTray;
+        Q_EMIT showTrayChanged();
+    }
+    if (trayPlace != m_trayPlace) {
+        m_trayPlace = trayPlace;
+        Q_EMIT trayPlaceChanged();
+    }
+    if (showNotifications != m_showNotifications) {
+        m_showNotifications = showNotifications;
+        Q_EMIT showNotificationsChanged();
+    }
+    if (notificationsPlace != m_notificationsPlace) {
+        m_notificationsPlace = notificationsPlace;
+        Q_EMIT notificationsPlaceChanged();
     }
     if (lean != m_swingLean) {
         m_swingLean = lean;
@@ -536,6 +592,120 @@ void DockSettings::setClockPlace(const QString &place)
     Q_EMIT clockPlaceChanged();
 }
 
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setHoverGlow(bool value)
+{
+    if (value == m_hoverGlow) {
+        return;
+    }
+    m_hoverGlow = value;
+    save();
+    Q_EMIT hoverGlowChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setHoverBounce(bool value)
+{
+    if (value == m_hoverBounce) {
+        return;
+    }
+    m_hoverBounce = value;
+    save();
+    Q_EMIT hoverBounceChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setClockStyle(const QString &value)
+{
+    const QString clean = cleanChoice(value, clockStyleChoices);
+    if (clean == m_clockStyle) {
+        return;
+    }
+    m_clockStyle = clean;
+    save();
+    Q_EMIT clockStyleChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setClockDate(bool value)
+{
+    if (value == m_clockDate) {
+        return;
+    }
+    m_clockDate = value;
+    save();
+    Q_EMIT clockDateChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setShowDesktopButton(bool value)
+{
+    if (value == m_showDesktopButton) {
+        return;
+    }
+    m_showDesktopButton = value;
+    save();
+    Q_EMIT showDesktopButtonChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setDesktopPlace(const QString &value)
+{
+    const QString clean = cleanChoice(value, placeChoices);
+    if (clean == m_desktopPlace) {
+        return;
+    }
+    m_desktopPlace = clean;
+    save();
+    Q_EMIT desktopPlaceChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setShowTray(bool value)
+{
+    if (value == m_showTray) {
+        return;
+    }
+    m_showTray = value;
+    save();
+    Q_EMIT showTrayChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setTrayPlace(const QString &value)
+{
+    const QString clean = cleanChoice(value, placeChoices);
+    if (clean == m_trayPlace) {
+        return;
+    }
+    m_trayPlace = clean;
+    save();
+    Q_EMIT trayPlaceChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setShowNotifications(bool value)
+{
+    if (value == m_showNotifications) {
+        return;
+    }
+    m_showNotifications = value;
+    save();
+    Q_EMIT showNotificationsChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setNotificationsPlace(const QString &value)
+{
+    const QString clean = cleanChoice(value, placeChoices);
+    if (clean == m_notificationsPlace) {
+        return;
+    }
+    m_notificationsPlace = clean;
+    save();
+    Q_EMIT notificationsPlaceChanged();
+}
+
 void DockSettings::setShowStartButton(bool show)
 {
     if (show == m_showStartButton) {
@@ -618,6 +788,10 @@ void DockSettings::resetSizesAndPlacement()
     setPosition(defaultPosition);
     setRunning(m_runningDefault);
     setShowStartButton(true);
+    // The two effects under the pointer go back to off with the others. The
+    // docklets, like the clock, are left as they are.
+    setHoverGlow(false);
+    setHoverBounce(false);
     // Lean before limit, for the same reason as base before max: with a large
     // lean still in place the default limit would be refused.
     setSwingLean(defaultSwingLean);
@@ -658,6 +832,16 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("showStartButton"), m_showStartButton);
     settings.setValue(QStringLiteral("showClock"), m_showClock);
     settings.setValue(QStringLiteral("clockPlace"), m_clockPlace);
+    settings.setValue(QStringLiteral("hoverGlow"), m_hoverGlow);
+    settings.setValue(QStringLiteral("hoverBounce"), m_hoverBounce);
+    settings.setValue(QStringLiteral("clockStyle"), m_clockStyle);
+    settings.setValue(QStringLiteral("clockDate"), m_clockDate);
+    settings.setValue(QStringLiteral("showDesktopButton"), m_showDesktopButton);
+    settings.setValue(QStringLiteral("desktopPlace"), m_desktopPlace);
+    settings.setValue(QStringLiteral("showTray"), m_showTray);
+    settings.setValue(QStringLiteral("trayPlace"), m_trayPlace);
+    settings.setValue(QStringLiteral("showNotifications"), m_showNotifications);
+    settings.setValue(QStringLiteral("notificationsPlace"), m_notificationsPlace);
     settings.setValue(QStringLiteral("swingLean"), m_swingLean);
     settings.setValue(QStringLiteral("swingPeriod"), m_swingPeriod);
     settings.setValue(QStringLiteral("swingDamping"), m_swingDamping);
@@ -679,6 +863,11 @@ void DockSettings::applyAutostart() const
         return;
     }
     writeAutostart(m_autostartPath, m_execPath, m_startWithSession);
+}
+
+bool DockSettings::readYesNo(const QString &raw, bool fallback)
+{
+    return cleanYesNo(raw, fallback);
 }
 
 void DockSettings::writeAutostart(const QString &autostartPath, const QString &execPath, bool start)

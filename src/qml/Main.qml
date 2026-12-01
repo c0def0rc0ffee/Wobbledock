@@ -25,9 +25,9 @@
  * and it belongs to this file because it does not slide with the dock.
  * The window takes no keyboard focus. The properties set from the command
  * line (demoSweepSeconds, quitAfterSeconds, reportCounts, verbose, demoMenu,
- * demoReveal and demoSettings) exist for measuring and testing only. This
- * file also owns the settings window, which is a separate ordinary window
- * created only while it is open, and the menu of applications the start
+ * and demoReveal) exist for measuring and testing only. The settings
+ * window is Root's since 3.3.0, one for every dock; this file only asks for
+ * it. This file owns the menu of applications the start
  * button opens, which is a second layer shell surface of its own, also made
  * only while it is open; that one does take the keyboard, so this one never
  * has to.
@@ -54,19 +54,26 @@ Window {
     /** <summary>Hands this window to a screen follower of its own.</summary> */
     required property QtObject surfaces
 
-    /** <summary>"Add a dock" was chosen in this dock's settings window. Root, which makes the docks' windows, adds one.</summary> */
-    signal addDockRequested
-    /** <summary>"Remove this dock" was chosen in this dock's settings window. Root takes this dock out of use.</summary> */
-    signal removeDockRequested
-    /**
-     * <summary>Another dock was chosen in this dock's settings window. Root shows that dock's settings in place of these.</summary>
-     * <param name="index">The chosen dock's place in the store's list, from 0.</param>
-     */
-    signal otherDockRequested(int index)
+    /** <summary>This dock's settings were asked for, from its right click menu. Root, which owns the one settings window, shows them.</summary> */
+    signal settingsWanted
+    /** <summary>Whether the settings window is open on this dock's settings. An autohiding dock stays showing while it is, so changes can be seen. Set by Root.</summary> */
+    property bool settingsShowing: false
+    /** <summary>How many docks there are. Set by Root. The dock flashes to say which it is only while there is more than one to tell apart.</summary> */
+    property int dockCount: 1
 
-    /** <summary>Closes this dock's settings window, if it is open.</summary> */
-    function closeSettings() {
-        settingsLoader.active = false;
+    /** <summary>Settings came to this dock, on opening or on a switch from another dock: it flashes so the person can see which dock it is.</summary> */
+    onSettingsShowingChanged: flashIfShowing()
+
+    /**
+     * <summary>Flashes the dock when the settings window is on it and there is another dock it could be mistaken for. Waits a moment, so a dock made just now has been laid out first.</summary>
+     * <remarks>Asks again when the moment comes: adding a dock remakes every dock window with the settings still on the old dock, then moves them to the new one, and only the new one should flash.</remarks>
+     */
+    function flashIfShowing() {
+        if (settingsShowing && dockCount > 1)
+            Qt.callLater(() => {
+                if (root.settingsShowing && root.dockCount > 1 && dock)
+                    dock.flashMark();
+            });
     }
     /**
      * <summary>What this surface is told about reserved space: above 0 to reserve that many pixels, 0 for a plain surface, -1 to ignore every reservation.</summary>
@@ -86,10 +93,11 @@ Window {
         root.zone = root.store.zoneFor(root.settings);
     }
 
-    /** <summary>Tells the store the dock's depth, so that the surface is made with its right answer, then hands the window to its screen follower, which shows it.</summary> */
+    /** <summary>Tells the store the dock's depth, so that the surface is made with its right answer, then hands the window to its screen follower, which shows it. A dock that is added has its settings shown as it is made, which is no change to watch for, so it is checked for the flash here too.</summary> */
     Component.onCompleted: {
         root.reportPlacement();
         root.surfaces.attach(root, root.settings);
+        root.flashIfShowing();
     }
     /** <summary>Shown, and so on its screen: the store is told which.</summary> */
     onVisibleChanged: {
@@ -126,11 +134,6 @@ Window {
     property bool verbose: false
     /** <summary>When true, the menu opens by itself on the first icon shortly after start, so it can be checked in a screenshot.</summary> */
     property bool demoMenu: false
-    /**
-     * <summary>When not empty, the settings window opens at start and saves a picture of itself to this file. For testing.</summary>
-     * <remarks>The window draws the picture itself, so nothing else on the desktop is captured.</remarks>
-     */
-    property string demoSettings: ""
     /** <summary>When true, a pretend pointer rests on the edge strip from 4 to 6 seconds after start, to show an autohidden dock coming back. For testing.</summary> */
     property bool demoReveal: false
     /**
@@ -167,7 +170,8 @@ Window {
                                               | LayerShell.Window.AnchorBottom)
                                            : ((dock.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft
                                               | LayerShell.Window.AnchorRight)
-    LayerShell.Window.layer: LayerShell.Window.LayerTop
+    /** <summary>In front of windows, or behind them for a dock set to stay behind while it is not in use. The autohiding dock is always in front.</summary> */
+    LayerShell.Window.layer: root.settings.mode === "behind" && !dock.raised ? LayerShell.Window.LayerBottom : LayerShell.Window.LayerTop
     /** <summary>What the store worked out for this dock: its own reservation, none, or to ignore reservations and sit beside the dock that carries one.</summary> */
     LayerShell.Window.exclusionZone: root.zone
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
@@ -221,7 +225,7 @@ Window {
         holdMenu: root.demoMenu
         onQuitRequested: Qt.quit()
         onSettingsRequested: root.openSettings()
-        settingsOpen: settingsLoader.active
+        settingsOpen: root.settingsShowing
         /** <summary>A click on the start button opens the menu of applications, or closes it.</summary> */
         onStartRequested: root.toggleStartMenu()
         /** <summary>The dock is held showing only while the menu really exists, not merely while it has been asked for.</summary> */
@@ -360,62 +364,11 @@ Window {
     }
 
     /**
-     * <summary>Opens the settings window, or brings it forward if it is already open.</summary>
-     * <remarks>There is never more than one.</remarks>
+     * <summary>Asks for this dock's settings to be shown.</summary>
+     * <remarks>Since 3.3.0 the program has one settings window for every dock, which Root owns; this only asks for it.</remarks>
      */
     function openSettings() {
-        // The user may have changed the desktop's animation setting since the
-        // dock started; this is the moment it matters.
-        root.motion.refresh();
-        if (settingsLoader.item) {
-            settingsLoader.item.raise();
-            settingsLoader.item.requestActivate();
-        } else {
-            settingsLoader.active = true;
-        }
-    }
-
-    Loader {
-        id: settingsLoader
-        // Created only while open, so a closed settings window costs nothing.
-        active: root.demoSettings !== ""
-        sourceComponent: SettingsWindow {
-            settings: root.settings
-            store: root.store
-            animationsOff: root.motion.animationsOff
-            /** <summary>Asks the desktop for the keyboard, as bringing an open settings window forward does. Whether it is given is the desktop's to decide.</summary> */
-            Component.onCompleted: requestActivate()
-            /** <summary>Passed up to Root, which owns the docks.</summary> */
-            onAddDockRequested: root.addDockRequested()
-            /** <summary>Passed up to Root, which owns the docks.</summary> */
-            onRemoveDockRequested: root.removeDockRequested()
-            /** <summary>Passed up to Root, which owns the docks.</summary> */
-            onOtherDockRequested: index => root.otherDockRequested(index)
-            // A window declared inside another is made its child by default.
-            // The dock is a layer shell surface and cannot have one.
-            transientParent: null
-            // Unloaded a moment later, not now: this handler is running
-            // inside the window, which must not be destroyed from within
-            // its own closing.
-            onClosing: Qt.callLater(() => settingsLoader.active = false)
-        }
-    }
-
-    Timer {
-        // Long enough for the settings window to have laid itself out.
-        interval: 1800
-        running: root.demoSettings !== ""
-        onTriggered: {
-            const item = settingsLoader.item;
-            if (!item)
-                return;
-            console.info("SETTINGS window active=" + item.active + " size=" + item.width + "x" + item.height);
-            const asked = item.pictureTarget.grabToImage(result => {
-                console.info("SETTINGS picture saved=" + result.saveToFile(root.demoSettings));
-            });
-            if (!asked)
-                console.info("SETTINGS picture could not be taken");
-        }
+        root.settingsWanted();
     }
 
     Timer {

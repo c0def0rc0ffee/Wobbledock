@@ -57,7 +57,7 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal spread READ spread WRITE setSpread NOTIFY spreadChanged)
     /** <summary>Whether the dock starts when the user logs in.</summary> */
     Q_PROPERTY(bool startWithSession READ startWithSession WRITE setStartWithSession NOTIFY startWithSessionChanged)
-    /** <summary>How the dock sits with windows: "reserve", "front" or "autohide". Always one of those, in lower case.</summary> */
+    /** <summary>How the dock sits with windows: "reserve", "front", "autohide" or "behind", which is drawn behind windows except while in use. Always one of those, in lower case.</summary> */
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
     /** <summary>Which edge of the screen the dock is on: "bottom", "top", "left" or "right". Always one of those, in lower case.</summary> */
     Q_PROPERTY(QString edge READ edge WRITE setEdge NOTIFY edgeChanged)
@@ -122,6 +122,26 @@ class DockSettings : public QObject
     Q_PROPERTY(bool showClock READ showClock WRITE setShowClock NOTIFY showClockChanged)
     /** <summary>Which end of the dock the clock sits at: "left", after the start button, or "right". "right" unless set. Kept while the clock is off.</summary> */
     Q_PROPERTY(QString clockPlace READ clockPlace WRITE setClockPlace NOTIFY clockPlaceChanged)
+    /** <summary>Whether the icon under the pointer glows. Off unless switched on.</summary> */
+    Q_PROPERTY(bool hoverGlow READ hoverGlow WRITE setHoverGlow NOTIFY hoverGlowChanged)
+    /** <summary>Whether an icon hops once as the pointer arrives on it. Off unless switched on.</summary> */
+    Q_PROPERTY(bool hoverBounce READ hoverBounce WRITE setHoverBounce NOTIFY hoverBounceChanged)
+    /** <summary>How the clock is drawn: "analogue", a face with hands; "digital", the time in figures; "wide", the time and date in figures across two slots, readable at small sizes; or "extrawide", the same across three slots with the time larger still. "analogue" unless set.</summary> */
+    Q_PROPERTY(QString clockStyle READ clockStyle WRITE setClockStyle NOTIFY clockStyleChanged)
+    /** <summary>Whether the digital and both wide clocks show the day and date under the time. On unless switched off. Not used by the analogue face.</summary> */
+    Q_PROPERTY(bool clockDate READ clockDate WRITE setClockDate NOTIFY clockDateChanged)
+    /** <summary>Whether the dock has a show desktop button. Off unless switched on.</summary> */
+    Q_PROPERTY(bool showDesktopButton READ showDesktopButton WRITE setShowDesktopButton NOTIFY showDesktopButtonChanged)
+    /** <summary>Which end of the dock the show desktop button sits at: "left" or "right". "right" unless set. Kept while the button is off.</summary> */
+    Q_PROPERTY(QString desktopPlace READ desktopPlace WRITE setDesktopPlace NOTIFY desktopPlaceChanged)
+    /** <summary>Whether the dock shows the system tray, one slot for each item. Off unless switched on.</summary> */
+    Q_PROPERTY(bool showTray READ showTray WRITE setShowTray NOTIFY showTrayChanged)
+    /** <summary>Which end of the dock the system tray sits at: "left" or "right". "right" unless set. Kept while the tray is off.</summary> */
+    Q_PROPERTY(QString trayPlace READ trayPlace WRITE setTrayPlace NOTIFY trayPlaceChanged)
+    /** <summary>Whether the dock has a notifications bell. Off unless switched on.</summary> */
+    Q_PROPERTY(bool showNotifications READ showNotifications WRITE setShowNotifications NOTIFY showNotificationsChanged)
+    /** <summary>Which end of the dock the notifications bell sits at: "left" or "right". "right" unless set. Kept while the bell is off.</summary> */
+    Q_PROPERTY(QString notificationsPlace READ notificationsPlace WRITE setNotificationsPlace NOTIFY notificationsPlaceChanged)
     /** <summary>The settings file as a file address, so QML can open it in an editor.</summary> */
     Q_PROPERTY(QUrl fileUrl READ fileUrl CONSTANT)
 
@@ -202,6 +222,15 @@ public:
      * <remarks>An entry that was never written is not created merely to be switched off. The entry is never removed.</remarks>
      */
     static void writeAutostart(const QString &autostartPath, const QString &execPath, bool start);
+
+    /**
+     * <summary>Reads a yes or a no from the settings file by the same strict rule as every dock setting.</summary>
+     * <param name="raw">The text as read from the file.</param>
+     * <param name="fallback">What to return for a missing key, an empty value or any text that is not a yes or a no.</param>
+     * <returns>True for true, yes, on or 1; false for false, no, off or 0; ignoring letter case and white space around it.</returns>
+     * <remarks>For the store's own keys, so that "no" never means yes there either.</remarks>
+     */
+    static bool readYesNo(const QString &raw, bool fallback);
     /**
      * <summary>Where the settings file lived when the product was called TuxDock.</summary>
      * <remarks>Only ever read from, by carryOver. Nothing is written or removed there.</remarks>
@@ -254,6 +283,26 @@ public:
     bool showClock() const { return m_showClock; }
     /** <summary>The clock's end of the dock, "left" or "right".</summary> */
     QString clockPlace() const { return m_clockPlace; }
+    /** <summary>The hoverGlow property's value.</summary> */
+    bool hoverGlow() const { return m_hoverGlow; }
+    /** <summary>The hoverBounce property's value.</summary> */
+    bool hoverBounce() const { return m_hoverBounce; }
+    /** <summary>The clockStyle property's value.</summary> */
+    QString clockStyle() const { return m_clockStyle; }
+    /** <summary>The clockDate property's value.</summary> */
+    bool clockDate() const { return m_clockDate; }
+    /** <summary>The showDesktopButton property's value.</summary> */
+    bool showDesktopButton() const { return m_showDesktopButton; }
+    /** <summary>The desktopPlace property's value.</summary> */
+    QString desktopPlace() const { return m_desktopPlace; }
+    /** <summary>The showTray property's value.</summary> */
+    bool showTray() const { return m_showTray; }
+    /** <summary>The trayPlace property's value.</summary> */
+    QString trayPlace() const { return m_trayPlace; }
+    /** <summary>The showNotifications property's value.</summary> */
+    bool showNotifications() const { return m_showNotifications; }
+    /** <summary>The notificationsPlace property's value.</summary> */
+    QString notificationsPlace() const { return m_notificationsPlace; }
     qreal swingLeanMinimum() const { return minimumSwingLean; }
     qreal swingLeanMaximum() const { return maximumSwingLean; }
     qreal swingPeriodMinimum() const { return minimumSwingPeriod; }
@@ -298,7 +347,7 @@ public:
 
     /**
      * <summary>Sets how the dock sits with windows and saves.</summary>
-     * <param name="mode">"reserve", "front" or "autohide", in any letter case and with spaces around it. Anything else means "reserve".</param>
+     * <param name="mode">"reserve", "front", "autohide" or "behind", in any letter case and with spaces around it. Anything else means "reserve".</param>
      */
     void setMode(const QString &mode);
     /**
@@ -364,6 +413,56 @@ public:
      */
     void setClockPlace(const QString &place);
     /**
+     * <summary>Sets hoverGlow and saves.</summary>
+     * <param name="value">True for the icon under the pointer to glow.</param>
+     */
+    void setHoverGlow(bool value);
+    /**
+     * <summary>Sets hoverBounce and saves.</summary>
+     * <param name="value">True for icons to hop as the pointer arrives.</param>
+     */
+    void setHoverBounce(bool value);
+    /**
+     * <summary>Sets clockStyle and saves.</summary>
+     * <param name="value">"analogue", "digital", "wide" or "extrawide", in any letter case. Anything else means "analogue".</param>
+     */
+    void setClockStyle(const QString &value);
+    /**
+     * <summary>Sets clockDate and saves.</summary>
+     * <param name="value">True for the date under the time.</param>
+     */
+    void setClockDate(bool value);
+    /**
+     * <summary>Sets showDesktopButton and saves.</summary>
+     * <param name="value">True for a show desktop button.</param>
+     */
+    void setShowDesktopButton(bool value);
+    /**
+     * <summary>Sets desktopPlace and saves.</summary>
+     * <param name="value">"left" or "right", in any letter case. Anything else means "right".</param>
+     */
+    void setDesktopPlace(const QString &value);
+    /**
+     * <summary>Sets showTray and saves.</summary>
+     * <param name="value">True for the system tray.</param>
+     */
+    void setShowTray(bool value);
+    /**
+     * <summary>Sets trayPlace and saves.</summary>
+     * <param name="value">"left" or "right", in any letter case. Anything else means "right".</param>
+     */
+    void setTrayPlace(const QString &value);
+    /**
+     * <summary>Sets showNotifications and saves.</summary>
+     * <param name="value">True for a notifications bell.</param>
+     */
+    void setShowNotifications(bool value);
+    /**
+     * <summary>Sets notificationsPlace and saves.</summary>
+     * <param name="value">"left" or "right", in any letter case. Anything else means "right".</param>
+     */
+    void setNotificationsPlace(const QString &value);
+    /**
      * <summary>Sets how far one push leans an icon and saves.</summary>
      * <param name="degrees">Wanted lean. Pulled into range; swingLimit is raised with it if it would fall below. Not a finite number means the default.</param>
      */
@@ -393,12 +492,14 @@ public:
      * zoom and swing go back to on and the swing's four numbers to their
      * defaults, and the side icons swing from back to the
      * screen edge's. The strip's opacity, the showing of running applications
-     * and the start button go back to their defaults as well. Deliberately
+     * and the start button go back to their defaults as well, and so do the
+     * glow and the hop under the pointer, which go back to off. Deliberately
      * leaves the pinned launchers and their order alone, because losing
      * those cannot be undone by pressing a button again, and leaves "start
      * with the session" alone too (PLAN.md section 11.6). Leaves the screen
      * edge alone as well, since 3.2.0: a dock put on a side or on the top
-     * stays there (PLAN.md section 22.7). And leaves the clock alone. Each value that
+     * stays there (PLAN.md section 22.7). And leaves the clock and every
+     * other docklet alone, style and places included. Each value that
      * really changes is announced once.
      * </remarks>
      */
@@ -442,6 +543,26 @@ Q_SIGNALS:
     void showClockChanged();
     /** <summary>The clock's end of the dock changed, by a setter or by a reload.</summary> */
     void clockPlaceChanged();
+    /** <summary>hoverGlow changed, by a setter or by a reload.</summary> */
+    void hoverGlowChanged();
+    /** <summary>hoverBounce changed, by a setter or by a reload.</summary> */
+    void hoverBounceChanged();
+    /** <summary>clockStyle changed, by a setter or by a reload.</summary> */
+    void clockStyleChanged();
+    /** <summary>clockDate changed, by a setter or by a reload.</summary> */
+    void clockDateChanged();
+    /** <summary>showDesktopButton changed, by a setter or by a reload.</summary> */
+    void showDesktopButtonChanged();
+    /** <summary>desktopPlace changed, by a setter or by a reload.</summary> */
+    void desktopPlaceChanged();
+    /** <summary>showTray changed, by a setter or by a reload.</summary> */
+    void showTrayChanged();
+    /** <summary>trayPlace changed, by a setter or by a reload.</summary> */
+    void trayPlaceChanged();
+    /** <summary>showNotifications changed, by a setter or by a reload.</summary> */
+    void showNotificationsChanged();
+    /** <summary>notificationsPlace changed, by a setter or by a reload.</summary> */
+    void notificationsPlaceChanged();
     void swingLeanChanged();
     void swingPeriodChanged();
     void swingDampingChanged();
@@ -508,6 +629,26 @@ private:
     bool m_showClock = false;
     /** <summary>The clock's end of the dock, "left" or "right".</summary> */
     QString m_clockPlace = QStringLiteral("right");
+    /** <summary>See the hoverGlow property.</summary> */
+    bool m_hoverGlow = false;
+    /** <summary>See the hoverBounce property.</summary> */
+    bool m_hoverBounce = false;
+    /** <summary>See the clockStyle property.</summary> */
+    QString m_clockStyle = QStringLiteral("analogue");
+    /** <summary>See the clockDate property.</summary> */
+    bool m_clockDate = true;
+    /** <summary>See the showDesktopButton property.</summary> */
+    bool m_showDesktopButton = false;
+    /** <summary>See the desktopPlace property.</summary> */
+    QString m_desktopPlace = QStringLiteral("right");
+    /** <summary>See the showTray property.</summary> */
+    bool m_showTray = false;
+    /** <summary>See the trayPlace property.</summary> */
+    QString m_trayPlace = QStringLiteral("right");
+    /** <summary>See the showNotifications property.</summary> */
+    bool m_showNotifications = false;
+    /** <summary>See the notificationsPlace property.</summary> */
+    QString m_notificationsPlace = QStringLiteral("right");
     qreal m_swingLean = defaultSwingLean;
     qreal m_swingPeriod = defaultSwingPeriod;
     qreal m_swingDamping = defaultSwingDamping;

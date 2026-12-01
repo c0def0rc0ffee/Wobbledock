@@ -20,17 +20,41 @@
  * box that switches the effect, and the sliders that only matter while it
  * is on grey out with it.
  *
+ * Since 3.3.0 the settings are in five sections, Placement, Appearance,
+ * Effects, Docklets and About, chosen from a list down the left with a
+ * picture and a name for each, so that none is a long scroll. The list is
+ * one stop for the Tab key and the up and down arrows move through it; a
+ * screen reader hears it as page tabs. Add a dock is at its foot. Beside
+ * it, and so always in view, are the line saying changes are saved at once
+ * and, once there is more than one dock, the dock chooser with Remove,
+ * since it then says whose settings these are; it is a named group, though
+ * not a group box, to save room. With one dock it is hidden and the list
+ * takes the keyboard when the window opens. Below the section showing,
+ * also always in view, are Defaults, with a line saying what it puts back,
+ * Open settings file and Close. The section's name stands above it as a
+ * heading.
+ * Control and Page Down or Page Up move between the sections from
+ * anywhere, as do Control and Tab, and the keyboard goes to the list. Each
+ * section's page is a pane named after it. The paragraph saying each dock
+ * has its own settings moved to About to make the room, and is also the
+ * dock chooser's description, a decision taken after the accessibility
+ * review of 1st December 2026.
+ *
  * The window must not be given the dock as its parent window: the dock is a
  * layer shell surface, which an ordinary window cannot be attached to.
  *
- * Since there can be several docks, the window is for one of them and says
- * which. Its first part, "Docks", has a box for choosing another dock and a
- * button that shows that dock's own settings in place of these, and buttons
- * to add a dock and to remove this one; those three are asked for by signal
- * and carried out by whoever owns the docks. Running applications are a box
- * of three choices, and which side icons swing from a box of five. Where the
- * dock sits along its edge is a slider under "Where the dock sits". A clock
- * is a tick box under "Appearance", with a box for which end it sits at.
+ * Since there can be several docks, the window is for one of them at a time
+ * and says which. There is one window for all of them (since 3.3.0):
+ * choosing another dock in the box moves it to that dock's settings in
+ * place. Adding a dock, removing this one and moving to another are asked
+ * for by signal and carried out by whoever owns the docks. Running
+ * applications are a box of three choices, and which side icons swing from
+ * a box of five. Where the dock sits along its edge is a slider under
+ * "Where the dock sits". A clock is a tick box under "Docklets", with a box
+ * for which end it sits at and a box for how it is drawn, beside the other
+ * docklets: the show desktop button, the system tray and the notifications
+ * bell, each with a box for its end. The glow and the hop are under "Under
+ * the pointer".
  * </remarks>
  */
 import QtQuick
@@ -58,8 +82,13 @@ ApplicationWindow {
     signal addDockRequested
     /** <summary>The user chose "Remove this dock". Whoever owns the docks takes this window's dock out of use.</summary> */
     signal removeDockRequested
+    /** <summary>Whether the controls beside the list have been made once already. The first making takes the keyboard; later ones only if it was there.</summary> */
+    property bool builtOnce: false
+    /** <summary>Whether the keyboard was among the controls beside the list when they were last made afresh, so the new chooser should take it.</summary> */
+    property bool focusWasBeside: false
+
     /**
-     * <summary>The user chose another dock in the box. Whoever owns the docks shows that dock's settings in place of these.</summary>
+     * <summary>The user chose another dock in the box. Whoever owns the docks moves this window to that dock's settings, which makes the controls afresh.</summary>
      * <param name="index">The chosen dock's place in the store's list, from 0.</param>
      */
     signal otherDockRequested(int index)
@@ -76,16 +105,53 @@ ApplicationWindow {
     property bool animationsOff: false
     /** <summary>Whether the swing's sliders are of any use just now.</summary> */
     readonly property bool swingUsable: settings.swing && !animationsOff
-    /** <summary>The item holding everything the window shows, for the test option that saves a picture of it.</summary> */
-    readonly property Item pictureTarget: scroll
+    /** <summary>The item holding everything the window shows, its background included, for the test option that saves a picture of it.</summary> */
+    readonly property Item pictureTarget: main
+    /** <summary>Which tab shows, from 0: Placement, Appearance, Effects, Docklets, About. The test option that saves pictures steps through them.</summary> */
+    property alias currentTab: tabs.currentIndex
+    /** <summary>How many tabs there are.</summary> */
+    readonly property int tabCount: tabs.count
+
+    /**
+     * <summary>A box for which end of the dock a docklet sits at.</summary>
+     * <remarks>
+     * Shows the setting's value and says when a choice is made; the owner
+     * stores it. Follows the value when it changes from elsewhere, since a
+     * box stops following its binding once a choice has been made in it.
+     * The words follow the dock's edge: left and right, or on a side edge
+     * top and bottom.
+     * </remarks>
+     */
+    component PlaceBox: ComboBox {
+        /** <summary>The setting's value now: "right" or "left".</summary> */
+        property string place: "right"
+        /** <summary>Whether the dock is on a side edge, which changes the words.</summary> */
+        property bool turned: false
+        /** <summary>The two choices, in the order shown, by the names the settings use.</summary> */
+        readonly property var choices: ["right", "left"]
+        /** <summary>A choice was made in the box.</summary> <param name="value">"right" or "left".</param> */
+        signal chosen(string value)
+
+        model: turned ? [qsTr("The bottom end"), qsTr("The top end")] : [qsTr("The right end"), qsTr("The left end")]
+        currentIndex: Math.max(0, choices.indexOf(place))
+        /** <summary>A new list of words puts the box back on its first entry: it is set right again.</summary> */
+        onModelChanged: currentIndex = Math.max(0, choices.indexOf(place))
+        /** <summary>Follows a change made elsewhere.</summary> */
+        onPlaceChanged: currentIndex = Math.max(0, choices.indexOf(place))
+        /** <summary>Passes the choice on.</summary> */
+        onActivated: index => chosen(choices[index])
+        // A greyed out box is passed over by Tab, so its reason travels with it.
+        Accessible.description: enabled ? "" : qsTr("Tick the box above to choose where it sits.")
+    }
 
     // Says which dock it is for once there is more than one.
     title: store.docks.length > 1 ? qsTr("Wobbledock Settings, dock %1").arg(settings.number) : qsTr("Wobbledock Settings")
-    width: 560
-    // As tall as its contents need, up to 900 pixels; beyond that, and on any
-    // screen too short for it, the contents scroll.
-    height: Math.min(page.implicitHeight + 2 * page.anchors.margins, 900)
-    minimumWidth: 420
+    width: 860
+    // One height for every tab, so the window does not jump as tabs are
+    // changed: 900 pixels, or less on a screen with less room, when a
+    // tab's contents scroll. Wide enough that the docklets go two to a row.
+    height: Math.min(900, Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 60 : 900)
+    minimumWidth: 700
     minimumHeight: 320
     visible: true
 
@@ -123,23 +189,23 @@ ApplicationWindow {
      * A scrolling area does not do this by itself, so without it the Tab key
      * could move the focus to a control that is off the bottom of a short
      * window, where the user cannot see what they are about to change.
-     * Does nothing for an item that is not on the page.
+     * Does nothing for an item that is not on one of the tabs.
      * </remarks>
      */
     function reveal(item) {
-        const flick = scroll.contentItem;
-        if (!item || !flick)
+        if (!item)
             return;
-        let onPage = false;
+        let view = null;
         for (let p = item.parent; p; p = p.parent) {
-            if (p === page) {
-                onPage = true;
+            if (p.objectName === "settingsPage") {
+                view = p;
                 break;
             }
         }
-        if (!onPage)
+        const flick = view ? view.contentItem : null;
+        if (!flick || !flick.contentItem)
             return;
-        const top = item.mapToItem(page, 0, 0).y + page.y - 8;
+        const top = item.mapToItem(flick.contentItem, 0, 0).y - 8;
         const bottom = top + item.height + 16;
         if (top < flick.contentY)
             flick.contentY = Math.max(0, top);
@@ -148,6 +214,16 @@ ApplicationWindow {
     }
 
     onActiveFocusItemChanged: reveal(activeFocusItem)
+
+    /**
+     * <summary>Shows a section and puts the keyboard on the list of sections.</summary>
+     * <param name="index">The tab, from 0.</param>
+     * <remarks>Used by the tab shortcuts. Without moving the keyboard, a control on the tab being hidden would lose it to nothing, and a screen reader would not say which tab is now showing.</remarks>
+     */
+    function showTab(index) {
+        tabs.currentIndex = index;
+        tabs.forceActiveFocus();
+    }
 
     /**
      * <summary>About how many swings can be seen after one push, with the present settings.</summary>
@@ -180,19 +256,215 @@ ApplicationWindow {
         sequences: [StandardKey.Cancel, StandardKey.Close]
         onActivated: win.close()
     }
+    /** <summary>Control and Page Down, or Control and Tab, goes to the next tab, round to the first.</summary> */
+    Shortcut {
+        sequences: [StandardKey.NextChild, "Ctrl+PgDown"]
+        onActivated: win.showTab((tabs.currentIndex + 1) % tabs.count)
+    }
+    /** <summary>Control and Page Up, or Control, Shift and Tab, goes to the tab before, round to the last.</summary> */
+    Shortcut {
+        sequences: [StandardKey.PreviousChild, "Ctrl+PgUp"]
+        onActivated: win.showTab((tabs.currentIndex + tabs.count - 1) % tabs.count)
+    }
 
-    ScrollView {
-        id: scroll
+    // Everything the window shows: the list of sections down the left, and
+    // beside it what applies to every section at the top, the section
+    // showing, and the buttons that act on the whole dock at the foot.
+    RowLayout {
+        id: main
         anchors.fill: parent
-        contentWidth: availableWidth
+        spacing: 0
+
+        // The list of sections, on a panel of its own down the left. A pane,
+        // so the style draws it in the theme's own colours, light or dark.
+        Pane {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 200
+            padding: 0
+
+            // The panel's edge: a thin line in the theme's own colour.
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 1
+                color: win.palette.mid
+            }
+
+            /**
+             * <summary>The sections, each with a picture and a name. Choosing one shows its settings beside the list.</summary>
+             * <remarks>
+             * One stop for the Tab key; the up and down arrows then move
+             * between the sections, and the section follows at once. For a
+             * screen reader it is a list of page tabs, each saying whether
+             * it is the one showing. The pictures are the desktop's own,
+             * from its icon theme.
+             * </remarks>
+             */
+            ListView {
+                id: tabs
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: addDockButton.top
+                anchors.margins: 10
+                spacing: 4
+                interactive: false
+                activeFocusOnTab: true
+                keyNavigationEnabled: true
+                highlightMoveDuration: 0
+                Accessible.role: Accessible.PageTabList
+                Accessible.name: qsTr("Sections")
+                Accessible.description: qsTr("Up and down arrows move between the sections. Control and Page Down or Page Up do too, from anywhere in the window.")
+                model: [{
+                        "name": qsTr("Placement"),
+                        "icon": "preferences-desktop-display"
+                    }, {
+                        "name": qsTr("Appearance"),
+                        "icon": "preferences-desktop-theme"
+                    }, {
+                        "name": qsTr("Effects"),
+                        "icon": "preferences-desktop-effects"
+                    }, {
+                        "name": qsTr("Docklets"),
+                        "icon": "applications-utilities"
+                    }, {
+                        "name": qsTr("About"),
+                        "icon": "help-about"
+                    }]
+
+                // One section: its picture and its name, marked when it is
+                // the one showing, and outlined when the list has the keyboard.
+                delegate: ItemDelegate {
+                    required property int index
+                    required property var modelData
+
+                    /** <summary>Whether this is the section showing.</summary> */
+                    readonly property bool current: ListView.isCurrentItem
+                    /** <summary>The theme's text colour, from which the marks below are drawn.</summary> */
+                    readonly property color ink: palette.windowText
+
+                    width: ListView.view.width
+                    // Grows with the text size, never below 44 pixels.
+                    height: Math.max(44, implicitHeight)
+                    text: modelData.name
+                    icon.name: modelData.icon
+                    icon.width: 28
+                    icon.height: 28
+                    // The section showing is marked by a shade, bold text in
+                    // the ordinary text colour, and a bar at its left edge in
+                    // that colour: not by the theme's highlight, whose white
+                    // text on light blue is too faint to read (accessibility
+                    // review of 1st December 2026).
+                    font.bold: current
+                    leftPadding: 14
+                    // The list takes the keyboard, not each row.
+                    focusPolicy: Qt.NoFocus
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: modelData.name
+                    Accessible.selected: current
+                    // Told to a screen reader as focused while the list has the
+                    // keyboard, so that moving with the arrows is announced.
+                    Accessible.focusable: true
+                    Accessible.focused: current && tabs.activeFocus
+                    /** <summary>Shows this section and puts the keyboard on the list, so a control on the page being hidden does not take the keyboard with it.</summary> */
+                    onClicked: win.showTab(index)
+
+                    background: Rectangle {
+                        radius: 6
+                        color: Qt.rgba(parent.ink.r, parent.ink.g, parent.ink.b, parent.current ? 0.12 : parent.hovered ? 0.06 : 0)
+
+                        // The bar at the left edge of the section showing.
+                        Rectangle {
+                            visible: parent.parent.current
+                            x: 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 4
+                            height: parent.height - 16
+                            radius: 2
+                            color: parent.parent.ink
+                        }
+                    }
+
+                    // The keyboard's place: an outline in the text colour round
+                    // the section showing, while the list has the keyboard.
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: tabs.activeFocus && parent.current
+                        color: "transparent"
+                        border.width: 2
+                        border.color: parent.ink
+                        radius: 6
+                    }
+                }
+            }
+
+            // Says, to a screen reader, which dock's settings are now
+            // showing after a move in place. Outside the controls that are
+            // made afresh, so it is there to speak. Takes no room.
+            Label {
+                id: switchNote
+                width: 0
+                height: 0
+                clip: true
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+            }
+
+            // Asks whoever owns the docks for one more. At the foot of the
+            // list so it is in reach whether or not the dock chooser shows.
+            // After the list in the file, so the keyboard and a screen
+            // reader meet it after the list, as it is seen.
+            Button {
+                id: addDockButton
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 10
+                text: qsTr("Add a dock")
+                icon.name: "list-add"
+                enabled: win.store.writable
+                Accessible.description: qsTr("Adds a dock and shows its settings in this window. A dock removed earlier comes back as it was; otherwise a new, empty dock appears on an edge without one. Each dock has its own settings and its own pinned applications.")
+                onClicked: win.addDockRequested()
+            }
+
+        }
+
+        // Beside the list: the line about saving, the dock chooser, the
+        // section showing, and the buttons. On a pane, as the list is, so
+        // the style draws the whole window in the theme's own colours.
+        Pane {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            padding: 18
+
+            // Everything beside the list, made afresh for each dock (see
+            // bodyComponent).
+            Loader {
+                id: body
+                anchors.fill: parent
+                sourceComponent: bodyComponent
+            }
+        }
+    }
+
+    /**
+     * <summary>Everything beside the list of sections: the line about saving, the dock chooser, the section showing, and the buttons.</summary>
+     * <remarks>
+     * Made afresh whenever the window is moved to another dock's settings,
+     * so that every control starts from that dock's values. Moving the
+     * controls over by their bindings alone would not do: a control that
+     * has been used has let go of its binding (a slider dragged, a box
+     * ticked, a screen edge chosen), and would go on showing the other
+     * dock's value. The list of sections is outside it, so the section
+     * showing stays the same.
+     * </remarks>
+     */
+    Component {
+        id: bodyComponent
 
         ColumnLayout {
-            id: page
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 18
-            spacing: 12
+            spacing: 10
 
             Label {
                 // Said before anything is touched, because the dock may move
@@ -218,12 +490,23 @@ ApplicationWindow {
 
             // Which dock this window is for, the way to another dock's
             // settings, and adding and removing docks.
-            GroupBox {
-                title: qsTr("Docks")
+            // No group box: two rows, so the section starts high in the
+            // window. Still a named group for a screen reader. Shown only
+            // when there is a choice to make: with one dock there is
+            // nothing to choose or remove, so it gives its room to the
+            // section (the owner, 1st December 2026). It also shows when
+            // nothing is being saved, to say why docks cannot change.
+            Item {
+                id: docksBlock
+                visible: win.store.docks.length > 1 || !win.store.writable
                 Layout.fillWidth: true
+                implicitHeight: docksParts.implicitHeight
+                Accessible.role: Accessible.Grouping
+                Accessible.name: qsTr("Docks")
 
                 // The parts of the group, one under another.
                 ColumnLayout {
+                    id: docksParts
                     anchors.fill: parent
                     spacing: 8
 
@@ -238,10 +521,10 @@ ApplicationWindow {
                             wrapMode: Text.WordWrap
                             Layout.maximumWidth: win.width / 3
                         }
-                        // Only chooses. Arrow keys change a closed box's value
-                        // at every press, so acting on the value here would
-                        // swap windows under someone who was only looking at
-                        // what the box holds. The button beside it acts.
+                        // Choosing a dock moves this window to its settings at once, in
+                        // place: only the controls beside the list are made again, so the
+                        // window does not close, move or lose its section. Since 3.3.0;
+                        // before, a button beside the box opened another window.
                         ComboBox {
                             id: dockBox
                             Layout.fillWidth: true
@@ -249,737 +532,1178 @@ ApplicationWindow {
                             // When nothing is being saved, the warning at the
                             // top of the window travels with the control the
                             // keyboard starts on, so that it is heard.
-                            Accessible.description: (win.store.writable ? "" : savingNote.text + " ") + qsTr("Choose another dock here, then use the button beside this box to show its settings.")
-                            /** <summary>The first control takes the keyboard when the window opens, so Tab starts from the top and the dock the window is for is what gets read.</summary> */
-                            Component.onCompleted: forceActiveFocus()
+                            Accessible.description: (win.store.writable ? "" : savingNote.text + " ") + qsTr("Choose a dock from the list, or move to it with the arrow keys and press Enter, to show its settings in this window. Each dock has its own settings and its own pinned applications.")
+                            /**
+                             * <summary>Takes the keyboard when the window opens, so Tab starts from the top and the dock the window is for is what gets read; with one dock, when this is hidden, the list of sections takes it instead.</summary>
+                             * <remarks>When the controls are made afresh for another dock, it takes the keyboard only if the keyboard was among the old ones; after Add a dock, for one, the keyboard stays on that button (accessibility review of 1st December 2026).</remarks>
+                             */
+                            Component.onCompleted: {
+                                const first = !win.builtOnce;
+                                win.builtOnce = true;
+                                if (!first && !win.focusWasBeside)
+                                    return;
+                                if (docksBlock.visible)
+                                    forceActiveFocus();
+                                else
+                                    tabs.forceActiveFocus();
+                            }
                             model: win.store.docks.map(d => qsTr("Dock %1").arg(d.number))
                             currentIndex: win.dockIndex
-                        }
-                        // Shows the chosen dock's own settings in place of
-                        // these; nothing in this window is pointed elsewhere.
-                        Button {
-                            text: qsTr("Show that dock's settings")
-                            enabled: dockBox.currentIndex >= 0 && dockBox.currentIndex !== win.dockIndex
-                            Accessible.description: qsTr("Closes these settings and opens the settings of the dock chosen in the box.")
-                            onClicked: win.otherDockRequested(dockBox.currentIndex)
+                            /**
+                             * <summary>Moves this window to the dock showing in the box, if it is another.</summary>
+                             * <remarks>
+                             * Only on a deliberate choice: a pick from the open list, or Enter
+                             * on the closed box. The arrow keys on a closed box change its
+                             * value at every press, and moving there must not swap the
+                             * settings under someone who is only looking (accessibility
+                             * review of 1st December 2026). A box left without a choice goes
+                             * back to the dock showing.
+                             * </remarks>
+                             */
+                            function choose() {
+                                if (currentIndex >= 0 && currentIndex !== win.dockIndex)
+                                    win.otherDockRequested(currentIndex);
+                            }
+                            /** <summary>A pick from the open list is a choice.</summary> */
+                            onActivated: {
+                                if (popup.visible)
+                                    choose();
+                            }
+                            Keys.onReturnPressed: choose()
+                            Keys.onEnterPressed: choose()
+                            /** <summary>Left without a choice: back to the dock showing.</summary> */
+                            onActiveFocusChanged: {
+                                if (!activeFocus && !popup.visible)
+                                    currentIndex = win.dockIndex;
+                            }
                         }
                     }
 
-                    // Adding and removing.
+                    // Said while the box shows a dock other than the one
+                    // whose settings these are, so the way to go there is
+                    // in plain view.
+                    Label {
+                        visible: dockBox.currentIndex >= 0 && dockBox.currentIndex !== win.dockIndex
+                        text: qsTr("Press Enter to show the settings of the dock chosen above.")
+                        wrapMode: Text.WordWrap
+                        Accessible.ignored: true
+                        Layout.fillWidth: true
+                    }
+
+                    // Removing. Adding is at the foot of the list of
+                    // sections, where it is always in reach.
                     RowLayout {
                         spacing: 12
                         Layout.fillWidth: true
 
-                        // Asks whoever owns the docks for one more.
-                        Button {
-                            text: qsTr("Add a dock")
-                            enabled: win.store.writable
-                            Accessible.description: qsTr("Adds a dock, closes these settings and opens the new dock's. A dock removed earlier comes back as it was; otherwise a new, empty dock appears on an edge without one.")
-                            onClicked: win.addDockRequested()
-                        }
                         // Asks for this window's dock to be taken out of use.
                         Button {
                             text: qsTr("Remove this dock")
                             enabled: win.store.writable && win.store.docks.length > 1
-                            Accessible.description: qsTr("Takes this dock away and closes these settings. Its settings and pinned applications are kept, and adding a dock later brings it back as it was.")
+                            Accessible.description: qsTr("Takes this dock away and shows the first dock's settings in this window. Its settings and pinned applications are kept, and adding a dock later brings it back as it was.")
                             onClicked: win.removeDockRequested()
                         }
                     }
 
-                    // Why the dock cannot be removed, when it cannot. A
-                    // greyed out button is passed over by the Tab key, so the
-                    // reason has to be somewhere the keyboard can reach.
-                    Label {
-                        visible: win.store.writable && win.store.docks.length <= 1
-                        text: qsTr("This is the only dock, so it cannot be removed.")
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-                    // Why neither button can be used, when nothing is being
-                    // saved: a dock added or removed would not last.
+                    // Why neither Add a dock nor Remove this dock can be
+                    // used, when nothing is being saved: a dock added or
+                    // removed would not last.
                     Label {
                         visible: !win.store.writable
                         text: qsTr("Docks cannot be added or removed while nothing is being saved.")
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
-
-                    // In plain view, not in a tooltip, so it is there for
-                    // someone using the keyboard as well. Read by a screen
-                    // reader too: that each dock has its own settings is said
-                    // nowhere else.
-                    Label {
-                        text: qsTr("Each dock has its own settings and its own pinned applications. Removing a dock keeps them; adding a dock brings back the one removed, or makes a new empty one if there is none.")
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
                 }
             }
 
-            GroupBox {
-                title: qsTr("Where the dock sits")
-                Layout.fillWidth: true
-
-                GridLayout {
-                    anchors.fill: parent
-                    columns: 2
-                    columnSpacing: 12
-                    rowSpacing: 8
-
-                    Label {
-                        text: qsTr("Screen:")
-                        wrapMode: Text.WordWrap
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    ComboBox {
-                        id: screenBox
-                        Layout.fillWidth: true
-                        Accessible.name: qsTr("Screen")
-                        textRole: "label"
-                        valueRole: "name"
-                        model: win.screenChoices()
-                        // Set again whenever the choices or the setting change,
-                        // because a new model resets the box to its first entry.
-                        onModelChanged: currentIndex = Math.max(0, indexOfValue(win.settings.screen))
-                        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(win.settings.screen))
-                        onActivated: win.settings.screen = currentValue
-                    }
-
-                    Label {
-                        text: qsTr("Screen edge:")
-                        wrapMode: Text.WordWrap
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    GridLayout {
-                        columns: 2
-                        columnSpacing: 16
-                        rowSpacing: 4
-                        // Announced as a group, so the four edges are not read
-                        // out with nothing to say what they are. Two to a row,
-                        // so that all four fit a narrow window and large
-                        // text. Called
-                        // the screen edge, not the position, which is what the
-                        // slider below sets.
-                        Accessible.role: Accessible.Grouping
-                        Accessible.name: qsTr("Screen edge")
-
-                        ButtonGroup {
-                            id: edgeGroup
-                        }
-                        RadioButton {
-                            text: qsTr("Bottom")
-                            ButtonGroup.group: edgeGroup
-                            checked: win.settings.edge === "bottom"
-                            onToggled: if (checked)
-                                win.settings.edge = "bottom"
-                        }
-                        RadioButton {
-                            text: qsTr("Top")
-                            ButtonGroup.group: edgeGroup
-                            checked: win.settings.edge === "top"
-                            onToggled: if (checked)
-                                win.settings.edge = "top"
-                        }
-                        // A dock on a side edge runs down the screen from the top.
-                        RadioButton {
-                            text: qsTr("Left")
-                            ButtonGroup.group: edgeGroup
-                            checked: win.settings.edge === "left"
-                            /** <summary>Puts this dock on the left edge.</summary> */
-                            onToggled: if (checked)
-                                win.settings.edge = "left"
-                        }
-                        // The same, on the right edge.
-                        RadioButton {
-                            text: qsTr("Right")
-                            ButtonGroup.group: edgeGroup
-                            checked: win.settings.edge === "right"
-                            /** <summary>Puts this dock on the right edge.</summary> */
-                            onToggled: if (checked)
-                                win.settings.edge = "right"
-                        }
-                    }
-
-                    // Says what the slider beside it sets.
-                    Label {
-                        text: qsTr("Along the edge:")
-                        wrapMode: Text.WordWrap
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    // The slider and, beside it, where it stands in words.
-                    RowLayout {
-                        spacing: 12
-                        Layout.fillWidth: true
-
-                        // Where the dock sits along its edge. Steps of 2, so
-                        // the arrow keys cross the range in 50 presses and the
-                        // middle and both ends can be reached exactly.
-                        Slider {
-                            id: positionSlider
-                            Layout.fillWidth: true
-                            Accessible.name: qsTr("Along the edge, in per cent")
-                            Accessible.description: (edgeWords.turned ? qsTr("Where the dock sits along its screen edge. 0 is the top end, 50 is the middle, 100 is the bottom end.") : qsTr("Where the dock sits along its screen edge. 0 is the left end, 50 is the middle, 100 is the right end.")) + " " + qsTr("The dock moves as you adjust this. At the ends it stops short of the corner by the room its icons need to grow, and a dock too long to move stays in the middle. Two docks on one edge can be set apart with this.")
-                            from: 0
-                            to: 100
-                            stepSize: 2
-                            snapMode: Slider.SnapAlways
-                            value: win.settings.position
-                            onMoved: win.settings.position = value
-                        }
-                        // In plain view for someone using the pointer; a
-                        // screen reader has the slider's own value.
-                        Label {
-                            text: win.settings.position === 0 ? (edgeWords.turned ? qsTr("Top end") : qsTr("Left end")) : win.settings.position === 50 ? qsTr("Middle") : win.settings.position === 100 ? (edgeWords.turned ? qsTr("Bottom end") : qsTr("Right end")) : qsTr("%1 per cent").arg(Math.round(win.settings.position))
-                            Accessible.ignored: true
-                            Layout.minimumWidth: 110
-                        }
-                    }
-                }
+            // The name of the section showing, as a heading above it.
+            Label {
+                text: tabs.model[tabs.currentIndex].name
+                font.bold: true
+                font.pointSize: Application.font.pointSize * 1.4
+                Accessible.role: Accessible.Heading
+                Layout.topMargin: 4
             }
 
-            GroupBox {
-                title: qsTr("With windows")
+            // The section showing. Only it is in the Tab key's round, since the
+            // others are hidden.
+            StackLayout {
+                id: pages
+                currentIndex: tabs.currentIndex
                 Layout.fillWidth: true
+                Layout.fillHeight: true
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 6
-
-                    // One group for all three, so they are announced as one
-                    // of three and the arrow keys move between them.
-                    ButtonGroup {
-                        id: modeGroup
-                    }
-
-                    // One button and one line of explanation for each way of
-                    // sitting with windows.
-                    Repeater {
-                        model: [{
-                                "value": "reserve",
-                                "title": qsTr("Keep its own space"),
-                                "detail": qsTr("Windows resize to leave room. The dock is always visible.")
-                            }, {
-                                "value": "front",
-                                "title": qsTr("Stay in front"),
-                                "detail": qsTr("Windows use the whole screen. The dock is always visible, drawn over them.")
-                            }, {
-                                "value": "autohide",
-                                "title": qsTr("Hide when not in use"),
-                                "detail": qsTr("Windows use the whole screen. The dock slides away, and comes back when the pointer rests on that edge.")
-                            }]
-
-                        ColumnLayout {
-                            id: modeRow
-                            /** <summary>One way of sitting with windows: its settings value, its title and its line of explanation.</summary> */
-                            required property var modelData
-                            spacing: 0
-                            Layout.fillWidth: true
-
-                            RadioButton {
-                                text: modeRow.modelData.title
-                                ButtonGroup.group: modeGroup
-                                Accessible.description: modeRow.modelData.detail
-                                checked: win.settings.mode === modeRow.modelData.value
-                                onToggled: if (checked)
-                                    win.settings.mode = modeRow.modelData.value
-                            }
-                            Label {
-                                text: modeRow.modelData.detail
-                                wrapMode: Text.WordWrap
-                                // Already given to a screen reader as the
-                                // button's description; without this it
-                                // would be spoken twice.
-                                Accessible.ignored: true
-                                Layout.fillWidth: true
-                                Layout.leftMargin: 30
-                            }
-                        }
-                    }
-
-                    // Which running applications that are not pinned get an
-                    // icon. A pinned one that is running always keeps its icon
-                    // and its mark.
-                    RowLayout {
-                        spacing: 12
-                        Layout.topMargin: 6
-                        Layout.fillWidth: true
-
-                        // Says what the box beside it chooses.
-                        Label {
-                            text: qsTr("Running applications that are not pinned:")
-                            wrapMode: Text.WordWrap
-                            Layout.maximumWidth: win.width / 2
-                        }
-                        ComboBox {
-                            id: runningBox
-                            /** <summary>The three choices, in the order shown, by the names the settings use.</summary> */
-                            readonly property var choices: ["all", "screen", "none"]
-
-                            Layout.fillWidth: true
-                            Accessible.name: qsTr("Running applications that are not pinned")
-                            Accessible.description: qsTr("Show all of them, only those on this dock's screen, or none. With none, an application can only be pinned by dragging it onto the dock.")
-                            model: [qsTr("Show all"), qsTr("Show those on this screen"), qsTr("Show none")]
-                            currentIndex: Math.max(0, choices.indexOf(win.settings.running))
-                            onActivated: index => win.settings.running = choices[index]
-                        }
-                    }
-                    // In plain view, not in a tooltip, so it is there for
-                    // someone using the keyboard as well.
-                    Label {
-                        text: qsTr("With none, an application can only be pinned by dragging it onto the dock.")
-                        wrapMode: Text.WordWrap
-                        // Already given to a screen reader as the box's
-                        // description; without this it would be spoken twice.
-                        Accessible.ignored: true
-                        Layout.fillWidth: true
-                    }
-                }
-            }
-
-            GroupBox {
-                title: qsTr("Appearance")
-                Layout.fillWidth: true
-
-                GridLayout {
-                    anchors.fill: parent
-                    columns: 3
-                    columnSpacing: 12
-                    rowSpacing: 8
-
-                    // The button at the left end of the dock that opens the
-                    // menu of applications.
-                    CheckBox {
-                        id: startBox
-                        text: qsTr("Show the start button")
-                        Accessible.description: edgeWords.turned ? qsTr("A button at the top end of the dock that opens the menu of applications.") : qsTr("A button at the left end of the dock that opens the menu of applications.")
-                        Layout.columnSpan: 3
-                        checked: win.settings.showStartButton
-                        onToggled: win.settings.showStartButton = checked
-                    }
-
-                    // A clock on the dock: a round face with an hour hand
-                    // and a minute hand.
-                    CheckBox {
-                        id: clockBox
-                        text: qsTr("Show a clock")
-                        Accessible.description: qsTr("A clock face with an hour hand and a minute hand, at one end of the dock.")
-                        Layout.columnSpan: 3
-                        checked: win.settings.showClock
-                        /** <summary>Switches this dock's clock on or off.</summary> */
-                        onToggled: win.settings.showClock = checked
-                    }
-
-                    // Says what the box beside it chooses.
-                    Label {
-                        text: qsTr("Clock at:")
-                        wrapMode: Text.WordWrap
-                        enabled: win.settings.showClock
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    // Which end of the dock the clock sits at. The choice is
-                    // kept while the clock is off.
-                    ComboBox {
-                        id: clockPlaceBox
-                        /** <summary>The two choices, in the order shown, by the names the settings use.</summary> */
-                        readonly property var choices: ["right", "left"]
-
-                        Layout.fillWidth: true
-                        Layout.columnSpan: 2
-                        enabled: win.settings.showClock
-                        Accessible.name: qsTr("Clock at")
-                        Accessible.description: win.settings.showClock ? (edgeWords.turned ? qsTr("Which end of the dock the clock sits at. At the top end it comes after the start button.") : qsTr("Which end of the dock the clock sits at. At the left end it comes after the start button.")) : qsTr("Which end of the dock the clock sits at. Tick Show a clock to use this.")
-                        model: edgeWords.turned ? [qsTr("The bottom end"), qsTr("The top end, after the start button")] : [qsTr("The right end"), qsTr("The left end, after the start button")]
-                        currentIndex: Math.max(0, choices.indexOf(win.settings.clockPlace))
-                        /** <summary>The words change when the dock moves between a side edge and the bottom or top, and a new list puts the box back on its first entry: it is set right again.</summary> */
-                        onModelChanged: currentIndex = Math.max(0, choices.indexOf(win.settings.clockPlace))
-                        /** <summary>Moves this dock's clock to the chosen end.</summary> */
-                        onActivated: index => win.settings.clockPlace = choices[index]
-                    }
-                    // Why the box above cannot be used, in plain view: a
-                    // greyed out control is passed over by the Tab key.
-                    Label {
-                        visible: !win.settings.showClock
-                        text: qsTr("Tick \"Show a clock\" to choose where it sits.")
-                        wrapMode: Text.WordWrap
-                        Layout.columnSpan: 3
-                        Layout.fillWidth: true
-                    }
-
-                    Label {
-                        text: qsTr("Background:")
-                        wrapMode: Text.WordWrap
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    // How solid the strip behind the icons is. The icons
-                    // themselves are not affected. Steps of 2, so the arrow
-                    // keys cross the range in 50 presses and the default of
-                    // 72 can still be reached.
-                    Slider {
-                        id: opacitySlider
-                        Layout.fillWidth: true
-                        Accessible.name: qsTr("Background opacity, in per cent")
-                        Accessible.description: qsTr("0 is clear, 100 is solid. The icons are not affected.")
-                        from: 0
-                        to: 100
-                        stepSize: 2
-                        snapMode: Slider.SnapAlways
-                        value: win.settings.backgroundOpacity
-                        onMoved: win.settings.backgroundOpacity = value
-                    }
-                    Label {
-                        text: qsTr("%1 per cent").arg(Math.round(win.settings.backgroundOpacity))
-                        Accessible.ignored: true
-                        Layout.minimumWidth: 110
-                    }
-                }
-            }
-
-            GroupBox {
-                title: qsTr("Zoom")
-                Layout.fillWidth: true
-
-                GridLayout {
-                    anchors.fill: parent
-                    columns: 3
-                    columnSpacing: 12
-                    rowSpacing: 8
-
-                    CheckBox {
-                        id: zoomBox
-                        text: qsTr("Zoom icons under the pointer")
-                        Layout.columnSpan: 3
-                        checked: win.settings.zoom
-                        onToggled: win.settings.zoom = checked
-                    }
-
-                    Label {
-                        text: qsTr("Icon size:")
-                        wrapMode: Text.WordWrap
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    Slider {
-                        id: baseSlider
-                        Layout.fillWidth: true
-                        Accessible.name: qsTr("Icon size in pixels")
-                        from: win.settings.baseMinimum
-                        to: win.settings.baseMaximum
-                        stepSize: 1
-                        snapMode: Slider.SnapAlways
-                        value: win.settings.baseSize
-                        onMoved: win.settings.baseSize = value
-                    }
-                    Label {
-                        text: qsTr("%1 pixels").arg(Math.round(win.settings.baseSize))
-                        // The slider gives its own value to a screen reader.
-                        Accessible.ignored: true
-                        Layout.minimumWidth: 110
-                    }
-
-                    Label {
-                        text: qsTr("Size under the pointer:")
-                        wrapMode: Text.WordWrap
-                        enabled: win.settings.zoom
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    Slider {
-                        id: maxSlider
-                        Layout.fillWidth: true
-                        // Greyed out, value kept, while the zoom is off.
-                        enabled: win.settings.zoom
-                        Accessible.name: qsTr("Size under the pointer in pixels")
-                        // Never below the icon size: the settings refuse it, and
-                        // the slider says so by not going there.
-                        from: win.settings.baseSize
-                        to: win.settings.maxMaximum
-                        stepSize: 1
-                        snapMode: Slider.SnapAlways
-                        value: win.settings.maxSize
-                        onMoved: win.settings.maxSize = value
-                    }
-                    Label {
-                        text: qsTr("%1 pixels").arg(Math.round(win.settings.maxSize))
-                        enabled: win.settings.zoom
-                        Accessible.ignored: true
-                        Layout.minimumWidth: 110
-                    }
-
-                    Label {
-                        text: qsTr("Zoom reaches:")
-                        wrapMode: Text.WordWrap
-                        enabled: win.settings.zoom
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    Slider {
-                        id: spreadSlider
-                        Layout.fillWidth: true
-                        enabled: win.settings.zoom
-                        Accessible.name: qsTr("Zoom reaches, in pixels")
-                        from: win.settings.spreadMinimum
-                        to: win.settings.spreadMaximum
-                        stepSize: 5
-                        snapMode: Slider.SnapAlways
-                        value: win.settings.spread
-                        onMoved: win.settings.spread = value
-                    }
-                    Label {
-                        text: qsTr("%1 pixels").arg(Math.round(win.settings.spread))
-                        enabled: win.settings.zoom
-                        Accessible.ignored: true
-                        Layout.minimumWidth: 110
-                    }
-                }
-            }
-
-            GroupBox {
-                title: qsTr("Swing")
-                Layout.fillWidth: true
-
-                GridLayout {
-                    anchors.fill: parent
-                    columns: 3
-                    columnSpacing: 12
-                    rowSpacing: 8
-
-                    CheckBox {
-                        id: swingBox
-                        text: qsTr("Swing icons as the pointer passes")
-                        Layout.columnSpan: 3
-                        enabled: !win.animationsOff
-                        // A disabled control is skipped by Tab, so the reason
-                        // travels with the control for a screen reader.
-                        Accessible.description: win.animationsOff ? animationsNote.text : ""
-                        checked: win.settings.swing
-                        onToggled: win.settings.swing = checked
-                    }
-
-                    Label {
-                        id: animationsNote
-                        // In plain view, not a tooltip, and only when it applies.
-                        visible: win.animationsOff
-                        text: qsTr("Animations are switched off for the desktop in System Settings, so icons will not swing. Your choice here is kept for when they are switched back on.")
-                        wrapMode: Text.WordWrap
-                        Accessible.ignored: true
-                        Layout.columnSpan: 3
-                        Layout.fillWidth: true
-                    }
-
-                    Label {
-                        text: qsTr("How far it leans:")
-                        wrapMode: Text.WordWrap
-                        enabled: win.swingUsable
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    Slider {
-                        id: leanSlider
-                        Layout.fillWidth: true
-                        enabled: win.swingUsable
-                        Accessible.name: qsTr("How far it leans, in degrees")
-                        from: win.settings.swingLeanMinimum
-                        to: win.settings.swingLeanMaximum
-                        stepSize: 1
-                        snapMode: Slider.SnapAlways
-                        value: win.settings.swingLean
-                        onMoved: win.settings.swingLean = value
-                    }
-                    Label {
-                        text: qsTr("%1 degrees").arg(Math.round(win.settings.swingLean))
-                        enabled: win.swingUsable
-                        Accessible.ignored: true
-                        Layout.minimumWidth: 110
-                    }
-
-                    Label {
-                        text: qsTr("One swing takes:")
-                        wrapMode: Text.WordWrap
-                        enabled: win.swingUsable
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    Slider {
-                        id: periodSlider
-                        Layout.fillWidth: true
-                        enabled: win.swingUsable
-                        // The slider works in milliseconds; what is shown and
-                        // spoken is seconds, so the two never disagree.
-                        Accessible.name: qsTr("One swing takes")
-                        Accessible.description: periodLabel.text
-                        from: win.settings.swingPeriodMinimum
-                        to: win.settings.swingPeriodMaximum
-                        stepSize: 50
-                        snapMode: Slider.SnapAlways
-                        value: win.settings.swingPeriod
-                        onMoved: win.settings.swingPeriod = value
-                    }
-                    Label {
-                        id: periodLabel
-                        text: qsTr("%1 seconds").arg((win.settings.swingPeriod / 1000).toFixed(2))
-                        enabled: win.swingUsable
-                        Accessible.ignored: true
-                        Layout.minimumWidth: 110
-                    }
-
-                    Label {
-                        text: qsTr("Settles:")
-                        wrapMode: Text.WordWrap
-                        enabled: win.swingUsable
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    Slider {
-                        id: dampingSlider
-                        Layout.fillWidth: true
-                        enabled: win.swingUsable
-                        // The raw number means little to anyone, so a screen
-                        // reader is told what it does instead.
-                        Accessible.name: qsTr("Settles")
-                        Accessible.description: qsTr("Further right settles sooner. Now %1.").arg(settlesLabel.text)
-                        from: win.settings.swingDampingMinimum
-                        to: win.settings.swingDampingMaximum
-                        stepSize: 0.01
-                        snapMode: Slider.SnapAlways
-                        value: win.settings.swingDamping
-                        onMoved: win.settings.swingDamping = value
-                    }
-                    Label {
-                        id: settlesLabel
-                        // Two whole strings, not one with a bracketed plural, so it
-                        // reads properly and can be translated properly.
-                        text: win.visibleSwings() === 1 ? qsTr("after about 1 swing") : qsTr("after about %1 swings").arg(win.visibleSwings())
-                        enabled: win.swingUsable
-                        Accessible.ignored: true
-                        Layout.minimumWidth: 110
-                    }
-
-                    // Says what the box beside it chooses.
-                    Label {
-                        text: qsTr("Icons swing from:")
-                        wrapMode: Text.WordWrap
-                        enabled: win.swingUsable
-                        Layout.maximumWidth: win.width / 3
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    }
-                    // Which side of an icon stays put while it swings. The
-                    // first choice is how every dock swung before this was a
-                    // setting, and follows the dock if it is moved.
-                    ComboBox {
-                        id: swingFromBox
-                        /** <summary>The five choices, in the order shown, by the names the settings use.</summary> */
-                        readonly property var choices: ["edge", "top", "bottom", "left", "right"]
-
-                        Layout.fillWidth: true
-                        Layout.columnSpan: 2
-                        enabled: win.swingUsable
-                        Accessible.name: qsTr("Icons swing from")
-                        Accessible.description: qsTr("The side of an icon that stays put while it swings. The screen edge is the side nearest the edge of the screen the dock is on, and follows the dock if it is moved.") + " " + (edgeWords.turned ? qsTr("On a dock down the side of the screen, swinging from the top or the bottom leans less, most of all with large icons, so that icons stay on the screen.") : qsTr("Swinging from the left or the right leans less, most of all with large icons, so that icons stay on the screen."))
-                        model: [qsTr("The screen edge"), qsTr("The top"), qsTr("The bottom"), qsTr("The left"), qsTr("The right")]
-                        currentIndex: Math.max(0, choices.indexOf(win.settings.swingFrom))
-                        onActivated: index => win.settings.swingFrom = choices[index]
-                    }
-                }
-            }
-
-            CheckBox {
-                text: qsTr("Start when I log in")
-                checked: win.settings.startWithSession
-                onToggled: win.settings.startWithSession = checked
-            }
-
-            GroupBox {
-                title: qsTr("About")
-                Layout.fillWidth: true
-
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: 14
-
-                    /**
-                     * <summary>The application icon, drawn from circles and not loaded from a file.</summary>
-                     * <remarks>
-                     * Drawn to the same formula as data/icons/wobbledock.svg,
-                     * so the window needs no image file and no image plugin
-                     * to show it. The figures below are that file's, in its
-                     * own 256 by 256 units: a black disc 240 across, fourteen
-                     * dots on a circle of radius 80, and a centre dot 72
-                     * across. Change both together; the formula is explained
-                     * in that file.
-                     * </remarks>
-                     */
-                    Item {
-                        id: mark
-                        /** <summary>Edge of the icon, in pixels. Everything inside is a fraction of this.</summary> */
-                        readonly property real edge: 64
-                        /** <summary>One unit of the icon's own 256 by 256 drawing, in pixels.</summary> */
-                        readonly property real unit: edge / 256
-                        implicitWidth: edge
-                        implicitHeight: edge
-                        // Decoration: the name beside it says the same thing.
-                        Accessible.ignored: true
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 240 * mark.unit
-                            height: width
-                            radius: width / 2
-                            color: "#000000"
-                        }
-                        /** <summary>How many dots the ring has. The same number as in the icon file.</summary> */
-                        readonly property int dots: 14
-
-                        /**
-                         * <summary>The ring: dots on a circle, the top one largest, falling away by the curve the dock's zoom uses.</summary>
-                         */
-                        Repeater {
-                            model: mark.dots
-                            Rectangle {
-                                /** <summary>Which dot this is, from 0 at the top, going clockwise.</summary> */
-                                required property int index
-                                /** <summary>Where the dot sits on the ring, in radians: 0 points right, so the top dot is at minus a quarter turn.</summary> */
-                                readonly property real angle: -Math.PI / 2 + 2 * Math.PI * index / mark.dots
-                                /** <summary>How far round from the top the dot is, the short way: 0 at the top, 1 at the bottom.</summary> */
-                                readonly property real fromTop: Math.min(index, mark.dots - index) / (mark.dots / 2)
-                                /** <summary>The dot's radius in pixels: 6.5 units at the bottom, 19 at the top, by the cosine squared of a quarter turn times fromTop.</summary> */
-                                readonly property real dotRadius: (6.5 + 12.5 * Math.pow(Math.cos(Math.PI * fromTop / 2), 2)) * mark.unit
-                                x: mark.edge / 2 + 80 * mark.unit * Math.cos(angle) - dotRadius
-                                y: mark.edge / 2 + 80 * mark.unit * Math.sin(angle) - dotRadius
-                                width: 2 * dotRadius
-                                height: width
-                                radius: dotRadius
-                                color: "#f57c00"
-                            }
-                        }
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 72 * mark.unit
-                            height: width
-                            radius: width / 2
-                            color: "#f57c00"
-                        }
-                    }
+                // The "Placement" tab.
+                ScrollView {
+                    id: placementPage
+                    /** <summary>Marks a tab's scrolling page, for reveal().</summary> */
+                    objectName: "settingsPage"
+                    // Qt has no role for a tab's panel; a named pane is the nearest.
+                    Accessible.role: Accessible.Pane
+                    Accessible.name: qsTr("Placement")
+                    clip: true
+                    contentWidth: availableWidth
 
                     ColumnLayout {
-                        spacing: 2
-                        Layout.fillWidth: true
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: 12
+                        spacing: 12
 
-                        Label {
-                            text: qsTr("Wobbledock")
-                            font.bold: true
+                        GroupBox {
+                            title: qsTr("Where the dock sits")
+                            Layout.fillWidth: true
+
+                            GridLayout {
+                                anchors.fill: parent
+                                columns: 2
+                                columnSpacing: 12
+                                rowSpacing: 8
+
+                                Label {
+                                    text: qsTr("Screen:")
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                ComboBox {
+                                    id: screenBox
+                                    Layout.fillWidth: true
+                                    Accessible.name: qsTr("Screen")
+                                    textRole: "label"
+                                    valueRole: "name"
+                                    model: win.screenChoices()
+                                    // Set again whenever the choices or the setting change,
+                                    // because a new model resets the box to its first entry.
+                                    onModelChanged: currentIndex = Math.max(0, indexOfValue(win.settings.screen))
+                                    Component.onCompleted: currentIndex = Math.max(0, indexOfValue(win.settings.screen))
+                                    onActivated: win.settings.screen = currentValue
+                                }
+
+                                Label {
+                                    text: qsTr("Screen edge:")
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                GridLayout {
+                                    columns: 2
+                                    columnSpacing: 16
+                                    rowSpacing: 4
+                                    // Announced as a group, so the four edges are not read
+                                    // out with nothing to say what they are. Two to a row,
+                                    // so that all four fit a narrow window and large
+                                    // text. Called
+                                    // the screen edge, not the position, which is what the
+                                    // slider below sets.
+                                    Accessible.role: Accessible.Grouping
+                                    Accessible.name: qsTr("Screen edge")
+
+                                    ButtonGroup {
+                                        id: edgeGroup
+                                    }
+                                    RadioButton {
+                                        text: qsTr("Bottom")
+                                        ButtonGroup.group: edgeGroup
+                                        checked: win.settings.edge === "bottom"
+                                        onToggled: if (checked)
+                                            win.settings.edge = "bottom"
+                                    }
+                                    RadioButton {
+                                        text: qsTr("Top")
+                                        ButtonGroup.group: edgeGroup
+                                        checked: win.settings.edge === "top"
+                                        onToggled: if (checked)
+                                            win.settings.edge = "top"
+                                    }
+                                    // A dock on a side edge runs down the screen from the top.
+                                    RadioButton {
+                                        text: qsTr("Left")
+                                        ButtonGroup.group: edgeGroup
+                                        checked: win.settings.edge === "left"
+                                        /** <summary>Puts this dock on the left edge.</summary> */
+                                        onToggled: if (checked)
+                                            win.settings.edge = "left"
+                                    }
+                                    // The same, on the right edge.
+                                    RadioButton {
+                                        text: qsTr("Right")
+                                        ButtonGroup.group: edgeGroup
+                                        checked: win.settings.edge === "right"
+                                        /** <summary>Puts this dock on the right edge.</summary> */
+                                        onToggled: if (checked)
+                                            win.settings.edge = "right"
+                                    }
+                                }
+
+                                // Says what the slider beside it sets.
+                                Label {
+                                    text: qsTr("Along the edge:")
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                // The slider and, beside it, where it stands in words.
+                                RowLayout {
+                                    spacing: 12
+                                    Layout.fillWidth: true
+
+                                    // Where the dock sits along its edge. Steps of 2, so
+                                    // the arrow keys cross the range in 50 presses and the
+                                    // middle and both ends can be reached exactly.
+                                    Slider {
+                                        id: positionSlider
+                                        Layout.fillWidth: true
+                                        Accessible.name: qsTr("Along the edge, in per cent")
+                                        Accessible.description: (edgeWords.turned ? qsTr("Where the dock sits along its screen edge. 0 is the top end, 50 is the middle, 100 is the bottom end.") : qsTr("Where the dock sits along its screen edge. 0 is the left end, 50 is the middle, 100 is the right end.")) + " " + qsTr("The dock moves as you adjust this. At the ends it stops short of the corner by the room its icons need to grow, and a dock too long to move stays in the middle. Two docks on one edge can be set apart with this.")
+                                        from: 0
+                                        to: 100
+                                        stepSize: 2
+                                        snapMode: Slider.SnapAlways
+                                        value: win.settings.position
+                                        onMoved: win.settings.position = value
+                                    }
+                                    // In plain view for someone using the pointer; a
+                                    // screen reader has the slider's own value.
+                                    Label {
+                                        text: win.settings.position === 0 ? (edgeWords.turned ? qsTr("Top end") : qsTr("Left end")) : win.settings.position === 50 ? qsTr("Middle") : win.settings.position === 100 ? (edgeWords.turned ? qsTr("Bottom end") : qsTr("Right end")) : qsTr("%1 per cent").arg(Math.round(win.settings.position))
+                                        Accessible.ignored: true
+                                        Layout.minimumWidth: 110
+                                    }
+                                }
+                            }
                         }
-                        Label {
-                            text: qsTr("Version %1").arg(Qt.application.version)
+
+                        GroupBox {
+                            title: qsTr("With windows")
+                            Layout.fillWidth: true
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 6
+
+                                // One group for all three, so they are announced as one
+                                // of three and the arrow keys move between them.
+                                ButtonGroup {
+                                    id: modeGroup
+                                }
+
+                                // One button and one line of explanation for each way of
+                                // sitting with windows.
+                                Repeater {
+                                    model: [{
+                                            "value": "reserve",
+                                            "title": qsTr("Keep its own space"),
+                                            "detail": qsTr("Windows resize to leave room. The dock is always visible.")
+                                        }, {
+                                            "value": "front",
+                                            "title": qsTr("Stay in front"),
+                                            "detail": qsTr("Windows use the whole screen. The dock is always visible, drawn over them.")
+                                        }, {
+                                            "value": "behind",
+                                            "title": qsTr("Stay behind windows"),
+                                            "detail": qsTr("Windows use the whole screen and are drawn over the dock, so a window that covers it hides it completely: move or minimise the window, or show the desktop, to reach it. While you use it, it comes to the front, and goes back behind when you move away.")
+                                        }, {
+                                            "value": "autohide",
+                                            "title": qsTr("Hide when not in use"),
+                                            "detail": qsTr("Windows use the whole screen. The dock slides away, and comes back when the pointer rests on that edge.")
+                                        }]
+
+                                    ColumnLayout {
+                                        id: modeRow
+                                        /** <summary>One way of sitting with windows: its settings value, its title and its line of explanation.</summary> */
+                                        required property var modelData
+                                        spacing: 0
+                                        Layout.fillWidth: true
+
+                                        RadioButton {
+                                            text: modeRow.modelData.title
+                                            ButtonGroup.group: modeGroup
+                                            Accessible.description: modeRow.modelData.detail
+                                            checked: win.settings.mode === modeRow.modelData.value
+                                            onToggled: if (checked)
+                                                win.settings.mode = modeRow.modelData.value
+                                        }
+                                        Label {
+                                            text: modeRow.modelData.detail
+                                            wrapMode: Text.WordWrap
+                                            // Already given to a screen reader as the
+                                            // button's description; without this it
+                                            // would be spoken twice.
+                                            Accessible.ignored: true
+                                            Layout.fillWidth: true
+                                            Layout.leftMargin: 30
+                                        }
+                                    }
+                                }
+                            }
                         }
+
+                        // In a box of its own, so it does not sit loose under the
+                        // placement settings.
+                        // What belongs to the program, not to this dock: the same for every dock.
+                        GroupBox {
+                            title: qsTr("The whole program, every dock")
+                            Layout.fillWidth: true
+
+                            ColumnLayout {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+
+                                CheckBox {
+                                    text: qsTr("Start when I log in")
+                                    checked: win.settings.startWithSession
+                                    onToggled: win.settings.startWithSession = checked
+                                }
+                                // The program's own icon in the system tray.
+                                CheckBox {
+                                    id: trayIconBox
+                                    text: qsTr("Show an icon in the system tray")
+                                    Accessible.description: qsTr("Left click it for these settings; its menu has Settings, Add a dock, Hide or Show the docks, and Quit. With it off, settings are only in a dock's right click menu, and docks hidden from the icon come back.")
+                                    checked: win.store.trayIcon
+                                    /** <summary>Shows or takes away the program's tray icon.</summary> */
+                                    onToggled: win.store.trayIcon = checked
+                                }
+                                // Plasma's own panel moved out of the docks' way.
+                                CheckBox {
+                                    id: hidePanelBox
+                                    text: qsTr("Move Plasma's panel out of the way while Wobbledock runs")
+                                    Accessible.description: hidePanelNote.text
+                                    checked: win.store.hidePlasmaPanel
+                                    /** <summary>Moves Plasma's main panel out of the way, or puts it back.</summary> */
+                                    onToggled: win.store.hidePlasmaPanel = checked
+                                }
+                                // Says what that does, and that it is undone.
+                                Label {
+                                    id: hidePanelNote
+                                    text: qsTr("The panel with the task manager moves to the top edge, hides itself and is made as thin as Plasma allows. Its edge, hiding and size are put back when you quit Wobbledock or untick this.")
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: hidePanelBox.indicator ? hidePanelBox.indicator.width + hidePanelBox.spacing : 0
+                                    // Already given as the box's description.
+                                    Accessible.ignored: true
+                                }
+                            }
+                        }
+                    }
+                }
+                // The "Appearance" tab.
+                ScrollView {
+                    id: appearancePage
+                    /** <summary>Marks a tab's scrolling page, for reveal().</summary> */
+                    objectName: "settingsPage"
+                    // Qt has no role for a tab's panel; a named pane is the nearest.
+                    Accessible.role: Accessible.Pane
+                    Accessible.name: qsTr("Appearance")
+                    clip: true
+                    contentWidth: availableWidth
+
+                    ColumnLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: 12
+                        spacing: 12
+
+                        GroupBox {
+                            title: qsTr("Size and background")
+                            Layout.fillWidth: true
+
+                            GridLayout {
+                                anchors.fill: parent
+                                columns: 3
+                                columnSpacing: 12
+                                rowSpacing: 8
+
+                                // The button at the left end of the dock that opens the
+                                // menu of applications.
+                                CheckBox {
+                                    id: startBox
+                                    text: qsTr("Show the start button")
+                                    Accessible.description: edgeWords.turned ? qsTr("A button at the top end of the dock that opens the menu of applications.") : qsTr("A button at the left end of the dock that opens the menu of applications.")
+                                    Layout.columnSpan: 3
+                                    checked: win.settings.showStartButton
+                                    onToggled: win.settings.showStartButton = checked
+                                }
+
+                                Label {
+                                    text: qsTr("Icon size:")
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                Slider {
+                                    id: baseSlider
+                                    Layout.fillWidth: true
+                                    Accessible.name: qsTr("Icon size in pixels")
+                                    from: win.settings.baseMinimum
+                                    to: win.settings.baseMaximum
+                                    stepSize: 1
+                                    snapMode: Slider.SnapAlways
+                                    value: win.settings.baseSize
+                                    onMoved: win.settings.baseSize = value
+                                }
+                                Label {
+                                    text: qsTr("%1 pixels").arg(Math.round(win.settings.baseSize))
+                                    // The slider gives its own value to a screen reader.
+                                    Accessible.ignored: true
+                                    Layout.minimumWidth: 110
+                                }
+
+                                Label {
+                                    text: qsTr("Background:")
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                // How solid the strip behind the icons is. The icons
+                                // themselves are not affected. Steps of 2, so the arrow
+                                // keys cross the range in 50 presses and the default of
+                                // 72 can still be reached.
+                                Slider {
+                                    id: opacitySlider
+                                    Layout.fillWidth: true
+                                    Accessible.name: qsTr("Background opacity, in per cent")
+                                    Accessible.description: qsTr("0 is clear, 100 is solid. The icons are not affected.")
+                                    from: 0
+                                    to: 100
+                                    stepSize: 2
+                                    snapMode: Slider.SnapAlways
+                                    value: win.settings.backgroundOpacity
+                                    onMoved: win.settings.backgroundOpacity = value
+                                }
+                                Label {
+                                    text: qsTr("%1 per cent").arg(Math.round(win.settings.backgroundOpacity))
+                                    Accessible.ignored: true
+                                    Layout.minimumWidth: 110
+                                }
+                            }
+                        }
+                    }
+                }
+                // The "Effects" tab.
+                ScrollView {
+                    id: motionPage
+                    /** <summary>Marks a tab's scrolling page, for reveal().</summary> */
+                    objectName: "settingsPage"
+                    // Qt has no role for a tab's panel; a named pane is the nearest.
+                    Accessible.role: Accessible.Pane
+                    Accessible.name: qsTr("Effects")
+                    clip: true
+                    contentWidth: availableWidth
+
+                    ColumnLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: 12
+                        spacing: 12
+
+                        GroupBox {
+                            title: qsTr("Zoom")
+                            Layout.fillWidth: true
+
+                            GridLayout {
+                                anchors.fill: parent
+                                columns: 3
+                                columnSpacing: 12
+                                rowSpacing: 8
+
+                                CheckBox {
+                                    id: zoomBox
+                                    text: qsTr("Zoom icons under the pointer")
+                                    Layout.columnSpan: 3
+                                    checked: win.settings.zoom
+                                    onToggled: win.settings.zoom = checked
+                                }
+
+                                Label {
+                                    text: qsTr("Size under the pointer:")
+                                    wrapMode: Text.WordWrap
+                                    enabled: win.settings.zoom
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                Slider {
+                                    id: maxSlider
+                                    Layout.fillWidth: true
+                                    // Greyed out, value kept, while the zoom is off.
+                                    enabled: win.settings.zoom
+                                    Accessible.name: qsTr("Size under the pointer in pixels")
+                                    // Never below the icon size: the settings refuse it, and
+                                    // the slider says so by not going there.
+                                    from: win.settings.baseSize
+                                    to: win.settings.maxMaximum
+                                    stepSize: 1
+                                    snapMode: Slider.SnapAlways
+                                    value: win.settings.maxSize
+                                    onMoved: win.settings.maxSize = value
+                                }
+                                Label {
+                                    text: qsTr("%1 pixels").arg(Math.round(win.settings.maxSize))
+                                    enabled: win.settings.zoom
+                                    Accessible.ignored: true
+                                    Layout.minimumWidth: 110
+                                }
+
+                                Label {
+                                    text: qsTr("Zoom reaches:")
+                                    wrapMode: Text.WordWrap
+                                    enabled: win.settings.zoom
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                Slider {
+                                    id: spreadSlider
+                                    Layout.fillWidth: true
+                                    enabled: win.settings.zoom
+                                    Accessible.name: qsTr("Zoom reaches, in pixels")
+                                    from: win.settings.spreadMinimum
+                                    to: win.settings.spreadMaximum
+                                    stepSize: 5
+                                    snapMode: Slider.SnapAlways
+                                    value: win.settings.spread
+                                    onMoved: win.settings.spread = value
+                                }
+                                Label {
+                                    text: qsTr("%1 pixels").arg(Math.round(win.settings.spread))
+                                    enabled: win.settings.zoom
+                                    Accessible.ignored: true
+                                    Layout.minimumWidth: 110
+                                }
+                            }
+                        }
+
+                        GroupBox {
+                            title: qsTr("Swing")
+                            Layout.fillWidth: true
+
+                            GridLayout {
+                                anchors.fill: parent
+                                columns: 3
+                                columnSpacing: 12
+                                rowSpacing: 8
+
+                                CheckBox {
+                                    id: swingBox
+                                    text: qsTr("Swing icons as the pointer passes")
+                                    Layout.columnSpan: 3
+                                    enabled: !win.animationsOff
+                                    // A disabled control is skipped by Tab, so the reason
+                                    // travels with the control for a screen reader.
+                                    Accessible.description: win.animationsOff ? animationsNote.text : ""
+                                    checked: win.settings.swing
+                                    onToggled: win.settings.swing = checked
+                                }
+
+                                Label {
+                                    id: animationsNote
+                                    // In plain view, not a tooltip, and only when it applies.
+                                    visible: win.animationsOff
+                                    text: qsTr("Animations are switched off for the desktop in System Settings, so icons will not swing. Your choice here is kept for when they are switched back on.")
+                                    wrapMode: Text.WordWrap
+                                    Accessible.ignored: true
+                                    Layout.columnSpan: 3
+                                    Layout.fillWidth: true
+                                }
+
+                                Label {
+                                    text: qsTr("How far it leans:")
+                                    wrapMode: Text.WordWrap
+                                    enabled: win.swingUsable
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                Slider {
+                                    id: leanSlider
+                                    Layout.fillWidth: true
+                                    enabled: win.swingUsable
+                                    Accessible.name: qsTr("How far it leans, in degrees")
+                                    from: win.settings.swingLeanMinimum
+                                    to: win.settings.swingLeanMaximum
+                                    stepSize: 1
+                                    snapMode: Slider.SnapAlways
+                                    value: win.settings.swingLean
+                                    onMoved: win.settings.swingLean = value
+                                }
+                                Label {
+                                    text: qsTr("%1 degrees").arg(Math.round(win.settings.swingLean))
+                                    enabled: win.swingUsable
+                                    Accessible.ignored: true
+                                    Layout.minimumWidth: 110
+                                }
+
+                                Label {
+                                    text: qsTr("One swing takes:")
+                                    wrapMode: Text.WordWrap
+                                    enabled: win.swingUsable
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                Slider {
+                                    id: periodSlider
+                                    Layout.fillWidth: true
+                                    enabled: win.swingUsable
+                                    // The slider works in milliseconds; what is shown and
+                                    // spoken is seconds, so the two never disagree.
+                                    Accessible.name: qsTr("One swing takes")
+                                    Accessible.description: periodLabel.text
+                                    from: win.settings.swingPeriodMinimum
+                                    to: win.settings.swingPeriodMaximum
+                                    stepSize: 50
+                                    snapMode: Slider.SnapAlways
+                                    value: win.settings.swingPeriod
+                                    onMoved: win.settings.swingPeriod = value
+                                }
+                                Label {
+                                    id: periodLabel
+                                    text: qsTr("%1 seconds").arg((win.settings.swingPeriod / 1000).toFixed(2))
+                                    enabled: win.swingUsable
+                                    Accessible.ignored: true
+                                    Layout.minimumWidth: 110
+                                }
+
+                                Label {
+                                    text: qsTr("Settles:")
+                                    wrapMode: Text.WordWrap
+                                    enabled: win.swingUsable
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                Slider {
+                                    id: dampingSlider
+                                    Layout.fillWidth: true
+                                    enabled: win.swingUsable
+                                    // The raw number means little to anyone, so a screen
+                                    // reader is told what it does instead.
+                                    Accessible.name: qsTr("Settles")
+                                    Accessible.description: qsTr("Further right settles sooner. Now %1.").arg(settlesLabel.text)
+                                    from: win.settings.swingDampingMinimum
+                                    to: win.settings.swingDampingMaximum
+                                    stepSize: 0.01
+                                    snapMode: Slider.SnapAlways
+                                    value: win.settings.swingDamping
+                                    onMoved: win.settings.swingDamping = value
+                                }
+                                Label {
+                                    id: settlesLabel
+                                    // Two whole strings, not one with a bracketed plural, so it
+                                    // reads properly and can be translated properly.
+                                    text: win.visibleSwings() === 1 ? qsTr("after about 1 swing") : qsTr("after about %1 swings").arg(win.visibleSwings())
+                                    enabled: win.swingUsable
+                                    Accessible.ignored: true
+                                    Layout.minimumWidth: 110
+                                }
+
+                                // Says what the box beside it chooses.
+                                Label {
+                                    text: qsTr("Icons swing from:")
+                                    wrapMode: Text.WordWrap
+                                    enabled: win.swingUsable
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                // Which side of an icon stays put while it swings. The
+                                // first choice is how every dock swung before this was a
+                                // setting, and follows the dock if it is moved.
+                                ComboBox {
+                                    id: swingFromBox
+                                    /** <summary>The five choices, in the order shown, by the names the settings use.</summary> */
+                                    readonly property var choices: ["edge", "top", "bottom", "left", "right"]
+
+                                    Layout.fillWidth: true
+                                    Layout.columnSpan: 2
+                                    enabled: win.swingUsable
+                                    Accessible.name: qsTr("Icons swing from")
+                                    Accessible.description: qsTr("The side of an icon that stays put while it swings. The screen edge is the side nearest the edge of the screen the dock is on, and follows the dock if it is moved.") + " " + (edgeWords.turned ? qsTr("On a dock down the side of the screen, swinging from the top or the bottom leans less, most of all with large icons, so that icons stay on the screen.") : qsTr("Swinging from the left or the right leans less, most of all with large icons, so that icons stay on the screen."))
+                                    model: [qsTr("The screen edge"), qsTr("The top"), qsTr("The bottom"), qsTr("The left"), qsTr("The right")]
+                                    currentIndex: Math.max(0, choices.indexOf(win.settings.swingFrom))
+                                    onActivated: index => win.settings.swingFrom = choices[index]
+                                }
+                            }
+                        }
+
+                        GroupBox {
+                            title: qsTr("Under the pointer")
+                            Layout.fillWidth: true
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 8
+
+                                // A soft blue glow round the icon the pointer is on.
+                                CheckBox {
+                                    id: glowBox
+                                    text: qsTr("Glow round the icon under the pointer")
+                                    checked: win.settings.hoverGlow
+                                    /** <summary>Switches the glow on or off for this dock.</summary> */
+                                    onToggled: win.settings.hoverGlow = checked
+                                }
+                                // A single hop as the pointer arrives on an icon.
+                                CheckBox {
+                                    id: bounceBox
+                                    text: qsTr("Make an icon hop as the pointer arrives on it")
+                                    enabled: !win.animationsOff
+                                    // A disabled control is skipped by Tab, so the reason
+                                    // travels with the control for a screen reader.
+                                    Accessible.description: win.animationsOff ? bounceNote.text : ""
+                                    checked: win.settings.hoverBounce
+                                    /** <summary>Switches the hop on or off for this dock.</summary> */
+                                    onToggled: win.settings.hoverBounce = checked
+                                }
+                                Label {
+                                    id: bounceNote
+                                    visible: win.animationsOff
+                                    text: qsTr("Animations are switched off for the desktop in System Settings, so icons will not hop. Your choice here is kept for when they are switched back on.")
+                                    wrapMode: Text.WordWrap
+                                    Accessible.ignored: true
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+                    }
+                }
+                // The "Docklets" tab.
+                ScrollView {
+                    id: dockletsPage
+                    /** <summary>Marks a tab's scrolling page, for reveal().</summary> */
+                    objectName: "settingsPage"
+                    // Qt has no role for a tab's panel; a named pane is the nearest.
+                    Accessible.role: Accessible.Pane
+                    Accessible.name: qsTr("Docklets")
+                    clip: true
+                    contentWidth: availableWidth
+
+                    ColumnLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: 12
+                        spacing: 12
+
+                        // Said once for every docklet below.
                         Label {
-                            text: qsTr("An animated application dock for KDE Plasma.")
+                            text: qsTr("Each docklet sits at the end of the dock you choose. They work with Plasma: show desktop needs KWin, and the tray and the bell need Plasma's own services.")
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
+                        }
+
+                        // Two boxes to a row, so the tab fits without scrolling; one
+                        // to a row in a narrow window, where two would cut their
+                        // words off.
+                        GridLayout {
+                            columns: dockletsPage.availableWidth >= 560 ? 2 : 1
+                            columnSpacing: 12
+                            rowSpacing: 12
+                            uniformCellWidths: true
+                            Layout.fillWidth: true
+
+                            GroupBox {
+                                title: qsTr("Clock")
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignTop
+
+                                GridLayout {
+                                    anchors.fill: parent
+                                    columns: 3
+                                    columnSpacing: 12
+                                    rowSpacing: 8
+
+                                    // A clock on the dock: a round face with an hour hand
+                                    // and a minute hand.
+                                    CheckBox {
+                                        id: clockBox
+                                        text: qsTr("Show a clock")
+                                        Accessible.description: qsTr("A clock face with an hour hand and a minute hand, at one end of the dock.")
+                                        Layout.columnSpan: 3
+                                        checked: win.settings.showClock
+                                        /** <summary>Switches this dock's clock on or off.</summary> */
+                                        onToggled: win.settings.showClock = checked
+                                    }
+
+                                    // Says what the box beside it chooses.
+                                    Label {
+                                        text: qsTr("Clock at:")
+                                        wrapMode: Text.WordWrap
+                                        enabled: win.settings.showClock
+                                        Layout.maximumWidth: win.width / 3
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    // Which end of the dock the clock sits at. The choice is
+                                    // kept while the clock is off.
+                                    ComboBox {
+                                        id: clockPlaceBox
+                                        /** <summary>The two choices, in the order shown, by the names the settings use.</summary> */
+                                        readonly property var choices: ["right", "left"]
+
+                                        Layout.fillWidth: true
+                                        Layout.columnSpan: 2
+                                        enabled: win.settings.showClock
+                                        Accessible.name: qsTr("Clock at")
+                                        Accessible.description: win.settings.showClock ? (edgeWords.turned ? qsTr("Which end of the dock the clock sits at. At the top end it comes after the start button.") : qsTr("Which end of the dock the clock sits at. At the left end it comes after the start button.")) : qsTr("Which end of the dock the clock sits at. Tick Show a clock to use this.")
+                                        model: edgeWords.turned ? [qsTr("The bottom end"), qsTr("The top end")] : [qsTr("The right end"), qsTr("The left end")]
+                                        currentIndex: Math.max(0, choices.indexOf(win.settings.clockPlace))
+                                        /** <summary>The words change when the dock moves between a side edge and the bottom or top, and a new list puts the box back on its first entry: it is set right again.</summary> */
+                                        onModelChanged: currentIndex = Math.max(0, choices.indexOf(win.settings.clockPlace))
+                                        /** <summary>Moves this dock's clock to the chosen end.</summary> */
+                                        onActivated: index => win.settings.clockPlace = choices[index]
+                                    }
+                                    // Why the box above cannot be used, in plain view: a
+                                    // greyed out control is passed over by the Tab key.
+                                    Label {
+                                        visible: !win.settings.showClock
+                                        text: qsTr("Tick \"Show a clock\" to choose where it sits and how it looks.")
+                                        wrapMode: Text.WordWrap
+                                        Layout.columnSpan: 3
+                                        Layout.fillWidth: true
+                                    }
+
+                                    // Says what the box beside it chooses.
+                                    Label {
+                                        text: qsTr("Clock shows:")
+                                        wrapMode: Text.WordWrap
+                                        enabled: win.settings.showClock
+                                        Layout.maximumWidth: win.width / 3
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    // How the clock is drawn: a face with hands, or figures.
+                                    ComboBox {
+                                        id: clockStyleBox
+                                        /** <summary>The four choices, in the order shown, by the names the settings use.</summary> */
+                                        readonly property var choices: ["analogue", "digital", "wide", "extrawide"]
+
+                                        Layout.fillWidth: true
+                                        Layout.columnSpan: 2
+                                        enabled: win.settings.showClock
+                                        Accessible.name: qsTr("Clock shows")
+                                        model: [qsTr("A face with hands"), qsTr("The time in figures"), qsTr("Wide time and date"), qsTr("Extra wide time and date")]
+                                        currentIndex: Math.max(0, choices.indexOf(win.settings.clockStyle))
+                                        /** <summary>Draws this dock's clock the chosen way.</summary> */
+                                        onActivated: index => win.settings.clockStyle = choices[index]
+                                    }
+                                    // The date with the figures. Only the digital and wide clocks have room for it.
+                                    CheckBox {
+                                        id: clockDateBox
+                                        text: qsTr("Show the day and date with the time")
+                                        enabled: win.settings.showClock && win.settings.clockStyle !== "analogue"
+                                        Accessible.description: qsTr("Only when the clock shows the time in figures, or one of the wide times and dates.")
+                                        Layout.columnSpan: 3
+                                        checked: win.settings.clockDate
+                                        /** <summary>Shows or hides the date on this dock's digital clock.</summary> */
+                                        onToggled: win.settings.clockDate = checked
+                                    }
+                                }
+                            }
+
+                            GroupBox {
+                                title: qsTr("Show desktop")
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignTop
+
+                                GridLayout {
+                                    anchors.fill: parent
+                                    columns: 3
+                                    columnSpacing: 12
+                                    rowSpacing: 8
+
+                                    // A button that shows the desktop, and brings the
+                                    // windows back on a second click.
+                                    CheckBox {
+                                        id: desktopBox
+                                        text: qsTr("Show a button that shows the desktop")
+                                        Accessible.description: qsTr("A button that moves every window aside to show the desktop, and brings them back when clicked again.")
+                                        Layout.columnSpan: 3
+                                        checked: win.settings.showDesktopButton
+                                        /** <summary>Switches this dock's show desktop button on or off.</summary> */
+                                        onToggled: win.settings.showDesktopButton = checked
+                                    }
+                                    Label {
+                                        text: qsTr("Button at:")
+                                        enabled: win.settings.showDesktopButton
+                                        Layout.maximumWidth: win.width / 3
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    PlaceBox {
+                                        Layout.fillWidth: true
+                                        Layout.columnSpan: 2
+                                        enabled: win.settings.showDesktopButton
+                                        Accessible.name: qsTr("Show desktop button at")
+                                        turned: edgeWords.turned
+                                        place: win.settings.desktopPlace
+                                        /** <summary>Moves the button to the chosen end.</summary> */
+                                        onChosen: value => win.settings.desktopPlace = value
+                                    }
+                                }
+                            }
+
+                            GroupBox {
+                                title: qsTr("System tray")
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignTop
+
+                                GridLayout {
+                                    anchors.fill: parent
+                                    columns: 3
+                                    columnSpacing: 12
+                                    rowSpacing: 8
+
+                                    // The icons other programs put in the system tray.
+                                    CheckBox {
+                                        id: trayBox
+                                        text: qsTr("Show the system tray")
+                                        Accessible.description: trayNote.text
+                                        Layout.columnSpan: 3
+                                        checked: win.settings.showTray
+                                        /** <summary>Switches this dock's system tray on or off.</summary> */
+                                        onToggled: win.settings.showTray = checked
+                                    }
+                                    Label {
+                                        id: trayNote
+                                        text: qsTr("One icon for each item, beside the applications. Items with nothing to say just now are left out, as Plasma's own panel does. A right click opens an item's menu.")
+                                        wrapMode: Text.WordWrap
+                                        Accessible.ignored: true
+                                        Layout.columnSpan: 3
+                                        Layout.fillWidth: true
+                                    }
+                                    Label {
+                                        text: qsTr("Tray at:")
+                                        enabled: win.settings.showTray
+                                        Layout.maximumWidth: win.width / 3
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    PlaceBox {
+                                        Layout.fillWidth: true
+                                        Layout.columnSpan: 2
+                                        enabled: win.settings.showTray
+                                        Accessible.name: qsTr("System tray at")
+                                        turned: edgeWords.turned
+                                        place: win.settings.trayPlace
+                                        /** <summary>Moves the tray to the chosen end.</summary> */
+                                        onChosen: value => win.settings.trayPlace = value
+                                    }
+                                }
+                            }
+
+                            GroupBox {
+                                title: qsTr("Notifications bell")
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignTop
+
+                                GridLayout {
+                                    anchors.fill: parent
+                                    columns: 3
+                                    columnSpacing: 12
+                                    rowSpacing: 8
+
+                                    // A bell with a count of new notifications and a panel
+                                    // listing them.
+                                    CheckBox {
+                                        id: bellBox
+                                        text: qsTr("Show a notifications bell")
+                                        Accessible.description: bellNote.text
+                                        Layout.columnSpan: 3
+                                        checked: win.settings.showNotifications
+                                        /** <summary>Switches this dock's notifications bell on or off.</summary> */
+                                        onToggled: win.settings.showNotifications = checked
+                                    }
+                                    Label {
+                                        id: bellNote
+                                        text: qsTr("Counts the notifications that arrive while the dock runs. A click lists them, with a switch for do not disturb.")
+                                        wrapMode: Text.WordWrap
+                                        Accessible.ignored: true
+                                        Layout.columnSpan: 3
+                                        Layout.fillWidth: true
+                                    }
+                                    Label {
+                                        text: qsTr("Bell at:")
+                                        enabled: win.settings.showNotifications
+                                        Layout.maximumWidth: win.width / 3
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    PlaceBox {
+                                        Layout.fillWidth: true
+                                        Layout.columnSpan: 2
+                                        enabled: win.settings.showNotifications
+                                        Accessible.name: qsTr("Notifications bell at")
+                                        turned: edgeWords.turned
+                                        place: win.settings.notificationsPlace
+                                        /** <summary>Moves the bell to the chosen end.</summary> */
+                                        onChosen: value => win.settings.notificationsPlace = value
+                                    }
+                                }
+                            }
+                        }
+
+                        // Which running applications that are not pinned have an
+                        // icon. Moved here from Placement on 1st December 2026, at
+                        // the owner's request, to sit with the other things the
+                        // dock can show.
+                        GroupBox {
+                            title: qsTr("Running applications")
+                            Layout.fillWidth: true
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 8
+
+                                // Which running applications that are not pinned get an
+                                // icon. A pinned one that is running always keeps its icon
+                                // and its mark.
+                                RowLayout {
+                                    spacing: 12
+                                    Layout.fillWidth: true
+
+                                    // Says what the box beside it chooses.
+                                    Label {
+                                        text: qsTr("Running applications that are not pinned:")
+                                        wrapMode: Text.WordWrap
+                                        Layout.maximumWidth: dockletsPage.availableWidth / 2
+                                    }
+                                    ComboBox {
+                                        id: runningBox
+                                        /** <summary>The three choices, in the order shown, by the names the settings use.</summary> */
+                                        readonly property var choices: ["all", "screen", "none"]
+
+                                        Layout.fillWidth: true
+                                        Accessible.name: qsTr("Running applications that are not pinned")
+                                        Accessible.description: qsTr("Show all of them, only those on this dock's screen, or none. With none, an application can only be pinned by dragging it onto the dock.")
+                                        model: [qsTr("Show all"), qsTr("Show those on this screen"), qsTr("Show none")]
+                                        currentIndex: Math.max(0, choices.indexOf(win.settings.running))
+                                        onActivated: index => win.settings.running = choices[index]
+                                    }
+                                }
+                                // In plain view, not in a tooltip, so it is there for
+                                // someone using the keyboard as well.
+                                Label {
+                                    text: qsTr("With none, an application can only be pinned by dragging it onto the dock.")
+                                    wrapMode: Text.WordWrap
+                                    // Already given to a screen reader as the box's
+                                    // description; without this it would be spoken twice.
+                                    Accessible.ignored: true
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+                    }
+                }
+                // The "About" tab.
+                ScrollView {
+                    id: aboutPage
+                    /** <summary>Marks a tab's scrolling page, for reveal().</summary> */
+                    objectName: "settingsPage"
+                    // Qt has no role for a tab's panel; a named pane is the nearest.
+                    Accessible.role: Accessible.Pane
+                    Accessible.name: qsTr("About")
+                    clip: true
+                    contentWidth: availableWidth
+
+                    ColumnLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: 12
+                        spacing: 12
+
+                        GroupBox {
+                            title: qsTr("About")
+                            Layout.fillWidth: true
+
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: 14
+
+                                /**
+                                 * <summary>The application icon, drawn from circles and not loaded from a file.</summary>
+                                 * <remarks>
+                                 * Drawn to the same formula as data/icons/wobbledock.svg,
+                                 * so the window needs no image file and no image plugin
+                                 * to show it. The figures below are that file's, in its
+                                 * own 256 by 256 units: a black disc 240 across, fourteen
+                                 * dots on a circle of radius 80, and a centre dot 72
+                                 * across. Change both together; the formula is explained
+                                 * in that file.
+                                 * </remarks>
+                                 */
+                                Item {
+                                    id: mark
+                                    /** <summary>Edge of the icon, in pixels. Everything inside is a fraction of this.</summary> */
+                                    readonly property real edge: 64
+                                    /** <summary>One unit of the icon's own 256 by 256 drawing, in pixels.</summary> */
+                                    readonly property real unit: edge / 256
+                                    implicitWidth: edge
+                                    implicitHeight: edge
+                                    // Decoration: the name beside it says the same thing.
+                                    Accessible.ignored: true
+
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 240 * mark.unit
+                                        height: width
+                                        radius: width / 2
+                                        color: "#000000"
+                                    }
+                                    /** <summary>How many dots the ring has. The same number as in the icon file.</summary> */
+                                    readonly property int dots: 14
+
+                                    /**
+                                     * <summary>The ring: dots on a circle, the top one largest, falling away by the curve the dock's zoom uses.</summary>
+                                     */
+                                    Repeater {
+                                        model: mark.dots
+                                        Rectangle {
+                                            /** <summary>Which dot this is, from 0 at the top, going clockwise.</summary> */
+                                            required property int index
+                                            /** <summary>Where the dot sits on the ring, in radians: 0 points right, so the top dot is at minus a quarter turn.</summary> */
+                                            readonly property real angle: -Math.PI / 2 + 2 * Math.PI * index / mark.dots
+                                            /** <summary>How far round from the top the dot is, the short way: 0 at the top, 1 at the bottom.</summary> */
+                                            readonly property real fromTop: Math.min(index, mark.dots - index) / (mark.dots / 2)
+                                            /** <summary>The dot's radius in pixels: 6.5 units at the bottom, 19 at the top, by the cosine squared of a quarter turn times fromTop.</summary> */
+                                            readonly property real dotRadius: (6.5 + 12.5 * Math.pow(Math.cos(Math.PI * fromTop / 2), 2)) * mark.unit
+                                            x: mark.edge / 2 + 80 * mark.unit * Math.cos(angle) - dotRadius
+                                            y: mark.edge / 2 + 80 * mark.unit * Math.sin(angle) - dotRadius
+                                            width: 2 * dotRadius
+                                            height: width
+                                            radius: dotRadius
+                                            color: "#f57c00"
+                                        }
+                                    }
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 72 * mark.unit
+                                        height: width
+                                        radius: width / 2
+                                        color: "#f57c00"
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    spacing: 2
+                                    Layout.fillWidth: true
+
+                                    Label {
+                                        text: qsTr("Wobbledock")
+                                        font.bold: true
+                                    }
+                                    Label {
+                                        text: qsTr("Version %1").arg(Qt.application.version)
+                                    }
+                                    Label {
+                                        text: qsTr("An animated application dock for KDE Plasma.")
+                                        wrapMode: Text.WordWrap
+                                        Layout.fillWidth: true
+                                    }
+                                    // Moved here from the top of the window in 3.3.0,
+                                    // to give the tabs the room.
+                                    Label {
+                                        text: qsTr("Each dock has its own settings and its own pinned applications. Removing a dock keeps them; adding a dock brings back the one removed, or makes a new empty one if there is none.")
+                                        wrapMode: Text.WordWrap
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: 8
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -992,7 +1716,7 @@ ApplicationWindow {
 
                 Button {
                     text: qsTr("Defaults")
-                    Accessible.description: defaultsNote.text
+                    Accessible.description: qsTr("Puts back the sizes, the place along the edge, the screen, how the dock sits with windows, the background, the start button, which running applications show, the zoom, the swing, the glow and the hop. Pinned applications, docklets and the screen edge are kept.")
                     onClicked: win.settings.resetSizesAndPlacement()
                 }
                 Button {
@@ -1012,66 +1736,127 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back the sizes, the position along the edge, the screen, how the dock sits with windows, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. Your pinned applications, the clock and the screen edge are not changed.")
+                text: qsTr("Defaults puts back this dock's screen, place along the edge, sizes, background, start button, zoom, swing, glow and hop. Pinned applications, docklets and the screen edge are kept.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true
                 Layout.fillWidth: true
             }
+
+            // A slider stops following its binding once it has been dragged, so the
+            // sliders are put right by hand whenever a value changes from elsewhere:
+            // the Defaults button, the settings file, or one size pushing another.
+            Connections {
+                target: win.settings
+                function onBaseSizeChanged() {
+                    baseSlider.value = win.settings.baseSize;
+                }
+                function onMaxSizeChanged() {
+                    maxSlider.value = win.settings.maxSize;
+                }
+                function onSpreadChanged() {
+                    spreadSlider.value = win.settings.spread;
+                }
+                function onScreenChanged() {
+                    screenBox.currentIndex = Math.max(0, screenBox.indexOfValue(win.settings.screen));
+                }
+                function onSwingLeanChanged() {
+                    leanSlider.value = win.settings.swingLean;
+                }
+                function onSwingPeriodChanged() {
+                    periodSlider.value = win.settings.swingPeriod;
+                }
+                function onSwingDampingChanged() {
+                    dampingSlider.value = win.settings.swingDamping;
+                }
+                function onBackgroundOpacityChanged() {
+                    opacitySlider.value = win.settings.backgroundOpacity;
+                }
+                /** <summary>Puts the position slider right when the value changes from elsewhere.</summary> */
+                function onPositionChanged() {
+                    positionSlider.value = win.settings.position;
+                }
+                /** <summary>Puts the running applications box right. A box stops following its binding once a choice has been made in it, just as a slider does once dragged.</summary> */
+                function onRunningChanged() {
+                    runningBox.currentIndex = Math.max(0, runningBox.choices.indexOf(win.settings.running));
+                }
+                /** <summary>Puts the "Icons swing from" box right, for the same reason.</summary> */
+                function onSwingFromChanged() {
+                    swingFromBox.currentIndex = Math.max(0, swingFromBox.choices.indexOf(win.settings.swingFrom));
+                }
+                /** <summary>Puts the clock's tick box right when the value changes from elsewhere.</summary> */
+                function onShowClockChanged() {
+                    clockBox.checked = win.settings.showClock;
+                }
+                /** <summary>Puts the clock's place box right, for the same reason.</summary> */
+                function onClockPlaceChanged() {
+                    clockPlaceBox.currentIndex = Math.max(0, clockPlaceBox.choices.indexOf(win.settings.clockPlace));
+                }
+                function onShowStartButtonChanged() {
+                    startBox.checked = win.settings.showStartButton;
+                }
+                /** <summary>Puts the clock style box right when the value changes from elsewhere.</summary> */
+                function onClockStyleChanged() {
+                    clockStyleBox.currentIndex = Math.max(0, clockStyleBox.choices.indexOf(win.settings.clockStyle));
+                }
+                /** <summary>Puts the date tick box right, for the same reason.</summary> */
+                function onClockDateChanged() {
+                    clockDateBox.checked = win.settings.clockDate;
+                }
+                /** <summary>Puts the show desktop tick box right.</summary> */
+                function onShowDesktopButtonChanged() {
+                    desktopBox.checked = win.settings.showDesktopButton;
+                }
+                /** <summary>Puts the tray tick box right.</summary> */
+                function onShowTrayChanged() {
+                    trayBox.checked = win.settings.showTray;
+                }
+                /** <summary>Puts the bell tick box right.</summary> */
+                function onShowNotificationsChanged() {
+                    bellBox.checked = win.settings.showNotifications;
+                }
+                /** <summary>Puts the glow tick box right.</summary> */
+                function onHoverGlowChanged() {
+                    glowBox.checked = win.settings.hoverGlow;
+                }
+                /** <summary>Puts the hop tick box right.</summary> */
+                function onHoverBounceChanged() {
+                    bounceBox.checked = win.settings.hoverBounce;
+                }
+            }
+            // The program's own options, changed elsewhere: by another way in, or in the file.
+            Connections {
+                target: win.store
+                /** <summary>The tray icon was switched on or off.</summary> */
+                function onTrayIconChanged() {
+                    trayIconBox.checked = win.store.trayIcon;
+                }
+                /** <summary>Moving Plasma's panel was switched on or off.</summary> */
+                function onHidePlasmaPanelChanged() {
+                    hidePanelBox.checked = win.store.hidePlasmaPanel;
+                }
+            }
         }
     }
 
-    // A slider stops following its binding once it has been dragged, so the
-    // sliders are put right by hand whenever a value changes from elsewhere:
-    // the Defaults button, the settings file, or one size pushing another.
-    Connections {
-        target: win.settings
-        function onBaseSizeChanged() {
-            baseSlider.value = win.settings.baseSize;
+    /**
+     * <summary>Moved to another dock's settings: everything beside the list is made afresh for it, and the move is announced.</summary>
+     * <remarks>Notes first whether the keyboard was among the old controls, so the new chooser takes it only then.</remarks>
+     */
+    onSettingsChanged: {
+        if (body.status === Loader.Null || !body.item)
+            return;
+        let inside = false;
+        for (let p = win.activeFocusItem; p; p = p.parent) {
+            if (p === body.item) {
+                inside = true;
+                break;
+            }
         }
-        function onMaxSizeChanged() {
-            maxSlider.value = win.settings.maxSize;
-        }
-        function onSpreadChanged() {
-            spreadSlider.value = win.settings.spread;
-        }
-        function onScreenChanged() {
-            screenBox.currentIndex = Math.max(0, screenBox.indexOfValue(win.settings.screen));
-        }
-        function onSwingLeanChanged() {
-            leanSlider.value = win.settings.swingLean;
-        }
-        function onSwingPeriodChanged() {
-            periodSlider.value = win.settings.swingPeriod;
-        }
-        function onSwingDampingChanged() {
-            dampingSlider.value = win.settings.swingDamping;
-        }
-        function onBackgroundOpacityChanged() {
-            opacitySlider.value = win.settings.backgroundOpacity;
-        }
-        /** <summary>Puts the position slider right when the value changes from elsewhere.</summary> */
-        function onPositionChanged() {
-            positionSlider.value = win.settings.position;
-        }
-        /** <summary>Puts the running applications box right. A box stops following its binding once a choice has been made in it, just as a slider does once dragged.</summary> */
-        function onRunningChanged() {
-            runningBox.currentIndex = Math.max(0, runningBox.choices.indexOf(win.settings.running));
-        }
-        /** <summary>Puts the "Icons swing from" box right, for the same reason.</summary> */
-        function onSwingFromChanged() {
-            swingFromBox.currentIndex = Math.max(0, swingFromBox.choices.indexOf(win.settings.swingFrom));
-        }
-        /** <summary>Puts the clock's tick box right when the value changes from elsewhere.</summary> */
-        function onShowClockChanged() {
-            clockBox.checked = win.settings.showClock;
-        }
-        /** <summary>Puts the clock's place box right, for the same reason.</summary> */
-        function onClockPlaceChanged() {
-            clockPlaceBox.currentIndex = Math.max(0, clockPlaceBox.choices.indexOf(win.settings.clockPlace));
-        }
-        function onShowStartButtonChanged() {
-            startBox.checked = win.settings.showStartButton;
-        }
+        win.focusWasBeside = inside;
+        body.sourceComponent = null;
+        body.sourceComponent = bodyComponent;
+        if (win.settings)
+            switchNote.text = qsTr("Showing the settings of dock %1.").arg(win.settings.number);
     }
 }

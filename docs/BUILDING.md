@@ -39,6 +39,7 @@ It installs:
 - the Layer Shell Qt development files
 - the Qt 6 QML test module
 - the Plasma Wayland protocols
+- the KDE Frameworks 6 StatusNotifierItem development files, for the tray icon (Qt 6 Widgets comes with Qt's base development files)
 
 The Plasma Wayland protocols and the Qt 6 Wayland client are optional. Without them the program still builds, with a warning, and uses the first screen Qt reports rather than the desktop's own first screen.
 

@@ -1,6 +1,6 @@
 /**
  * <summary>The QML bridges to DockSlots, ClockHands and EdgeFrame: see DockParts.h.</summary>
- * <remarks>Nothing is decided here beyond when the clock is running; the order of slots, every number about the clock and everything about the edge come from the tested rules.</remarks>
+ * <remarks>Nothing is decided here beyond when the clock is running; the order of slots, docklets included, every number about the clock and everything about the edge come from the tested rules.</remarks>
  */
 #include "DockParts.h"
 
@@ -15,16 +15,15 @@
 namespace {
 
 /**
- * <summary>The rule's own description of a dock, from a map's four facts.</summary>
+ * <summary>The rule's own description of a dock, from a map's facts.</summary>
  * <param name="rows">Application rows.</param>
  * <param name="start">Whether the start button shows.</param>
- * <param name="clock">Whether the clock shows.</param>
- * <param name="left">Whether the clock's place is the left end.</param>
+ * <param name="extras">Which docklets show and where.</param>
  * <returns>The line of slots.</returns>
  */
-Wobbledock::DockSlots slotsFor(int rows, bool start, bool clock, bool left)
+Wobbledock::DockSlots slotsFor(int rows, bool start, const Wobbledock::DockExtras &extras)
 {
-    return Wobbledock::DockSlots(rows, start, clock, left);
+    return Wobbledock::DockSlots(rows, start, extras);
 }
 
 } // namespace
@@ -34,39 +33,80 @@ DockSlotMap::DockSlotMap(QObject *parent)
 {
 }
 
+Wobbledock::DockSlots DockSlotMap::line() const
+{
+    Wobbledock::DockExtras extras;
+    extras.clock = m_showClock;
+    extras.clockLeft = m_clockAtLeft;
+    extras.clockWide = m_clockWide;
+    extras.clockExtraWide = m_clockExtraWide;
+    extras.desktop = m_showDesktop;
+    extras.desktopLeft = m_desktopAtLeft;
+    extras.tray = m_trayCount;
+    extras.trayLeft = m_trayAtLeft;
+    extras.notices = m_showNotices;
+    extras.noticesLeft = m_noticesAtLeft;
+    return slotsFor(m_rows, m_showStart, extras);
+}
+
 int DockSlotMap::lead() const
 {
-    return slotsFor(m_rows, m_showStart, m_showClock, m_clockAtLeft).lead();
+    return line().lead();
 }
 
 int DockSlotMap::trail() const
 {
-    return slotsFor(m_rows, m_showStart, m_showClock, m_clockAtLeft).trail();
+    return line().trail();
 }
 
 int DockSlotMap::count() const
 {
-    return slotsFor(m_rows, m_showStart, m_showClock, m_clockAtLeft).count();
+    return line().count();
 }
 
 int DockSlotMap::startSlot() const
 {
-    return slotsFor(m_rows, m_showStart, m_showClock, m_clockAtLeft).startSlot();
+    return line().startSlot();
 }
 
 int DockSlotMap::clockSlot() const
 {
-    return slotsFor(m_rows, m_showStart, m_showClock, m_clockAtLeft).clockSlot();
+    return line().clockSlot();
+}
+
+int DockSlotMap::clockSpan() const
+{
+    return m_clockExtraWide ? 3 : m_clockWide ? 2 : 1;
+}
+
+int DockSlotMap::desktopSlot() const
+{
+    return line().firstSlotOf(Wobbledock::SlotKind::Desktop);
+}
+
+int DockSlotMap::traySlot() const
+{
+    return line().firstSlotOf(Wobbledock::SlotKind::Tray);
+}
+
+int DockSlotMap::noticesSlot() const
+{
+    return line().firstSlotOf(Wobbledock::SlotKind::Notices);
+}
+
+int DockSlotMap::trayIndexAt(int slot) const
+{
+    return line().trayIndexAt(slot);
 }
 
 int DockSlotMap::rowAt(int slot) const
 {
-    return slotsFor(m_rows, m_showStart, m_showClock, m_clockAtLeft).rowAt(slot);
+    return line().rowAt(slot);
 }
 
 int DockSlotMap::slotOfRow(int row) const
 {
-    return slotsFor(m_rows, m_showStart, m_showClock, m_clockAtLeft).slotOfRow(row);
+    return line().slotOfRow(row);
 }
 
 ClockTime::ClockTime(QObject *parent)
@@ -111,6 +151,18 @@ QString ClockTime::text() const
 QString ClockTime::dateText() const
 {
     return QLocale::system().toString(m_date, QLocale::LongFormat);
+}
+
+QString ClockTime::shortDateText() const
+{
+    // "ddd" is the short day name in the desktop's own language.
+    return QLocale::system().toString(m_date, QStringLiteral("ddd d"));
+}
+
+QString ClockTime::mediumDateText() const
+{
+    // "MMM" is the short month name in the desktop's own language.
+    return QLocale::system().toString(m_date, QStringLiteral("ddd d MMM"));
 }
 
 void ClockTime::look()

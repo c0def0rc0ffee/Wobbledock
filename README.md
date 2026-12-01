@@ -4,9 +4,9 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain Plasma panel.
 
-Status: version 3.2.0, early. There is no release or package yet; you build it from source.
+Status: version 3.3.0, early. There is no release or package yet; you build it from source.
 
-<!-- Hero image: a short recording of the dock on the desktop goes here. -->
+<p align="center"><img src="docs/media/zoom-swing.gif" width="499" alt="Wobbledock, its icons tilting and swinging as the pointer sweeps along them and settling once it leaves"></p>
 
 ## Quick start
 
@@ -32,11 +32,27 @@ dev/run.sh
 - Drag an application in from the application menu or the file manager to pin it where you drop it.
 - Drag an icon to reorder.
 - A right click menu and a settings window.
-- A clock for any dock: a round face with an hour and a minute hand, at either end. Click it for the date.
+- A clock for any dock, at either end: a round face with hands, or the time in figures with the date, on a square tile or across two or three icons so it reads even when the icons are small. Click it for the date in full.
+- A show desktop button, the system tray and a notifications bell with do not disturb, each at either end of any dock.
+- A glow round the icon under the pointer, and a hop as the pointer arrives, if you want them.
 - Any edge of the screen of your choice, bottom, top, left or right, anywhere along it. A dock on a side edge runs down the screen.
 - More than one dock, each with its own settings and its own pinned applications.
-- Three ways of sitting with windows: keep its own space, stay in front, or hide when not in use.
+- Four ways of sitting with windows: keep its own space, stay in front, stay behind windows until you use it, or hide when not in use.
+- Its own icon in the system tray, and an option to move Plasma's panel out of the way while it runs, put back when it quits.
 - A background as solid or as faint as you like, and a choice of showing every running application or only the pinned ones.
+
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/media/swing-hover.gif" width="478" alt="The pointer resting on one icon after another, each one swinging as the pointer arrives"><br>Swing under the pointer</td>
+<td align="center" valign="top" rowspan="3"><img src="docs/media/side-edge.gif" width="84" alt="A dock running down the side of the screen, its icons swinging from the edge as the pointer moves down and back up"><br>On a side edge</td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/media/autohide.gif" width="318" alt="A dock that hides when not in use, sliding up from the bottom edge as the pointer reaches it and away again when the pointer leaves"><br>Hide when not in use</td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/media/notifications.gif" width="232" alt="The clock and the notifications bell at the end of a dock, the pointer moving to the bell and its count of nine clearing"><br>Clock and notifications bell</td>
+</tr>
+</table>
 
 ## Using it
 
@@ -65,7 +81,7 @@ Every setting, its range and its default: [docs/SETTINGS.md](docs/SETTINGS.md).
 | `tests/` | Unit tests |
 | `data/` | The launcher entry template, the icons, and a per user install script for packaged builds (none is published yet) |
 | `dev/` | Scripts for building and running while developing |
-| `docs/` | Settings, building, traps and the manual checklist |
+| `docs/` | Settings, building, traps, the manual checklist, and the animations on this page with how they were made |
 
 `dev/phase0/` is a small separate program, built only on request, that checked before the dock was written that Plasma would draw it as a dock surface, show it the window list and open its menu. It is not part of the dock.
 

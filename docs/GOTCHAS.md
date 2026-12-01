@@ -244,3 +244,21 @@ Measurements behind them are in the work record, which is kept outside this repo
 71. **Defaults leaves the screen edge alone since 3.2.0.** Tests from before said it
     went back to the bottom; they were changed on the owner's decision, with a note
     in each.
+
+## 3.3.0: docklets
+
+72. **Plasma's notification watcher interface is not published.** The object
+    `/NotificationWatcher`, the interface `org.kde.NotificationWatcher` and the
+    arguments of its `Notify` were read from libnotificationmanager 6.6.6 on 30th
+    November 2026 and seen working with a bus monitor. A later Plasma can change
+    them without notice; the bell then stays at nought. Check it again after a
+    Plasma upgrade.
+73. **Only one object may sit on a bus path per program.** Two docks with a bell or
+    a tray would each try to register; `NoticeHub` and `TrayHub` exist so that one
+    object per program does the talking and each dock only reads from it.
+74. **A tray item's address is a bus name and a path run together.** Ayatana items
+    use a long path, KDE items `/StatusNotifierItem`, and an entry with no slash
+    means the usual path. `TrayRules::addressOf` is the one place that reads it.
+75. **A dbusmenu row's roles are called enabled and checked.** A QML delegate that
+    declares them as required properties shadows the item's own `enabled`; read
+    them through `model` instead, as `TrayMenu.qml` does.

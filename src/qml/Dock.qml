@@ -3,8 +3,9 @@
  * The dock itself: a row of icons on a rounded strip that swell and swing
  * under the pointer, each if switched on, with the right click menu, drag
  * to reorder, pinning, pinning by dragging an application in from
- * another program, a start button at its first end, and a clock at either
- * end with a panel for the date.
+ * another program, a start button at its first end, and docklets at either
+ * end: a clock with a panel for the date, a show desktop button, a
+ * notifications bell with its panel, and the system tray.
  * </summary>
  * <remarks>
  * Everything here is written for a dock that lies along the bottom or the
@@ -40,15 +41,21 @@
  * application, the icons part to show where it would land, and on the drop
  * TaskSource pins it there.
  *
- * The start button (PLAN.md section 17.8) and the clock (section 21) are not
- * rows. The layout is told there are more icons than rows: the button, when
- * it shows, is slot 0; the clock, when it shows, is the last slot before the
- * rows or the last slot of all, by its place; and a row's slot is its number
- * plus "lead". The zoom, the strip and the swing work on slots and need
- * nothing more. Which slot is what is asked of the slot map, never worked
- * out here, and everything that turns a position into a row treats the
- * button's slot and the clock's as no row. The window list, the pinned only
- * filter and the settings never hear of either.
+ * The start button (PLAN.md section 17.8) and the docklets (section 21 for
+ * the clock; the others since 3.3.0) are not rows. The layout is told there
+ * are more icons than rows: the button, when it shows, is slot 0; the
+ * docklets at the left end follow it and those at the right end follow the
+ * rows; and a row's slot is its number plus "lead". The zoom, the strip and
+ * the swing work on slots and need nothing more. Which slot is what is
+ * asked of the slot map, never worked out here, and everything that turns a
+ * position into a row treats the button's slot and every docklet's as no
+ * row. The window list, the pinned only filter and the settings never hear
+ * of them.
+ *
+ * Two effects follow the pointer from slot to slot (3.3.0): the glow, drawn
+ * on whichever icon the pointer is on, and the hop, which an icon makes once
+ * as the pointer arrives on it. Both are worked out from hoverSlot, and both
+ * stay still while a drag or a menu is under way.
  *
  * Two traps. The pointer is tracked in resting row coordinates, which stay
  * valid while zooming only because the zoom is anchored to the pointer.
@@ -114,10 +121,13 @@ Item {
      * the wider popup. A closed popup does not know its width until it has
      * opened, so a floor of 320 is kept, wide enough for a long date at an
      * ordinary text size, and the surface does not have to grow under the
-     * first click.
+     * first click. A dock with the tray or the bell keeps 400 for a dock
+     * that is not turned, since their menus and panel run longer; anything
+     * longer still scrolls.
      * </remarks>
      */
-    readonly property real menuRoom: turned ? Math.max(320, menu.width + 12, clockPanel.width + 12) : 250
+    readonly property real menuRoom: turned ? Math.max(320, menu.width + 12, clockPanel.width + 12, noticePanel.width + 12, trayMenu.width + 12)
+                                            : (settings.showTray || settings.showNotifications ? 400 : 250)
     /**
      * <summary>The item the right click menu and the clock's panel belong to and are placed in.</summary>
      * <remarks>
@@ -158,22 +168,55 @@ Item {
             return Math.max(4, Math.min(hostHeight - popupHeight - 4, along));
         return atTop ? Math.min(hostHeight - popupHeight, restingHeight + 4) : Math.max(0, hostHeight - restingHeight - popupHeight - 4);
     }
-    /** <summary>Whether the right click menu or the clock's panel is showing. The window widens its input region while either is, and the dock is held in view.</summary> */
-    readonly property bool menuOpen: menu.visible || clockPanel.visible
-    /** <summary>How many slots at the left end of the layout are not rows: the start button and a clock at the left end, whichever are showing.</summary> */
+    /** <summary>Whether the right click menu, the clock's panel, the bell's panel or a tray item's menu is showing. The window widens its input region while any is, and the dock is held in view.</summary> */
+    readonly property bool menuOpen: menu.visible || clockPanel.visible || noticePanel.visible || trayMenu.visible
+    /** <summary>How many slots at the left end of the layout are not rows: the start button and the docklets at the left end, whichever are showing.</summary> */
     readonly property int lead: slotMap.lead
-    /** <summary>How many slots the layout has: the rows, the start button and the clock.</summary> */
+    /** <summary>How many slots the layout has: the rows, the start button and the docklets.</summary> */
     readonly property int slots: slotMap.count
     /** <summary>Half a slot: how far anything stands aside for the drop gap.</summary> */
     readonly property real halfSlot: (layout.effectiveBase + layout.gap) / 2
 
-    /** <summary>Which slot is the start button, which the clock and which a row (PLAN.md section 21.5, rule A).</summary> */
+    /** <summary>Which slot is the start button, which a docklet and which a row (PLAN.md section 21.5, rule A).</summary> */
     DockSlotMap {
         id: slotMap
         rows: taskSource.count
         showStart: dock.settings.showStartButton
         showClock: dock.settings.showClock
         clockAtLeft: dock.settings.clockPlace === "left"
+        clockWide: dock.settings.clockStyle === "wide"
+        clockExtraWide: dock.settings.clockStyle === "extrawide"
+        showDesktop: dock.settings.showDesktopButton
+        desktopAtLeft: dock.settings.desktopPlace === "left"
+        trayCount: tray.count
+        trayAtLeft: dock.settings.trayPlace === "left"
+        showNotices: dock.settings.showNotifications
+        noticesAtLeft: dock.settings.notificationsPlace === "left"
+    }
+
+    /** <summary>KWin's show desktop, for the button. Does nothing while the dock has no such button.</summary> */
+    DesktopToggle {
+        id: desktopToggle
+        running: dock.settings.showDesktopButton
+    }
+
+    /** <summary>The system tray's items. Empty, and the host not registered, while the dock has no tray.</summary> */
+    TrayModel {
+        id: tray
+        running: dock.settings.showTray
+        /** <summary>An item that would not activate itself has a menu to show instead.</summary> */
+        onMenuWanted: row => dock.openTrayMenu(row)
+    }
+
+    /** <summary>The notifications for the bell. Not watching while the dock has no bell.</summary> */
+    NoticeModel {
+        id: noticeSource
+        running: dock.settings.showNotifications
+        /** <summary>A notification that arrives while the panel is open has been seen already.</summary> */
+        onUnreadChanged: {
+            if (unread > 0 && noticePanel.visible)
+                markRead();
+        }
     }
 
     /** <summary>The time for the clock's face. Does nothing while the dock has no clock.</summary> */
@@ -270,15 +313,37 @@ Item {
     /**
      * <summary>The icon drawn in a slot.</summary>
      * <param name="slot">A slot number of the layout.</param>
-     * <returns>The start button for its slot, the clock for its slot, the row's icon for any other, or null.</returns>
+     * <returns>The start button, a docklet or a tray item for their slots, the row's icon for any other, or null.</returns>
      */
     function itemForSlot(slot) {
+        if (slot < 0)
+            return null;
         if (slot === slotMap.startSlot)
             return startButton;
-        if (slot === slotMap.clockSlot)
+        // Read from the slot map, never from the clock's own properties: this
+        // runs while the pointer moves, and the clock's may be mid update.
+        if (slotMap.clockSlot >= 0 && slot >= slotMap.clockSlot && slot < slotMap.clockSlot + slotMap.clockSpan)
             return clock;
+        if (slot === slotMap.desktopSlot)
+            return desktopButton;
+        if (slot === slotMap.noticesSlot)
+            return bell;
+        const trayIndex = slotMap.trayIndexAt(slot);
+        if (trayIndex >= 0)
+            return trayIcons.itemAt(trayIndex);
         const row = slotMap.rowAt(slot);
         return row >= 0 ? icons.itemAt(row) : null;
+    }
+
+    /**
+     * <summary>How far a slot that is not a row stands aside for the drop gap.</summary>
+     * <param name="slot">The slot.</param>
+     * <returns>Half a slot to the left before the rows, half to the right after them, 0 when no gap is showing.</returns>
+     */
+    function asideFor(slot) {
+        if (gapIndex < 0)
+            return 0;
+        return slot < lead ? -halfSlot : halfSlot;
     }
 
     /**
@@ -307,11 +372,14 @@ Item {
         // trembling on it does not push two icons back and forth.
         const direction = p >= right + 3 ? 1 : p <= left - 3 ? -1 : 0;
         if (direction !== 0 && here !== swingSlot) {
+            // Crossing from one part of a wide clock to another is not
+            // arriving on a new icon, so it pushes nothing.
+            const sameIcon = itemForSlot(here) === itemForSlot(swingSlot);
             swingSlot = here;
             swingNotedX = p;
             swingPushed = true;
             const item = itemForSlot(here);
-            if (item)
+            if (item && !sameIcon)
                 item.kick(direction);
         } else if (!swingPushed && here === swingSlot && Math.abs(p - swingNotedX) >= 6) {
             // Arrived from off the dock, and has now moved sideways enough to
@@ -323,10 +391,44 @@ Item {
         }
     }
 
+    /**
+     * <summary>The slot the pointer is on, for the glow and the hop, or -1.</summary>
+     * <remarks>-1 while the pointer is off the dock, during a drag of either kind, while a menu or panel is open, and while the dock is hidden, so nothing glows or hops then.</remarks>
+     */
+    readonly property int hoverSlot: (pointerInside || !isNaN(demoPointer)) && dragRow < 0 && !externalDrag && !menuOpen && shown
+        ? slotAt(isNaN(demoPointer) ? lastPointer : demoPointer) : -1
+
+    /** <summary>How many slots there were when the hover slot last changed, so that slots moving under a still pointer are not taken for the pointer moving.</summary> */
+    property int hopSlotsSeen: 0
+    /** <summary>The icon the pointer was last on, so that crossing from one part of a wide clock to another does not make it hop again.</summary> */
+    property Item hopItemSeen: null
+
+    /** <summary>The pointer has arrived on a new slot: its icon hops, if the hop is switched on and the desktop has animations on. A change made by an icon coming or going under a still pointer makes nothing hop.</summary> */
+    onHoverSlotChanged: {
+        const shifted = slots !== hopSlotsSeen;
+        hopSlotsSeen = slots;
+        const item = itemForSlot(hoverSlot);
+        const same = item !== null && item === hopItemSeen;
+        hopItemSeen = item;
+        if (shifted || same || hoverSlot < 0 || !settings.hoverBounce || animationsOff)
+            return;
+        if (item)
+            item.bounce();
+    }
+
+    /**
+     * <summary>Whether the icon in a slot should glow now.</summary>
+     * <param name="slot">The icon's slot.</param>
+     * <returns>True when the glow is switched on and the pointer is on that slot.</returns>
+     */
+    function glowsAt(slot) {
+        return settings.hoverGlow && slot >= 0 && slot === hoverSlot;
+    }
+
     onDemoPointerChanged: swingTrack(demoPointer)
-    /** <summary>The start button or the clock coming, going or changing ends moves slots under a pointer that may not have moved: the swing tracker forgets its slot, as for a change in the rows.</summary> */
+    /** <summary>The start button or a docklet coming, going or changing ends moves slots under a pointer that may not have moved: the swing tracker forgets its slot, as for a change in the rows.</summary> */
     onLeadChanged: swingSlot = -1
-    /** <summary>The same, for a clock at the right end coming or going.</summary> */
+    /** <summary>The same, for a docklet at the right end coming or going.</summary> */
     onSlotsChanged: swingSlot = -1
 
     Connections {
@@ -533,6 +635,35 @@ Item {
     property real lastPointer: NaN
     /** <summary>Whether the real pointer is over the active rectangle.</summary> */
     property bool pointerInside: false
+
+    /**
+     * <summary>Whether the dock is being used: the pointer, or the demo pointer, on it, a menu or panel of it open, the settings window on it, the menu of applications open, or a drag under way.</summary>
+     * <remarks>A dock that stays behind windows comes to the front while this is true, so its growing icons and its menus are not hidden under a window.</remarks>
+     */
+    readonly property bool inUse: pointerInside || !isNaN(demoPointer) || demoEdge || menuOpen || settingsOpen || startMenuOpen || dragRow >= 0 || externalDrag
+    /**
+     * <summary>Whether a dock that stays behind windows should be in front of them now. Set by inUse, and cleared a moment after use ends.</summary>
+     * <remarks>The moment lets the icons shrink back in view and stops the dock dropping behind and rising again as the pointer brushes its edge. Read by the window, which owns the layer; meaningless in the other modes.</remarks>
+     */
+    property bool raised: false
+    /** <summary>Logs the dock rising and dropping back, for testing.</summary> */
+    onRaisedChanged: if (dock.verbose)
+        console.info("LAYER raised=" + raised + " mode=" + settings.mode)
+    /** <summary>Use began: rise at once. Use ended: drop back after a moment.</summary> */
+    onInUseChanged: {
+        if (inUse) {
+            lowerAgain.stop();
+            raised = true;
+        } else {
+            lowerAgain.restart();
+        }
+    }
+    /** <summary>Drops the dock back behind windows once it has been out of use for 1.2 seconds: long enough for a pointer that overshoots or pauses to come back without losing it.</summary> */
+    Timer {
+        id: lowerAgain
+        interval: 1200
+        onTriggered: dock.raised = false
+    }
     /** <summary>Whether the zoom should be on: a real pointer over the dock, or the demo pointer running.</summary> */
     readonly property bool engaged: pointerInside || !isNaN(demoPointer)
     /** <summary>0 at rest, 1 fully zoomed. Eases between the two so the dock opens and closes smoothly.</summary> */
@@ -694,6 +825,64 @@ Item {
         border.color: Qt.rgba(1, 1, 1, Math.min(1, (0x30 / 255) * dock.settings.backgroundOpacity / 72))
     }
 
+    /**
+     * <summary>The mark that says "this is the dock" when Settings shows it: a blue outline and tint over the strip, flashed by flashMark.</summary>
+     * <remarks>
+     * Drawing only, over the strip and under the icons, and invisible at
+     * rest. Follows the strip as it grows with the zoom. Flashed three times
+     * over 1.8 seconds, under two flashes a second, well inside the limit of
+     * three a second for anything that flashes. With the desktop's
+     * animations off it does not flash at all: it shows steadily for 1.5
+     * seconds and goes.
+     * </remarks>
+     */
+    Rectangle {
+        id: markOutline
+        x: strip.x - 3
+        y: strip.y - 3
+        width: strip.width + 6
+        height: strip.height + 6
+        radius: strip.radius + 3
+        color: Qt.rgba(0x3d / 255, 0xae / 255, 0xe9 / 255, 0.28)
+        border.width: 3
+        border.color: "#3daee9"
+        opacity: 0
+        visible: opacity > 0
+
+        /** <summary>Three flashes: up quickly, held, down, a short rest.</summary> */
+        SequentialAnimation {
+            id: markFlash
+            loops: 3
+            NumberAnimation { target: markOutline; property: "opacity"; to: 1; duration: 150; easing.type: Easing.OutQuad }
+            PauseAnimation { duration: 150 }
+            NumberAnimation { target: markOutline; property: "opacity"; to: 0; duration: 200; easing.type: Easing.InQuad }
+            PauseAnimation { duration: 100 }
+        }
+
+        /** <summary>The steady showing used instead of the flashes while animations are off.</summary> */
+        Timer {
+            id: markSteady
+            interval: 1500
+            onTriggered: markOutline.opacity = 0
+        }
+    }
+
+    /**
+     * <summary>Flashes the mark round this dock, so the person can see which dock the settings are for.</summary>
+     * <remarks>Starts again from the beginning if it is already flashing. Shows steadily for a moment instead while the desktop has animations off.</remarks>
+     */
+    function flashMark() {
+        markFlash.stop();
+        markSteady.stop();
+        markOutline.opacity = 0;
+        if (animationsOff) {
+            markOutline.opacity = 1;
+            markSteady.start();
+        } else {
+            markFlash.start();
+        }
+    }
+
     TaskSource {
         id: taskSource
         settings: dock.settings
@@ -710,15 +899,24 @@ Item {
      * </remarks>
      */
     function rowAt(x) {
+        return slotMap.rowAt(slotUnder(x));
+    }
+
+    /**
+     * <summary>Which slot's icon is under a point of the surface.</summary>
+     * <param name="x">Horizontal position in surface coordinates.</param>
+     * <returns>The slot, or -1 for a gap between icons or anywhere off the row. Only right for the pointer's own position, as rowAt.</returns>
+     */
+    function slotUnder(x) {
         const p = x - originX;
         const pitch = layout.effectiveBase + layout.gap;
         if (p < 0 || pitch <= 0)
             return -1;
         const slot = Math.floor(p / pitch);
         // The space between two icons belongs to neither.
-        if (p - slot * pitch > layout.effectiveBase)
+        if (p - slot * pitch > layout.effectiveBase || slot >= slots)
             return -1;
-        return slotMap.rowAt(slot);
+        return slot;
     }
 
     /**
@@ -737,6 +935,13 @@ Item {
      * <param name="y">Vertical position in surface coordinates.</param>
      */
     function openMenuAt(x, y) {
+        // A tray item has a menu of its own, which a right click opens in
+        // place of the dock's.
+        const trayIndex = slotMap.trayIndexAt(slotUnder(x));
+        if (trayIndex >= 0) {
+            openTrayMenu(trayIndex);
+            return;
+        }
         const row = rowAt(x);
         const item = row >= 0 ? icons.itemAt(row) : null;
         menu.row = item ? row : -1;
@@ -808,17 +1013,31 @@ Item {
         // The clock's panel is there to be read, so it is given three
         // seconds where the menu has under one. A panel opened without the
         // pointer has its own, longer, timer below.
-        interval: clockPanel.visible ? 3000 : 900
+        interval: clockPanel.visible || noticePanel.visible ? 3000 : 900
         running: dock.menuOpen && !hover.hovered && !dock.holdMenu && !clockPanel.openedByPress
         onTriggered: {
             menu.close();
             clockPanel.close();
+            noticePanel.close();
+            trayMenu.close();
         }
     }
 
     TapHandler {
         acceptedButtons: Qt.RightButton
         onTapped: (eventPoint, button) => dock.openMenuAt(eventPoint.position.x, eventPoint.position.y)
+    }
+
+    /** <summary>A turn of the wheel over a tray item goes to that item; volume controls use it. Anywhere else it does nothing.</summary> */
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            const trayIndex = slotMap.trayIndexAt(dock.slotUnder(point.position.x));
+            if (trayIndex < 0)
+                return;
+            const sideways = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y);
+            tray.scroll(trayIndex, sideways ? event.angleDelta.x : event.angleDelta.y, sideways);
+        }
     }
 
     Timer {
@@ -905,6 +1124,7 @@ Item {
         visible: slotMap.startSlot === 0
         // The desktop's own mark for its application menu, from the icon theme.
         source: "start-here-kde"
+        glowing: dock.glowsAt(0)
         maxSize: layout.effectiveMax
         width: layout.sizes[0] ?? layout.effectiveBase
         height: width
@@ -954,15 +1174,30 @@ Item {
         /** <summary>The clock's slot, or -1 when the dock has no clock.</summary> */
         readonly property int slot: slotMap.clockSlot
 
+        /**
+         * <summary>How many slots the clock spans: 1, 2 for the wide clock, 3 for the extra wide one.</summary>
+         * <remarks>The slot map's own figure and nothing else: reading the clock's slot or the layout here makes a binding loop (found by trying, 1st December 2026). So it can be above 1 while the clock is hidden; everything that uses it to claim more slots also checks the clock is showing, so a hidden clock never claims slot 0. The width copes with the moment after the style changes, before the layout has the extra slots.</remarks>
+         */
+        readonly property int span: slotMap.clockSpan
+        /** <summary>Whether this is one of the wide clocks, which span more than their own slot.</summary> */
+        readonly property bool wide: span > 1
+        /** <summary>The clock's rightmost slot: its own for a square clock.</summary> */
+        readonly property int lastSlot: slot + span - 1
+
         visible: slot >= 0
         source: ""
-        picture: clockPicture
-        maxSize: layout.effectiveMax
-        width: layout.sizes[slot] ?? layout.effectiveBase
-        height: width
+        picture: wide ? widePicture : dock.settings.clockStyle === "digital" ? digitalPicture : clockPicture
+        glowing: slot >= 0 && dock.hoverSlot >= slot && dock.hoverSlot <= lastSlot && dock.glowsAt(dock.hoverSlot)
+        maxSize: span * layout.effectiveMax + (span - 1) * layout.gap
+        // Across all its slots and the gaps between them; as deep as the
+        // largest of them, which the zoom may have grown differently.
+        width: wide && layout.sizes[lastSlot] !== undefined ? layout.lefts[lastSlot] + layout.sizes[lastSlot] - (layout.lefts[slot] ?? 0)
+                    : layout.sizes[slot] ?? layout.effectiveBase
+        height: wide ? Math.max(layout.sizes[slot] ?? layout.effectiveBase, layout.sizes[slot + 1] ?? layout.effectiveBase,
+                                span > 2 ? layout.sizes[slot + 2] ?? layout.effectiveBase : 0) : width
         // Before the rows it stands aside to the left for the drop gap, as
         // the start button does; after them, to the right.
-        x: dock.originX + (layout.lefts[slot] ?? 0) + (dock.gapIndex >= 0 ? (slot < dock.lead ? -dock.halfSlot : dock.halfSlot) : 0)
+        x: dock.originX + (layout.lefts[slot] ?? 0) + dock.asideFor(slot)
         y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
         z: swinging ? 1 : 0
         atTop: dock.atTop
@@ -1040,6 +1275,22 @@ Item {
         function onClockPlaceChanged() {
             clockPanel.close();
         }
+        /** <summary>The bell was switched off or moved: its panel goes with it.</summary> */
+        function onShowNotificationsChanged() {
+            noticePanel.close();
+        }
+        /** <summary>The same, for a move to the other end.</summary> */
+        function onNotificationsPlaceChanged() {
+            noticePanel.close();
+        }
+        /** <summary>The tray was switched off or moved: an open item menu goes with it.</summary> */
+        function onShowTrayChanged() {
+            trayMenu.close();
+        }
+        /** <summary>The same, for a move to the other end.</summary> */
+        function onTrayPlaceChanged() {
+            trayMenu.close();
+        }
     }
 
     /** <summary>The panel with the date and the time in figures, beside the strip on the side away from the screen edge, in line with the clock and kept inside the surface.</summary> */
@@ -1080,6 +1331,265 @@ Item {
         }
     }
 
+    /** <summary>The wide clocks' picture: the time large and the day, date and month, across two slots, or three for the extra wide clock.</summary> */
+    Component {
+        id: widePicture
+
+        WideFace {
+            span: clock.span
+            timeText: clockTime.text
+            dateText: clockTime.mediumDateText
+            showDate: dock.settings.clockDate
+        }
+    }
+
+    /** <summary>The digital clock's picture: the time in figures and, if wanted, the date.</summary> */
+    Component {
+        id: digitalPicture
+
+        DigitalFace {
+            timeText: clockTime.text
+            dateText: clockTime.shortDateText
+            showDate: dock.settings.clockDate
+        }
+    }
+
+    /**
+     * <summary>The show desktop button, when it is showing.</summary>
+     * <remarks>
+     * A left click asks KWin to show the desktop, or to bring the windows
+     * back if it already is. While the desktop is showing the button wears
+     * the active mark, so it says which way the next click goes. It stands
+     * for no row, as the clock does.
+     * </remarks>
+     */
+    DockIcon {
+        id: desktopButton
+        /** <summary>The button's slot, or -1 when the dock has none.</summary> */
+        readonly property int slot: slotMap.desktopSlot
+
+        visible: slot >= 0
+        source: "user-desktop"
+        glowing: dock.glowsAt(slot)
+        running: desktopToggle.showing
+        active: desktopToggle.showing
+        maxSize: layout.effectiveMax
+        width: layout.sizes[slot] ?? layout.effectiveBase
+        height: width
+        x: dock.originX + (layout.lefts[slot] ?? 0) + dock.asideFor(slot)
+        y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
+        z: swinging ? 1 : 0
+        atTop: dock.atTop
+        turned: dock.turned
+        swingSide: dock.swingSide
+        edgeRoom: dock.edgeMargin + dock.pad
+        settings: dock.settings
+        Accessible.role: Accessible.Button
+        Accessible.name: desktopToggle.showing ? qsTr("Bring the windows back") : qsTr("Show the desktop")
+        /** <summary>A screen reader's "press" does what a click does.</summary> */
+        Accessible.onPressAction: desktopToggle.toggle()
+        /** <summary>Shows the desktop, or brings the windows back.</summary> */
+        onLeftClicked: {
+            if (dock.verbose)
+                console.info("DESKTOP clicked showing=" + desktopToggle.showing);
+            desktopToggle.toggle();
+        }
+
+        /** <summary>Slides aside for the drop gap, and otherwise follows the zoom frame by frame.</summary> */
+        Behavior on x {
+            enabled: dock.reordering || dock.gapSliding
+            SmoothedAnimation {
+                duration: 140
+                velocity: -1
+            }
+        }
+    }
+
+    /**
+     * <summary>The notifications bell, when it is showing.</summary>
+     * <remarks>
+     * Its corner carries the number of notifications that have arrived
+     * since the panel was last opened, and its picture changes while do not
+     * disturb is on. A left click opens the panel and a second closes it,
+     * as the clock's does.
+     * </remarks>
+     */
+    DockIcon {
+        id: bell
+        /** <summary>The bell's slot, or -1 when the dock has none.</summary> */
+        readonly property int slot: slotMap.noticesSlot
+
+        visible: slot >= 0
+        source: noticeSource.quiet ? "notifications-disabled" : "notifications"
+        badge: noticeSource.unread
+        glowing: dock.glowsAt(slot)
+        maxSize: layout.effectiveMax
+        width: layout.sizes[slot] ?? layout.effectiveBase
+        height: width
+        x: dock.originX + (layout.lefts[slot] ?? 0) + dock.asideFor(slot)
+        y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
+        z: swinging ? 1 : 0
+        atTop: dock.atTop
+        turned: dock.turned
+        swingSide: dock.swingSide
+        edgeRoom: dock.edgeMargin + dock.pad
+        settings: dock.settings
+        Accessible.role: Accessible.Button
+        Accessible.name: noticeSource.unread > 0 ? qsTr("Notifications, %n new", "", noticeSource.unread) : qsTr("Notifications")
+        Accessible.description: noticeSource.quiet ? qsTr("Do not disturb is on.") : ""
+        /** <summary>A screen reader's "press" opens or closes the panel.</summary> */
+        Accessible.onPressAction: dock.toggleNoticePanel()
+        /** <summary>Notes when the press of a click began, so the click that closed the panel does not open it again.</summary> */
+        onLeftPressed: noticePanel.pressedAt = Date.now()
+        /** <summary>Opens the panel, or leaves it closed if this same click has just closed it.</summary> */
+        onLeftClicked: dock.toggleNoticePanel()
+
+        /** <summary>Slides aside for the drop gap, and otherwise follows the zoom frame by frame.</summary> */
+        Behavior on x {
+            enabled: dock.reordering || dock.gapSliding
+            SmoothedAnimation {
+                duration: 140
+                velocity: -1
+            }
+        }
+    }
+
+    /**
+     * <summary>Opens the bell's panel, or closes it.</summary>
+     * <remarks>The same rule as the clock's panel: a press outside closes the panel before the click arrives, so a panel that closed at or after this click's press is left closed.</remarks>
+     */
+    function toggleNoticePanel() {
+        if (noticePanel.visible) {
+            noticePanel.close();
+            return;
+        }
+        if (noticePanel.closedAt >= noticePanel.pressedAt - 100)
+            return;
+        noticePanel.wantedCentre = bell.x + bell.width / 2;
+        noticePanel.open();
+    }
+
+    /** <summary>The bell's panel, beside the strip on the side away from the screen edge, in line with the bell.</summary> */
+    NoticePanel {
+        id: noticePanel
+        /** <summary>When the panel last closed.</summary> */
+        property double closedAt: 0
+        /** <summary>When the left button was last pressed on the bell.</summary> */
+        property double pressedAt: 0
+        /** <summary>Where the middle of the bell was when the panel opened.</summary> */
+        property real wantedCentre: 0
+
+        notices: noticeSource
+        maxHeight: Math.max(120, (dock.turned ? dock.hostHeight : dock.menuRoom) - 140)
+        parent: dock.popupHost
+        x: dock.popupLeft(wantedCentre - width / 2, width)
+        y: dock.popupTop(wantedCentre - height / 2, height)
+        onClosed: closedAt = Date.now()
+    }
+
+    /**
+     * <summary>Opens a tray item's menu, or asks the item to show its own if it offers none.</summary>
+     * <param name="trayIndex">The item's number in the tray.</param>
+     */
+    function openTrayMenu(trayIndex) {
+        const item = trayIcons.itemAt(trayIndex);
+        if (!item)
+            return;
+        if (tray.menuService(trayIndex) === "") {
+            tray.contextMenu(trayIndex);
+            return;
+        }
+        if (dock.verbose)
+            console.info("TRAY menu open index=" + trayIndex);
+        trayMenu.close();
+        trayMenu.service = tray.menuService(trayIndex);
+        trayMenu.path = tray.menuPath(trayIndex);
+        trayMenu.title = item.title;
+        trayMenu.wantedCentre = item.x + item.width / 2;
+        trayMenu.open();
+    }
+
+    /** <summary>A tray item's menu, beside the strip in line with the item.</summary> */
+    TrayMenu {
+        id: trayMenu
+        /** <summary>Where the middle of the item was when the menu opened.</summary> */
+        property real wantedCentre: 0
+
+        maxHeight: Math.max(120, (dock.turned ? dock.hostHeight : dock.menuRoom) - 80)
+        parent: dock.popupHost
+        x: dock.popupLeft(wantedCentre - width / 2, width)
+        y: dock.popupTop(wantedCentre - height / 2, height)
+    }
+
+    /**
+     * <summary>One icon for each item of the system tray, next to the applications.</summary>
+     * <remarks>
+     * Each takes a slot of its own and grows and swings like any icon. A
+     * left click activates the item, or opens its menu if that is what the
+     * item asks for; a middle click is the item's second action; a right
+     * click opens its menu; the wheel is passed to it. While the drop gap
+     * is open they stand aside on their own side of it.
+     * </remarks>
+     */
+    Repeater {
+        id: trayIcons
+        model: tray
+
+        /** <summary>One tray item's icon.</summary> */
+        DockIcon {
+            required property int index
+            required property var trayIcon
+            required property string title
+            required property string tip
+            required property bool attention
+            /** <summary>This item's slot.</summary> */
+            readonly property int slot: slotMap.traySlot >= 0 ? slotMap.traySlot + index : -1
+
+            source: trayIcon
+            glowing: dock.glowsAt(slot)
+            // An item asking for attention wears the active mark.
+            running: attention
+            active: attention
+            maxSize: layout.effectiveMax
+            width: layout.sizes[slot] ?? layout.effectiveBase
+            height: width
+            x: dock.originX + (layout.lefts[slot] ?? 0) + dock.asideFor(slot)
+            y: dock.atTop ? dock.edgeMargin + dock.pad : dock.height - dock.edgeMargin - dock.pad - height
+            z: swinging ? 1 : 0
+            atTop: dock.atTop
+            turned: dock.turned
+            swingSide: dock.swingSide
+            edgeRoom: dock.edgeMargin + dock.pad
+            settings: dock.settings
+            Accessible.role: Accessible.Button
+            Accessible.name: title
+            Accessible.description: tip
+            /** <summary>A screen reader's "press" does what a left click does.</summary> */
+            Accessible.onPressAction: {
+                if (tray.activate(index))
+                    dock.openTrayMenu(index);
+            }
+            /** <summary>Activates the item, or opens its menu if it asks for that.</summary> */
+            onLeftClicked: {
+                if (dock.verbose)
+                    console.info("TRAY clicked index=" + index);
+                if (tray.activate(index))
+                    dock.openTrayMenu(index);
+            }
+            /** <summary>The item's second action.</summary> */
+            onMiddleClicked: tray.secondaryActivate(index)
+
+            /** <summary>Slides aside for the drop gap, and otherwise follows the zoom frame by frame.</summary> */
+            Behavior on x {
+                enabled: dock.reordering || dock.gapSliding
+                SmoothedAnimation {
+                    duration: 140
+                    velocity: -1
+                }
+            }
+        }
+    }
+
     /** <summary>One icon for each row the dock shows.</summary> */
     Repeater {
         id: icons
@@ -1108,6 +1618,7 @@ Item {
             onMiddleClicked: taskSource.newInstance(index)
             launcherUrl: model.LauncherUrlWithoutIcon ?? ""
             dragged: dock.dragRow === index
+            glowing: !dragged && dock.glowsAt(index + dock.lead)
             maxSize: layout.effectiveMax
             width: layout.sizes[index + dock.lead] ?? layout.effectiveBase
             height: width

@@ -2,11 +2,12 @@
  * <summary>
  * The bridge between QML and three of the tested rules: which slot of a dock
  * holds what (DockSlots), the clock's hands and timing (ClockHands), and
- * what a dock's screen edge means for its drawing (EdgeFrame).
+ * what a dock's screen edge means for its drawing (EdgeFrame). Since 3.3.0
+ * the slot map knows every docklet, not only the start button and the clock.
  * </summary>
  * <remarks>
  * No class here decides anything. DockEdge hands the dock's edge and the
- * chosen swing side to EdgeFrame and offers the answers as properties. DockSlotMap hands the dock's four
+ * chosen swing side to EdgeFrame and offers the answers as properties. DockSlotMap hands the dock's
  * facts to DockSlots and offers the answers as properties, so the drawing
  * code never works the order out for itself. ClockTime reads the machine's
  * local time when ClockHands says to look again and offers the hour, the
@@ -15,6 +16,8 @@
  * </remarks>
  */
 #pragma once
+
+#include "DockSlots.h"
 
 #include <QDate>
 #include <QObject>
@@ -44,17 +47,44 @@ class DockSlotMap : public QObject
     Q_PROPERTY(bool showClock MEMBER m_showClock NOTIFY changed)
     /** <summary>The clock's place: true for the left end, false for the right.</summary> */
     Q_PROPERTY(bool clockAtLeft MEMBER m_clockAtLeft NOTIFY changed)
+    /** <summary>Whether the clock is the wide one, taking two slots.</summary> */
+    Q_PROPERTY(bool clockWide MEMBER m_clockWide NOTIFY changed)
+    /** <summary>Whether the clock is the extra wide one, taking three slots. Wins over clockWide.</summary> */
+    Q_PROPERTY(bool clockExtraWide MEMBER m_clockExtraWide NOTIFY changed)
+    /**
+     * <summary>How many slots the clock takes when it shows: 1, 2 for the wide clock or 3 for the extra wide one.</summary>
+     * <remarks>From the two style flags alone, so it is 1, 2 or 3 even while the clock is hidden; anything using it to claim slots also checks clockSlot.</remarks>
+     */
+    Q_PROPERTY(int clockSpan READ clockSpan NOTIFY changed)
+    /** <summary>Whether the show desktop button shows.</summary> */
+    Q_PROPERTY(bool showDesktop MEMBER m_showDesktop NOTIFY changed)
+    /** <summary>The show desktop button's place: true for the left end, false for the right.</summary> */
+    Q_PROPERTY(bool desktopAtLeft MEMBER m_desktopAtLeft NOTIFY changed)
+    /** <summary>How many items the system tray shows. 0 for no tray slots.</summary> */
+    Q_PROPERTY(int trayCount MEMBER m_trayCount NOTIFY changed)
+    /** <summary>The tray's place: true for the left end, false for the right.</summary> */
+    Q_PROPERTY(bool trayAtLeft MEMBER m_trayAtLeft NOTIFY changed)
+    /** <summary>Whether the notifications bell shows.</summary> */
+    Q_PROPERTY(bool showNotices MEMBER m_showNotices NOTIFY changed)
+    /** <summary>The bell's place: true for the left end, false for the right.</summary> */
+    Q_PROPERTY(bool noticesAtLeft MEMBER m_noticesAtLeft NOTIFY changed)
 
-    /** <summary>How many slots come before the first row: 0, 1 or 2.</summary> */
+    /** <summary>How many slots come before the first row: the start button and the docklets at the left end.</summary> */
     Q_PROPERTY(int lead READ lead NOTIFY changed)
-    /** <summary>How many slots come after the last row: 0 or 1.</summary> */
+    /** <summary>How many slots come after the last row: the docklets at the right end.</summary> */
     Q_PROPERTY(int trail READ trail NOTIFY changed)
     /** <summary>How many slots there are in all.</summary> */
     Q_PROPERTY(int count READ count NOTIFY changed)
     /** <summary>The start button's slot, or -1 when it does not show.</summary> */
     Q_PROPERTY(int startSlot READ startSlot NOTIFY changed)
-    /** <summary>The clock's slot, or -1 when it does not show.</summary> */
+    /** <summary>The clock's slot, the leftmost of two or three for the wide clocks, or -1 when it does not show.</summary> */
     Q_PROPERTY(int clockSlot READ clockSlot NOTIFY changed)
+    /** <summary>The show desktop button's slot, or -1 when it does not show.</summary> */
+    Q_PROPERTY(int desktopSlot READ desktopSlot NOTIFY changed)
+    /** <summary>The tray's leftmost slot, or -1 when it has no items showing.</summary> */
+    Q_PROPERTY(int traySlot READ traySlot NOTIFY changed)
+    /** <summary>The notifications bell's slot, or -1 when it does not show.</summary> */
+    Q_PROPERTY(int noticesSlot READ noticesSlot NOTIFY changed)
 
 public:
     /**
@@ -73,11 +103,25 @@ public:
     int startSlot() const;
     /** <summary>The clockSlot property's value.</summary> */
     int clockSlot() const;
+    /** <summary>The clockSpan property's value.</summary> */
+    int clockSpan() const;
+    /** <summary>The desktopSlot property's value.</summary> */
+    int desktopSlot() const;
+    /** <summary>The traySlot property's value.</summary> */
+    int traySlot() const;
+    /** <summary>The noticesSlot property's value.</summary> */
+    int noticesSlot() const;
+    /**
+     * <summary>Which tray item a slot holds.</summary>
+     * <param name="slot">Slot number from 0 at the left.</param>
+     * <returns>The item's number from 0, or -1 when the slot is not a tray slot.</returns>
+     */
+    Q_INVOKABLE int trayIndexAt(int slot) const;
 
     /**
      * <summary>The row a slot holds.</summary>
      * <param name="slot">Slot number from 0 at the left.</param>
-     * <returns>The row's number, or -1 when the slot is the start button, the clock, or not a slot at all.</returns>
+     * <returns>The row's number, or -1 when the slot is the start button, a docklet, or not a slot at all.</returns>
      */
     Q_INVOKABLE int rowAt(int slot) const;
     /**
@@ -92,6 +136,9 @@ Q_SIGNALS:
     void changed();
 
 private:
+    /** <summary>The tested rule's line of slots for the inputs as they are now.</summary> <returns>The line.</returns> */
+    Wobbledock::DockSlots line() const;
+
     /** <summary>Application rows.</summary> */
     int m_rows = 0;
     /** <summary>Whether the start button shows.</summary> */
@@ -100,6 +147,22 @@ private:
     bool m_showClock = false;
     /** <summary>Whether the clock's place is the left end.</summary> */
     bool m_clockAtLeft = false;
+    /** <summary>Whether the clock is the wide one.</summary> */
+    bool m_clockWide = false;
+    /** <summary>Whether the clock is the extra wide one.</summary> */
+    bool m_clockExtraWide = false;
+    /** <summary>Whether the show desktop button shows.</summary> */
+    bool m_showDesktop = false;
+    /** <summary>Whether the show desktop button's place is the left end.</summary> */
+    bool m_desktopAtLeft = false;
+    /** <summary>How many tray items show.</summary> */
+    int m_trayCount = 0;
+    /** <summary>Whether the tray's place is the left end.</summary> */
+    bool m_trayAtLeft = false;
+    /** <summary>Whether the notifications bell shows.</summary> */
+    bool m_showNotices = false;
+    /** <summary>Whether the bell's place is the left end.</summary> */
+    bool m_noticesAtLeft = false;
 };
 
 /**
@@ -133,6 +196,10 @@ class ClockTime : public QObject
     Q_PROPERTY(QString text READ text NOTIFY timeChanged)
     /** <summary>The day and the date in full, in the desktop's own long form, as of the last look.</summary> */
     Q_PROPERTY(QString dateText READ dateText NOTIFY timeChanged)
+    /** <summary>The day of the week and of the month, short, in the desktop's own language, such as "Mon 30": for the digital clock's face.</summary> */
+    Q_PROPERTY(QString shortDateText READ shortDateText NOTIFY timeChanged)
+    /** <summary>The day, the date and the month, short, in the desktop's own language, such as "Mon 30 Nov": for the wide clock's face, which has the room.</summary> */
+    Q_PROPERTY(QString mediumDateText READ mediumDateText NOTIFY timeChanged)
 
 public:
     /**
@@ -160,6 +227,10 @@ public:
     QString text() const;
     /** <summary>The dateText property's value.</summary> */
     QString dateText() const;
+    /** <summary>The shortDateText property's value.</summary> */
+    QString shortDateText() const;
+    /** <summary>The mediumDateText property's value.</summary> */
+    QString mediumDateText() const;
 
 Q_SIGNALS:
     /** <summary>The clock was started or stopped.</summary> */

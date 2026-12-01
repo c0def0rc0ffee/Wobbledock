@@ -1,0 +1,82 @@
+/**
+ * <summary>The program's own tray icon: see ProgramTray.h.</summary>
+ */
+#include "ProgramTray.h"
+
+#include "DockStore.h"
+
+#include <KStatusNotifierItem>
+
+#include <QAction>
+#include <QMenu>
+
+ProgramTray::ProgramTray(DockStore *store, QObject *parent)
+    : QObject(parent)
+    , m_store(store)
+{
+    connect(m_store, &DockStore::trayIconChanged, this, &ProgramTray::follow);
+    follow();
+}
+
+void ProgramTray::follow()
+{
+    if (!m_store->trayIcon()) {
+        // Destroying the item takes it off the bus, and so out of the tray.
+        delete m_item;
+        return;
+    }
+    if (m_item) {
+        return;
+    }
+    auto *item = new KStatusNotifierItem(QStringLiteral("wobbledock"), this);
+    item->setCategory(KStatusNotifierItem::ApplicationStatus);
+    item->setStatus(KStatusNotifierItem::Active);
+    item->setTitle(tr("Wobbledock"));
+    item->setIconByName(QStringLiteral("wobbledock"));
+    item->setToolTipIconByName(QStringLiteral("wobbledock"));
+    item->setToolTipTitle(tr("Wobbledock"));
+    // The standard entries would add a Quit that skips putting Plasma's
+    // panel back; the menu has its own.
+    item->setStandardActionsEnabled(false);
+
+    auto *menu = new QMenu();
+    QAction *settings = menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), tr("Settings…"));
+    connect(settings, &QAction::triggered, this, &ProgramTray::settingsRequested);
+    QAction *add = menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), tr("Add a dock"));
+    add->setEnabled(m_store->writable());
+    connect(add, &QAction::triggered, this, &ProgramTray::addDockRequested);
+    m_toggle = menu->addAction(QString());
+    connect(m_toggle, &QAction::triggered, this, &ProgramTray::toggleDocksRequested);
+    menu->addSeparator();
+    QAction *quit = menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), tr("Quit Wobbledock"));
+    connect(quit, &QAction::triggered, this, &ProgramTray::quitRequested);
+    // The item owns the menu from here.
+    item->setContextMenu(menu);
+
+    connect(item, &KStatusNotifierItem::activateRequested, this, &ProgramTray::settingsRequested);
+    connect(item, &KStatusNotifierItem::secondaryActivateRequested, this, &ProgramTray::toggleDocksRequested);
+    m_item = item;
+    wordToggle();
+}
+
+void ProgramTray::setDocksHidden(bool hidden)
+{
+    if (hidden == m_docksHidden) {
+        return;
+    }
+    m_docksHidden = hidden;
+    wordToggle();
+    Q_EMIT docksHiddenChanged();
+}
+
+void ProgramTray::wordToggle()
+{
+    if (!m_toggle || !m_item) {
+        return;
+    }
+    m_toggle->setText(m_docksHidden ? tr("Show the docks") : tr("Hide the docks"));
+    // The tooltip says which, so the state can be heard without opening the menu.
+    m_item->setToolTipSubTitle(m_docksHidden ? tr("The docks are hidden. Left click for settings; Show the docks is in the menu, or middle click.")
+                                             : tr("Left click for settings. The menu, or a middle click, hides the docks."));
+    m_toggle->setIcon(QIcon::fromTheme(m_docksHidden ? QStringLiteral("view-visible") : QStringLiteral("view-hidden")));
+}

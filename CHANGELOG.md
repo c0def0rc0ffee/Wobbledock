@@ -2,6 +2,22 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.3.0, 30/11/2026
+
+- The clock can show the time in figures instead of a face with hands, with the day and date underneath if you like. "Clock shows:" on the Docklets tab.
+- Three new docklets, each switched on on the Docklets tab of a dock's settings and placed at either end: a show desktop button, the system tray, and a notifications bell.
+- The system tray puts each tray icon on the dock beside your applications, growing and swinging like them. Click to open the program, right click for its menu, scroll for volume and the like.
+- The notifications bell counts the notifications that arrive while the dock runs. Click it for the list, a Clear button and a do not disturb switch.
+- A third clock style, "Wide time and date": the time and date across the room of two icons, readable even with small icons.
+- A fourth clock style, "Extra wide time and date": the same across the room of three icons, with the time larger and the date beside it. The digital and wide clocks no longer have an orange border.
+- Wobbledock's own icon in the system tray: a click for the settings, a middle click to hide or show every dock, and a right click for a menu with Settings, Add a dock and Quit. On unless switched off, under "The whole program, every dock" in Placement.
+- An option to move Plasma's panel out of the way while Wobbledock runs: the panel with the task manager goes to the top edge, hides itself and is made 20 pixels thick. Its edge, hiding and thickness are remembered and put back when you quit Wobbledock or switch the option off.
+- A fourth way for a dock to sit with windows, "Stay behind windows": windows are drawn over it, and it comes to the front only while you use it. Under Placement, "With windows".
+- With more than one dock, the dock the settings window is showing flashes a blue outline three times when the window opens on it and when you switch to it, so you can see which it is. With the desktop's animations off it shows steadily instead.
+- Which running applications show is now on the Docklets tab of the settings window.
+- Two effects under the pointer, on the Effects tab: a soft glow round the icon the pointer is on, and a single hop as the pointer arrives on an icon. Both are off until you switch them on, and Defaults switches them off again.
+- The settings window is in five sections, Placement, Appearance, Effects, Docklets and About, chosen from a list with pictures down its left side, so nothing needs scrolling and the window keeps one size. Defaults and Close stay at the foot. With more than one dock, choosing another in the box at the top shows its settings at once in the same window, on the same section; with one dock the box is hidden and Add a dock is at the foot of the list. Icon size is now under Appearance, and zoom, swing, glow and hop are together under Effects. Control and Page Down or Page Up move between sections.
+
 ## 3.2.0, 29/11/2026
 
 - Docks on the left and right edges of the screen. "Screen edge" in a dock's settings now offers Bottom, Top, Left and Right. A dock on a side edge runs down the screen with the start button at the top, and does what any dock does: icons grow and swing, menus open beside it, it keeps its own space, stays in front or hides, and sits anywhere along its edge.

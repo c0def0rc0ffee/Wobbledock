@@ -14,15 +14,27 @@
  * The picture is usually an icon, rasterised once at its largest size (see
  * IconItem) so neither zooming nor swinging repaints it. It may instead be
  * something drawn, handed in as "picture": the clock is. Either way it is
- * the picture that leans. When the dock is drawn turned a quarter turn, on
- * a side edge, the picture is also turned back so that it stands upright;
- * the lean is still about a side of the icon in the dock's own frame. The running mark sits in the
+ * the picture that leans.
+ *
+ * Since 3.3.0 it can also glow while the pointer is on it, hop once when
+ * the pointer arrives, and carry a small count in its corner, such as the
+ * notifications bell's unread count. The dock decides when to glow and when
+ * to hop; the icon only draws them. The glow and the hop move with the
+ * picture, so a glowing icon still swings and a hopping one still leans.
+ *
+ * An icon is square, except the wide clocks, which are as long as two
+ * or three icons and the gaps between them; the dock sets their size.
+ *
+ * When the dock is drawn turned a quarter turn, on a side edge, the picture
+ * is also turned back so that it stands upright; the lean is still about a
+ * side of the icon in the dock's own frame. The running mark sits in the
  * strip's padding on the side of the icon nearest the screen edge and does
  * not scale with the zoom. Clicks are reported as signals and acted on by
  * the dock, so this file knows nothing about the task manager.
  * </remarks>
  */
 import QtQuick
+import QtQuick.Effects
 import Wobbledock
 
 Item {
@@ -85,6 +97,40 @@ Item {
         swing.kick(direction);
     }
 
+    /** <summary>Whether the icon glows now. Set by the dock while the pointer is on it and the glow is switched on.</summary> */
+    property bool glowing: false
+    /** <summary>A count to show in the icon's corner, such as unread notifications. Nothing shows at 0; above 99 it shows "99+".</summary> */
+    property int badge: 0
+    /** <summary>How far the picture is lifted by a hop now, in pixels, away from the screen edge. 0 at rest.</summary> */
+    property real hop: 0
+    /** <summary>How high a hop goes: under a third of the icon, and never more than 36 pixels, so a large icon is not carried off the surface.</summary> */
+    readonly property real hopHeight: Math.min(Math.min(width, height) * 0.3, 36)
+
+    /** <summary>Makes the picture hop once. A hop already under way is left to finish, so a pointer moving to and fro does not make it judder.</summary> */
+    function bounce() {
+        if (!hopAnimation.running)
+            hopAnimation.start();
+    }
+
+    /** <summary>Up quickly, then down with two small bounces on landing.</summary> */
+    SequentialAnimation {
+        id: hopAnimation
+        NumberAnimation {
+            target: icon
+            property: "hop"
+            to: icon.hopHeight
+            duration: 150
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: icon
+            property: "hop"
+            to: 0
+            duration: 480
+            easing.type: Easing.OutBounce
+        }
+    }
+
     /** <summary>The settings object, for the swing's four numbers.</summary> */
     required property QtObject settings
 
@@ -125,34 +171,102 @@ Item {
     signal middleClicked
 
     Item {
-        // Only the picture swings. The running mark and the click area are
-        // outside this item and stay put.
+        // Only the picture swings and hops. The running mark and the click
+        // area are outside this item and stay put.
         anchors.fill: parent
-        // About the middle of the side that stays put.
-        transform: Rotation {
-            origin.x: icon.pivot === "left" ? 0 : icon.pivot === "right" ? icon.width : icon.width / 2
-            origin.y: icon.pivot === "top" ? 0 : icon.pivot === "bottom" ? icon.height : icon.height / 2
-            angle: icon.shownAngle
+        // About the middle of the side that stays put, then lifted by the
+        // hop, always away from the screen edge.
+        transform: [
+            Rotation {
+                origin.x: icon.pivot === "left" ? 0 : icon.pivot === "right" ? icon.width : icon.width / 2
+                origin.y: icon.pivot === "top" ? 0 : icon.pivot === "bottom" ? icon.height : icon.height / 2
+                angle: icon.shownAngle
+            },
+            Translate {
+                y: icon.atTop ? icon.hop : -icon.hop
+            }
+        ]
+
+        // The picture itself. Hidden while glowing, when the glow below
+        // draws it with its halo instead.
+        Item {
+            id: pictureBox
+            anchors.fill: parent
+            visible: !icon.glowing
+
+            // The icon, unless something drawn stands in for it. Turned back a
+            // quarter turn about its own middle when the dock is turned, inside
+            // the swing's rotation, so the swing still leans it about the side
+            // that stays put.
+            IconItem {
+                anchors.fill: parent
+                rotation: icon.turned ? -90 : 0
+                visible: icon.picture === null
+                source: icon.source
+                maxSize: icon.maxSize
+            }
+            // The drawn picture, when there is one. Not made at all while the
+            // icon is hidden, so a dock without a clock carries no clock face.
+            // Given its box with the sides swapped on a turned dock, so that
+            // once turned back upright it fills the icon: this matters only
+            // for the wide clocks, the only icons that are not square.
+            Loader {
+                anchors.centerIn: parent
+                width: icon.turned ? parent.height : parent.width
+                height: icon.turned ? parent.width : parent.height
+                rotation: icon.turned ? -90 : 0
+                active: icon.picture !== null && icon.visible
+                sourceComponent: icon.picture
+            }
         }
 
-        // The icon, unless something drawn stands in for it. Turned back a
-        // quarter turn about its own middle when the dock is turned, inside
-        // the swing's rotation, so the swing still leans it about the side
-        // that stays put.
-        IconItem {
-            anchors.fill: parent
-            rotation: icon.turned ? -90 : 0
-            visible: icon.picture === null
-            source: icon.source
-            maxSize: icon.maxSize
-        }
-        // The drawn picture, when there is one. Not made at all while the
-        // icon is hidden, so a dock without a clock carries no clock face.
+        // The glow: the picture with a soft halo in the dock's blue round
+        // its own outline. Made only while glowing, so a still dock does no
+        // extra drawing.
         Loader {
             anchors.fill: parent
-            rotation: icon.turned ? -90 : 0
-            active: icon.picture !== null && icon.visible
-            sourceComponent: icon.picture
+            active: icon.glowing
+            sourceComponent: MultiEffect {
+                source: pictureBox
+                autoPaddingEnabled: true
+                shadowEnabled: true
+                shadowColor: "#3daee9"
+                shadowBlur: 1.0
+                shadowOpacity: 1.0
+                shadowScale: 1.08
+                shadowHorizontalOffset: 0
+                shadowVerticalOffset: 0
+                blurMax: 32
+                brightness: 0.12
+            }
+        }
+    }
+
+    /**
+     * <summary>The count in the icon's corner, on the side away from the screen edge.</summary>
+     * <remarks>Outside the picture, so it does not lean or hop, and turned back upright on a side edge so it can be read.</remarks>
+     */
+    Rectangle {
+        visible: icon.badge > 0
+        readonly property real across: Math.max(16, icon.width * 0.36)
+        width: Math.max(across, badgeText.implicitWidth + 8)
+        height: across
+        radius: height / 2
+        x: icon.width - width * 0.8
+        y: icon.atTop ? icon.height - height * 0.2 : -height * 0.2
+        rotation: icon.turned ? -90 : 0
+        color: "#da4453"
+        border.width: 1
+        border.color: "#b0000000"
+        Accessible.ignored: true
+
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: icon.badge > 99 ? "99+" : String(icon.badge)
+            color: "white"
+            font.bold: true
+            font.pixelSize: parent.height * 0.62
         }
     }
 

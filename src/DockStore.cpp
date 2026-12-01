@@ -20,6 +20,12 @@ const QString kListPart = QStringLiteral("Docks");
 const QString kListKey = QStringLiteral("Docks/inUse");
 /** <summary>Where "start with the session" has always been kept: the first dock's part.</summary> */
 const QString kStartKey = QStringLiteral("Dock/startWithSession");
+/** <summary>Whether the program shows its own tray icon. In a part of its own, which older versions do not read and leave alone.</summary> */
+const QString kTrayKey = QStringLiteral("Program/trayIcon");
+/** <summary>Whether Plasma's main panel is moved out of the way while the program runs.</summary> */
+const QString kHidePanelKey = QStringLiteral("Program/hidePlasmaPanel");
+/** <summary>What Plasma's panels were before they were moved, to put them back.</summary> */
+const QString kPanelSavedKey = QStringLiteral("Program/plasmaPanelSaved");
 
 } // namespace
 
@@ -44,6 +50,9 @@ DockStore::DockStore(const QString &filePath, const QString &autostartPath, cons
         hasList = settings.childGroups().contains(kListPart);
         listed = settings.value(kListKey).toStringList();
         m_startWithSession = settings.value(kStartKey, true).toBool();
+        m_trayIcon = DockSettings::readYesNo(settings.value(kTrayKey).toString(), true);
+        m_hidePlasmaPanel = DockSettings::readYesNo(settings.value(kHidePanelKey).toString(), false);
+        m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
     }
 
     // Before anything is written to a file from before several docks, it is
@@ -207,7 +216,55 @@ void DockStore::writeEverything()
     writeList();
     QSettings settings(m_filePath, QSettings::IniFormat);
     settings.setValue(kStartKey, m_startWithSession);
+    settings.setValue(kTrayKey, m_trayIcon);
+    settings.setValue(kHidePanelKey, m_hidePlasmaPanel);
+    if (!m_plasmaPanelSaved.isEmpty()) {
+        settings.setValue(kPanelSavedKey, m_plasmaPanelSaved);
+    }
     settings.sync();
+}
+
+void DockStore::writeProgramKey(const QString &key, const QVariant &value)
+{
+    if (!m_writable) {
+        return;
+    }
+    QSettings settings(m_filePath, QSettings::IniFormat);
+    if (value.isNull()) {
+        settings.remove(key);
+    } else {
+        settings.setValue(key, value);
+    }
+    settings.sync();
+}
+
+void DockStore::setTrayIcon(bool shown)
+{
+    if (shown == m_trayIcon) {
+        return;
+    }
+    m_trayIcon = shown;
+    writeProgramKey(kTrayKey, m_trayIcon);
+    Q_EMIT trayIconChanged();
+}
+
+void DockStore::setHidePlasmaPanel(bool hide)
+{
+    if (hide == m_hidePlasmaPanel) {
+        return;
+    }
+    m_hidePlasmaPanel = hide;
+    writeProgramKey(kHidePanelKey, m_hidePlasmaPanel);
+    Q_EMIT hidePlasmaPanelChanged();
+}
+
+void DockStore::setPlasmaPanelSaved(const QString &saved)
+{
+    if (saved == m_plasmaPanelSaved) {
+        return;
+    }
+    m_plasmaPanelSaved = saved;
+    writeProgramKey(kPanelSavedKey, saved.isEmpty() ? QVariant() : QVariant(saved));
 }
 
 void DockStore::setStartWithSession(bool start)
@@ -308,11 +365,18 @@ void DockStore::reload()
     }
     QStringList names;
     bool start = m_startWithSession;
+    bool tray = m_trayIcon;
+    bool hidePanel = m_hidePlasmaPanel;
     {
         const QSettings settings(m_filePath, QSettings::IniFormat);
         const bool hasList = settings.childGroups().contains(kListPart);
         names = hasList ? DockList::inUse(settings.value(kListKey).toStringList()) : DockList::inUse({});
         start = settings.value(kStartKey, true).toBool();
+        tray = DockSettings::readYesNo(settings.value(kTrayKey).toString(), true);
+        hidePanel = DockSettings::readYesNo(settings.value(kHidePanelKey).toString(), false);
+        // What the panels were is the program's own record, not a setting:
+        // it is read back only to follow a hand edit that clears it.
+        m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
     }
 
     bool changed = false;
@@ -352,6 +416,15 @@ void DockStore::reload()
             dock->setStartWithSession(m_startWithSession);
         }
         Q_EMIT startWithSessionChanged();
+    }
+
+    if (tray != m_trayIcon) {
+        m_trayIcon = tray;
+        Q_EMIT trayIconChanged();
+    }
+    if (hidePanel != m_hidePlasmaPanel) {
+        m_hidePlasmaPanel = hidePanel;
+        Q_EMIT hidePlasmaPanelChanged();
     }
 }
 

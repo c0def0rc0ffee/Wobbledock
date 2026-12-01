@@ -29,7 +29,7 @@ later. Order is not priority.
 
 - Skins: a documented, original skin format for the dock background and indicators.
 - Follow the Plasma colour scheme and blur.
-- Icon reflections, bounce on launch, attention animation.
+- Icon reflections, bounce on launch, attention animation. (Done in 3.3.0: a glow and a hop under the pointer.)
 - Labels above the icon under the pointer.
 
 ## Windows
@@ -41,8 +41,14 @@ later. Order is not priority.
 
 ## Docklets
 
-- (Done: a clock.)
+- (Done: a clock, with a face or in figures.)
+- (Done: a show desktop button, the system tray and a notifications bell, 3.3.0.)
 - Calendar, weather, battery, bin, system monitor.
+- A status docklet: battery, network and volume at a glance. Asked about on 30th November 2026; the bell was built instead.
+- The system tray: the XDG activation token some programs need before they will bring their window forward on Wayland.
+- The system tray: the older org.freedesktop.StatusNotifierWatcher name, for desktops other than Plasma.
+- The system tray: a setting to show Passive items as well.
+- The notifications bell: Plasma's own history, not only what arrived while the dock ran.
 - A documented way to add third party docklets.
 
 ## Tabbed docks

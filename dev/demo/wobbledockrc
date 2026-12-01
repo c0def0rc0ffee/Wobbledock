@@ -1,0 +1,8 @@
+[Dock]
+launchers=applications:firefox_firefox.desktop, applications:org.kde.dolphin.desktop, applications:org.kde.konsole.desktop, applications:emacs.desktop, applications:com.microsoft.VSCode.desktop, applications:org.kde.kate.desktop, applications:libreoffice-writer.desktop, applications:libreoffice-calc.desktop, applications:vlc.desktop, applications:spotify_spotify.desktop, applications:steam.desktop, applications:org.kde.gwenview.desktop, applications:org.wireshark.Wireshark.desktop, applications:systemsettings.desktop
+showRunning=false
+startWithSession=false
+
+[Program]
+trayIcon=false
+hidePlasmaPanel=false

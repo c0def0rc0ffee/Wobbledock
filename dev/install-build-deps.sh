@@ -28,6 +28,7 @@ packages=(
     liblayershellqtinterface-dev
     qml6-module-qttest
     plasma-wayland-protocols
+    libkf6statusnotifieritem-dev
 )
 
 # A failed refresh must not stop the install: one unrelated third party

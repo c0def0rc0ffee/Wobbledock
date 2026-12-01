@@ -92,7 +92,7 @@ struct Placement {
     QString screen;
     /** <summary>The dock's edge, as the settings hold it.</summary> */
     QString edge;
-    /** <summary>How it sits with windows: "reserve", "front" or "autohide".</summary> */
+    /** <summary>How it sits with windows: "reserve", "front", "autohide" or "behind".</summary> */
     QString mode;
     /** <summary>How far it reaches in from its edge, in pixels.</summary> */
     int depth = 0;
