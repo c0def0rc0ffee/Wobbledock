@@ -26,6 +26,14 @@ namespace LauncherList {
  * Launcher addresses in dock order. The two "preferred" addresses follow
  * whatever file manager and browser the user has chosen.
  * </returns>
+ * <remarks>
+ * Since 3.5.0 they depend on the desktop (PLAN.md section 25.11 item 4):
+ * DesktopRules::defaultLaunchers, given the names in XDG_CURRENT_DESKTOP (Plasma's when it names none) and,
+ * on a desktop other than Plasma, the launcher entries installed in the
+ * application folders. On Plasma the list is the same four as always and the
+ * disk is not read. The tests run with XDG_CURRENT_DESKTOP set to KDE, which
+ * tests/CMakeLists.txt arranges.
+ * </remarks>
  */
 QStringList defaults();
 

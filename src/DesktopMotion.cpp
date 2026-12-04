@@ -4,14 +4,17 @@
  */
 #include "DesktopMotion.h"
 
+#include "DesktopRules.h"
+
 #include <QFileInfo>
+#include <QProcess>
 #include <QSettings>
 #include <QStandardPaths>
 
 DesktopMotion::DesktopMotion(const QString &filePath, QObject *parent)
     : QObject(parent)
     , m_filePath(filePath)
-    , m_off(animationsOffIn(filePath))
+    , m_off(animationsOffIn(filePath) || cinnamonAnimationsOff())
 {
 }
 
@@ -36,9 +39,29 @@ bool DesktopMotion::animationsOffIn(const QString &filePath)
     return ok && factor == 0.0;
 }
 
+bool DesktopMotion::animationsOffInGsettings(const QString &text)
+{
+    return text.trimmed() == QLatin1String("false");
+}
+
+bool DesktopMotion::cinnamonAnimationsOff()
+{
+    const QStringList names = Wobbledock::DesktopRules::desktopNames(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+    if (!names.contains(QStringLiteral("X-Cinnamon"))) {
+        return false;
+    }
+    // Only read, never set.
+    QProcess query;
+    query.start(QStringLiteral("gsettings"), {QStringLiteral("get"), QStringLiteral("org.cinnamon.desktop.interface"), QStringLiteral("enable-animations")});
+    if (!query.waitForFinished(2000) || query.exitStatus() != QProcess::NormalExit) {
+        return false;
+    }
+    return animationsOffInGsettings(QString::fromUtf8(query.readAllStandardOutput()));
+}
+
 void DesktopMotion::refresh()
 {
-    const bool off = animationsOffIn(m_filePath);
+    const bool off = animationsOffIn(m_filePath) || cinnamonAnimationsOff();
     if (off != m_off) {
         m_off = off;
         Q_EMIT animationsOffChanged();

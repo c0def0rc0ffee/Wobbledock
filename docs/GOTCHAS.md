@@ -262,3 +262,62 @@ Measurements behind them are in the work record, which is kept outside this repo
 75. **A dbusmenu row's roles are called enabled and checked.** A QML delegate that
     declares them as required properties shadows the item's own `enabled`; read
     them through `model` instead, as `TrayMenu.qml` does.
+
+## 3.5.0: Cinnamon on X11
+
+76. **Qt 6.4's `QWindow::setMask` on X11 sets the bounding shape, not the input
+    shape.** It cuts off the drawing of an icon zoomed into the headroom as well as
+    letting clicks through. Measured with `xcb_shape_get_rectangles` on 2nd December
+    2026. On X11 `InputMask` sets the input shape with xcb-shape and leaves the
+    bounding shape whole. Wayland is unchanged.
+77. **Qt 6.4 makes the dock's native window afresh when it is first shown on some
+    edges, without a surface event.** The top and left edges showed it: the shape and
+    window properties went to the old window and the new one had none. `InputMask`
+    and `DockSurface` compare the native window's id on every expose and apply
+    everything again when it has changed.
+78. **An X event mask is per connection and per window, and Qt's connection is ours.**
+    Selecting property changes on a client window with `XCB_CW_EVENT_MASK` replaces
+    the mask Qt set when that window is one of this program's own, such as the start
+    menu, and Qt then never hears its focus or keys. `X11Atoms::watch` adds to the
+    current mask, the root window's included.
+79. **Muffin keeps a dock type window above normal ones whatever its state says.**
+    `_NET_WM_STATE_BELOW` on a `_NET_WM_WINDOW_TYPE_DOCK` window did nothing. "Stay
+    behind windows" on X11 makes the dock an ordinary frameless window kept below,
+    off the task bar and pager, while it is behind, and a dock again when it comes
+    to the front.
+80. **A strut is only honoured on an edge of the whole screen area.** Struts are
+    measured from the root window's edges, so a right edge strut on the left of two
+    side by side monitors would take the whole second monitor. `DockSurface` refuses
+    to set one where another screen lies beyond the edge, logs it once, and the
+    settings window says so.
+81. **Qt 6.4 QML cannot set a property its Qt does not have, even in a branch that
+    never runs.** `popupType` (6.8), `uniformCellWidths` (6.6) and `MultiEffect`
+    (6.5) are the cases. The popups and the glow come in a file per Qt version,
+    chosen by CMake under one name; `uniformCellWidths` is set from script only
+    where it exists.
+82. **`_NET_WM_PID` cannot be trusted alone.** Some browsers and sandboxed programs
+    report 2 or a number from another namespace. `WindowMatch::pidTrusted` needs a
+    pid above 2 and `WM_CLIENT_MACHINE` equal to this machine before the command line
+    is read, and the command line never picks an entry by itself.
+83. **The tests run as if on Plasma.** `LauncherList::defaults` and the start menu
+    follow `XDG_CURRENT_DESKTOP`, so `tests/CMakeLists.txt` sets it to `KDE` for
+    every test; the X11 rules are tested with their desktop names passed in.
+84. **A carriage return escape in QML breaks the build on Qt 6.10.** A string
+    holding `\r` in a binding is written into the compiled QML's C++ as a raw
+    carriage return inside `QStringLiteral`, and the compiler stops with
+    "unterminated argument list". Found on 4th December 2026 in the start menu's
+    drag data, which now carries one address and no line ending.
+85. **`QUrl::toLocalFile` keeps another machine's name.** `file://host/a.png`
+    comes back as `//host/a.png`, which `QDir::cleanPath` then turns into
+    `/host/a.png`, a path on this machine. `ItemImages::cleanPath` refuses any
+    `file:` address with a host before asking for the local path. Found by the
+    specification tests.
+86. **The start menu's window is larger than the menu.** It is all the room the
+    screen has for the menu, with the panel drawn against the side nearest the
+    dock and `InputMask` letting the pointer through the rest. A layer shell
+    surface is resized or moved a moment after it is asked to be, so a window
+    that changed under a held edge would report the pointer in the old
+    coordinates and judder. So neither its size nor its margins depend on the
+    panel: the panel's place in line with the start button is an offset inside
+    the window. A first version tied the window to the panel's margin, and a
+    menu far along the dock could then be made narrower but never wider again.

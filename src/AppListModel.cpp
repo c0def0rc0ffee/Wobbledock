@@ -4,12 +4,15 @@
  */
 #include "AppListModel.h"
 
+#include "DesktopRules.h"
+
 #include "LauncherDrop.h"
 
 #include <QLocale>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
+#include <QUrl>
 
 QString AppListModel::allGroup()
 {
@@ -67,6 +70,8 @@ QVariant AppListModel::data(const QModelIndex &index, int role) const
         return entry.path;
     case IdRole:
         return entry.id;
+    case UrlRole:
+        return QUrl::fromLocalFile(entry.path).toString(QUrl::FullyEncoded);
     default:
         return {};
     }
@@ -74,7 +79,7 @@ QVariant AppListModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> AppListModel::roleNames() const
 {
-    return {{NameRole, "name"}, {IconRole, "icon"}, {PathRole, "path"}, {IdRole, "id"}};
+    return {{NameRole, "name"}, {IconRole, "icon"}, {PathRole, "path"}, {IdRole, "id"}, {UrlRole, "url"}};
 }
 
 QStringList AppListModel::searchPathInUse() const
@@ -92,9 +97,18 @@ void AppListModel::reload()
         language.clear();
     }
     const QStringList path = searchPathInUse();
-    m_all = AppList::entriesInFolders(folders, language, [&path](const QString &program) {
-        return AppList::programInstalled(program, path);
-    });
+    // Entries are read against the desktop actually running and the session
+    // Qt is in (PLAN.md section 25.3), so Cinnamon's menu holds Cinnamon's
+    // applications. No desktop names at all is taken as Plasma's, as before.
+    QStringList desktops = Wobbledock::DesktopRules::desktopNames(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+    if (desktops.isEmpty()) {
+        desktops = {QStringLiteral("KDE")};
+    }
+    // The session type, from which Qt itself picks its platform; read here
+    // rather than from Qt Gui, which the model does not need otherwise.
+    const QString platform = qEnvironmentVariable("XDG_SESSION_TYPE") == QLatin1String("x11") ? QStringLiteral("xcb") : QStringLiteral("wayland");
+    m_all = AppList::entriesInFolders(
+        folders, language, [&path](const QString &program) { return AppList::programInstalled(program, path); }, desktops, platform);
 
     QStringList groups{allGroup()};
     const QStringList order = AppList::groupOrder();

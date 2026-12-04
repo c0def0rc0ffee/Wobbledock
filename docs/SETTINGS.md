@@ -2,7 +2,7 @@
 
 Choose Settings from the dock's right click menu. Every change takes effect and is saved as you make it. Open settings file, at the foot of the window, opens the file itself.
 
-The window has five sections, chosen from the list down its left side: Placement (screen, edge, place along it, how the dock sits with windows, and, for every dock, starting at login, the tray icon and Plasma's panel), Appearance (start button, icon size, background), Effects (zoom, swing, glow and hop), Docklets (clock, show desktop, system tray, notifications bell, and which running applications show) and About. Add a dock is at the foot of the list. Once there is more than one dock, the dock chooser and Remove this dock appear at the top; with one dock they are hidden, since there is nothing to choose or remove. Choosing another dock in the box shows its settings at once in the same window, on the same section: there is one settings window for every dock. So you can see which dock the settings are for, that dock flashes a blue outline three times when the window opens on it and whenever you switch to it. With the desktop's animations switched off it shows the outline steadily for a moment instead of flashing. Defaults, Open settings file and Close stay at the foot. With the list chosen, the up and down arrows move between sections; Control and Page Down or Page Up, or Control and Tab, do so from anywhere in the window.
+The window has five sections, chosen from the list down its left side: Placement (screen, edge, place along it, how the dock sits with windows, and, for every dock, starting at login, the tray icon and, on Plasma, Plasma's panel), Appearance (start button, icon size, background), Effects (zoom, swing, glow and hop), Docklets (clock, show desktop, system tray, notifications bell, and which running applications show) and About. Add a dock is at the foot of the list. Once there is more than one dock, the dock chooser and Remove this dock appear at the top; with one dock they are hidden, since there is nothing to choose or remove. Choosing another dock in the box shows its settings at once in the same window, on the same section: there is one settings window for every dock. So you can see which dock the settings are for, that dock flashes a blue outline three times when the window opens on it and whenever you switch to it. With the desktop's animations switched off it shows the outline steadily for a moment instead of flashing. Defaults, Open settings file and Close stay at the foot. With the list chosen, the up and down arrows move between sections; Control and Page Down or Page Up, or Control and Tab, do so from anywhere in the window.
 
 The settings window is built to be worked from the keyboard alone once it is open, but that has not yet been checked by hand (see [MANUAL-CHECKS.md](MANUAL-CHECKS.md)).
 
@@ -45,6 +45,11 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `hoverGlow` | A glow round the icon under the pointer | yes or no | no |
 | `hoverBounce` | An icon hops once as the pointer arrives on it | yes or no | no |
 | `showRunning` | Which applications that are running but not pinned get an icon. Pinned ones always have one | yes for all of them, `screen` for those on the dock's own screen, no for none | yes for the first dock, `screen` for any other |
+| `startMenuWidth` | How wide the menu of applications is, in pixels. Held to what the screen has room for when the menu opens | 440 to 2000 | 640 |
+| `startMenuHeight` | How tall the menu of applications is, in pixels. Held in the same way | 300 to 1400 | 480 |
+| `startMenuBackground` | A picture drawn behind the menu of applications, as a full path. Empty for the menu's own dark background | a path starting with `/` | empty |
+| `itemIcons` | Dock items that show a picture of your own in place of their icon. See "Pictures of your own" below | a list of `key=/path` entries | empty |
+| `itemBackgrounds` | Dock items that show a picture of your own behind their icon | a list of `key=/path` entries | empty |
 
 ## More than one dock
 
@@ -119,15 +124,15 @@ On the Docklets tab a dock can have three more things beside its applications, e
 
 The order is fixed. At the right end, from the applications outwards: the tray, the clock, the bell, the show desktop button. At the left end it is the mirror, after the start button: the show desktop button, the bell, the clock, the tray. So the tray always sits next to the applications and the show desktop button always at the very end. Defaults leaves all of them alone, as it does the clock.
 
-All three are written for Plasma. On another desktop the button does nothing and the tray and the bell stay empty, each saying so once in the log.
+All three were written for Plasma. Since 3.5.0, on Cinnamon on X11 the show desktop button and the tray work as well; the bell needs Plasma, and the settings window says so there. On any other desktop the button does nothing and the tray and the bell stay empty, each saying so once in the log.
 
 ### Show desktop
 
-A click moves every window aside to show the desktop; another brings them back. While the desktop is showing the button wears the active mark, so you can tell which way the next click goes. It asks KWin to do this, and shows KWin's own state, so it is right however the desktop was shown.
+A click moves every window aside to show the desktop; another brings them back. While the desktop is showing the button wears the active mark, so you can tell which way the next click goes. It asks KWin to do this, and shows KWin's own state, so it is right however the desktop was shown. On X11 without KWin, such as Cinnamon, it asks the window manager the standard X11 way and reads the state back the same way.
 
 ### The system tray
 
-The icons programs put in the system tray, one on the dock for each, beside the applications, growing and swinging like them. Plasma's own panel keeps its tray too; the dock shows the same items.
+The icons programs put in the system tray, one on the dock for each, beside the applications, growing and swinging like them. The desktop's own panel keeps its tray too, on Plasma and on Cinnamon; the dock shows the same items.
 
 - A left click opens the program, or its menu if that is all it offers. A middle click does the program's second action, if it has one. The wheel is passed to the item, which is how volume icons are turned up and down.
 - A right click opens the item's menu, drawn inside the dock. A submenu opens in its place, with Back at the top.
@@ -163,9 +168,34 @@ Neither runs while you drag an icon, while a menu or a panel is open, or while t
 
 **If an autohiding dock will not come back**, set `mode=reserve` in the settings file and save. It should reappear straight away.
 
+## The menu's size
+
+Open the menu of applications and pull the edge that faces away from the dock, or the corner, to make it wider or taller. Above a bottom dock those are the top and right edges; below a top dock, the bottom and right; beside a dock on the left, the right and bottom; beside one on the right, the left and bottom. The pointer changes shape over them. There is no way to change the size from the keyboard other than editing `startMenuWidth` and `startMenuHeight` in the settings file.
+
+- The menu grows away from the dock and, along it, away from the start button as far as the edge of the screen. A size set larger than that in the settings file makes it slide back along the dock to stay on the screen.
+- The size is kept for each dock, in `startMenuWidth` and `startMenuHeight`. On a screen too small for it the menu opens as large as fits, and the kept size is left alone.
+- Not yet checked by hand on a screen, on Plasma or on Cinnamon: see `docs/MANUAL-CHECKS.md`.
+
+## Dragging an application to the dock
+
+Hold the button on an application in the menu and move: it comes away as a drag of its launcher file, and dropping it on the dock pins it where it is dropped, exactly as a launcher dragged from a file manager is. The menu stays open afterwards. Dropped anywhere else that takes a launcher file, such as the desktop, it is whatever that place makes of it; nothing is ever moved, only copied.
+
+Because a press on an application may now be the start of a drag, holding the button on an application and pulling no longer scrolls the grid. The wheel and the arrow keys do, as before.
+
+## Pictures of your own
+
+Right click an application on the dock, or the start button, for "Choose icon picture…" and "Choose background picture…". The first shows your picture in place of the icon, whole and never stretched out of shape. The second puts your picture behind the icon as a tile with rounded corners, and the icon is then drawn a little smaller so the tile shows round it. An item can have either or both, and the same menu removes each. The picture behind the menu of applications is chosen under "Menu of applications" in Appearance, and is dimmed so that names can be read on it.
+
+- Any kind of picture Qt can read on your machine will do: PNG, JPEG, SVG and usually WebP.
+- A folder, a device or anything else that is not an ordinary file is never read as a picture.
+- Only the path is kept, never a copy of the picture. If the file is moved, or is on a drive that is not there, the item looks as it would without it and the setting is kept for when the file comes back.
+- A picture belongs to the application, by its launcher's name, on that dock. Unpinning the application keeps its pictures for if it is pinned again. A window that belongs to no installed application cannot have one. The clock, the tray's items and the other docklets cannot either.
+- In the file each list holds one entry for each item: the item's key, `=`, and the picture's full path. The key is the launcher's address, such as `applications:org.kde.dolphin.desktop`, or `wobbledock:start` for the start button. An entry whose path does not start with `/`, a second entry for the same key, and anything past 500 entries are dropped when the file is read. Only a file on this machine is taken, never an address on the network.
+- Defaults leaves every picture alone.
+
 ## Defaults
 
-Defaults, in the settings window, puts back the sizes, the position along the edge, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. The glow and the hop go back to off. Your pinned applications, the clock and the other docklets, and the screen edge the dock is on are not changed. (Before 3.2.0, Defaults moved the dock to the bottom edge.)
+Defaults, in the settings window, puts back the sizes, the size of the menu of applications, the position along the edge, the screen, the mode, the background, the start button, the showing of running applications, and the zoom and swing, with the side icons swing from. The glow and the hop go back to off. Your pinned applications, the clock and the other docklets, the screen edge the dock is on and every picture you have chosen are not changed. (Before 3.2.0, Defaults moved the dock to the bottom edge.)
 
 ## Starting at login
 

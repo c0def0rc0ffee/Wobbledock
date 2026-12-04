@@ -798,7 +798,9 @@ ApplicationWindow {
                                     model: [{
                                             "value": "reserve",
                                             "title": qsTr("Keep its own space"),
-                                            "detail": qsTr("Windows resize to leave room. The dock is always visible.")
+                                            // On X11 the window manager only keeps space on an edge
+                                            // of the whole screen area (PLAN.md section 25.11 item 2).
+                                            "detail": qsTr("Windows resize to leave room. The dock is always visible.") + (Platform.x11 ? " " + qsTr("On this desktop a dock can only keep space on an edge that no other screen touches; elsewhere it stays in front instead.") : "")
                                         }, {
                                             "value": "front",
                                             "title": qsTr("Stay in front"),
@@ -869,8 +871,10 @@ ApplicationWindow {
                                     onToggled: win.store.trayIcon = checked
                                 }
                                 // Plasma's own panel moved out of the docks' way.
+                                // Only on Plasma, the one desktop whose panel it can move.
                                 CheckBox {
                                     id: hidePanelBox
+                                    visible: Platform.kde
                                     text: qsTr("Move Plasma's panel out of the way while Wobbledock runs")
                                     Accessible.description: hidePanelNote.text
                                     checked: win.store.hidePlasmaPanel
@@ -880,6 +884,7 @@ ApplicationWindow {
                                 // Says what that does, and that it is undone.
                                 Label {
                                     id: hidePanelNote
+                                    visible: Platform.kde
                                     text: qsTr("The panel with the task manager moves to the top edge, hides itself and is made as thin as Plasma allows. Its edge, hiding and size are put back when you quit Wobbledock or untick this.")
                                     wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
@@ -980,6 +985,56 @@ ApplicationWindow {
                                     text: qsTr("%1 per cent").arg(Math.round(win.settings.backgroundOpacity))
                                     Accessible.ignored: true
                                     Layout.minimumWidth: 110
+                                }
+                            }
+                        }
+
+                        /**
+                         * <summary>The owner's own picture behind the menu of applications: which it is, a button to choose one and a button to remove it.</summary>
+                         * <remarks>Follows the settings object by binding alone and needs no entry in the list of handlers that put controls right: nothing here is dragged or typed into, so no binding is ever broken.</remarks>
+                         */
+                        GroupBox {
+                            title: qsTr("Menu of applications")
+                            Layout.fillWidth: true
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 8
+
+                                /** <summary>Says which picture is set, by its full path, or that there is none. Text, so a screen reader reads it with the group.</summary> */
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: win.settings.startMenuBackground === "" ? qsTr("Background picture: none. The menu has its own dark background.")
+                                                                                  : qsTr("Background picture: %1").arg(win.settings.startMenuBackground)
+                                }
+                                RowLayout {
+                                    spacing: 8
+
+                                    /** <summary>Opens the desktop's file chooser. Nothing changes unless a file is chosen there.</summary> */
+                                    Button {
+                                        text: qsTr("Choose picture…")
+                                        Accessible.description: qsTr("Opens a file chooser for the picture drawn behind the menu of applications.")
+                                        onClicked: menuPicturePicker.pick(qsTr("Choose a background picture for the menu"))
+                                    }
+                                    /** <summary>Goes back to the menu's own dark background. Greyed out when there is no picture to remove. The file itself is not touched.</summary> */
+                                    Button {
+                                        text: qsTr("Remove picture")
+                                        enabled: win.settings.startMenuBackground !== ""
+                                        onClicked: win.settings.startMenuBackground = ""
+                                    }
+                                }
+                                /** <summary>Says where the menu's size and a dock item's own pictures are changed, since neither is in this window.</summary> */
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: qsTr("The picture is dimmed so that names can be read on it. To change the menu's size, open it and pull its edge or corner. To give a dock item its own icon or background picture, right click it on the dock.")
+                                }
+
+                                /** <summary>The file chooser for the menu's background picture. What is chosen goes straight to the settings, which clean the path and save.</summary> */
+                                ImagePicker {
+                                    id: menuPicturePicker
+                                    onPicked: path => win.settings.startMenuBackground = path
                                 }
                             }
                         }
@@ -1287,7 +1342,9 @@ ApplicationWindow {
 
                         // Said once for every docklet below.
                         Label {
-                            text: qsTr("Each docklet sits at the end of the dock you choose. They work with Plasma: show desktop needs KWin, and the tray and the bell need Plasma's own services.")
+                            // What each docklet needs, said for the desktop in use (PLAN.md section 25).
+                            text: Platform.kde ? qsTr("Each docklet sits at the end of the dock you choose. They work with Plasma: show desktop needs KWin, and the tray and the bell need Plasma's own services.")
+                                               : qsTr("Each docklet sits at the end of the dock you choose. On this desktop the clock, show desktop and the tray work; the notifications bell needs Plasma.")
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
@@ -1296,11 +1353,19 @@ ApplicationWindow {
                         // to a row in a narrow window, where two would cut their
                         // words off.
                         GridLayout {
+                            id: dockletGrid
                             columns: dockletsPage.availableWidth >= 560 ? 2 : 1
                             columnSpacing: 12
                             rowSpacing: 12
-                            uniformCellWidths: true
                             Layout.fillWidth: true
+                            // Columns of equal width. uniformCellWidths is Qt 6.6,
+                            // so it is set from script only where it exists; on
+                            // older Qt the columns follow their contents (PLAN.md
+                            // section 25).
+                            Component.onCompleted: {
+                                if ("uniformCellWidths" in dockletGrid)
+                                    dockletGrid.uniformCellWidths = true;
+                            }
 
                             GroupBox {
                                 title: qsTr("Clock")
@@ -1505,6 +1570,9 @@ ApplicationWindow {
                                         id: bellBox
                                         text: qsTr("Show a notifications bell")
                                         Accessible.description: bellNote.text
+                                        // Plasma only: no other desktop lets a program watch its
+                                        // notifications (PLAN.md section 25.6, settled by the owner).
+                                        enabled: Platform.kde || win.settings.showNotifications
                                         Layout.columnSpan: 3
                                         checked: win.settings.showNotifications
                                         /** <summary>Switches this dock's notifications bell on or off.</summary> */
@@ -1512,7 +1580,8 @@ ApplicationWindow {
                                     }
                                     Label {
                                         id: bellNote
-                                        text: qsTr("Counts the notifications that arrive while the dock runs. A click lists them, with a switch for do not disturb.")
+                                        text: Platform.kde ? qsTr("Counts the notifications that arrive while the dock runs. A click lists them, with a switch for do not disturb.")
+                                                           : qsTr("Needs Plasma, whose notification server lets the dock see each notification. This desktop has no such way, so the bell is not available here.")
                                         wrapMode: Text.WordWrap
                                         Accessible.ignored: true
                                         Layout.columnSpan: 3
@@ -1797,7 +1866,7 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back this dock's screen, place along the edge, sizes, background, start button, zoom, swing, glow and hop. Pinned applications, docklets and the screen edge are kept.")
+                text: qsTr("Defaults puts back this dock's screen, place along the edge, sizes, the menu's size, background, start button, zoom, swing, glow and hop. Pinned applications, docklets, the screen edge and every picture you have chosen are kept.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true

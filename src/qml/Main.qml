@@ -2,7 +2,9 @@
  * <summary>
  * One dock's window: a layer shell surface along one edge of the screen,
  * bottom, top, left or right, as that dock's settings say, holding one Dock. Root.qml
- * makes one of these for each dock in use.
+ * makes one of these for each dock in use. On X11 (since 3.5.0, PLAN.md
+ * section 25.3) it is an ordinary window that DockSurface marks as a dock
+ * and places at that edge; "layer shell surface" below means either.
  * </summary>
  * <remarks>
  * The surface spans the screen along its edge and is deep enough for the
@@ -35,7 +37,6 @@
  */
 import QtQuick
 import QtQuick.Window
-import org.kde.layershell as LayerShell
 import Wobbledock
 
 Window {
@@ -166,16 +167,25 @@ Window {
     // shows the window. Do not set this to true here.
     visible: false
 
-    LayerShell.Window.anchors: root.turned ? ((root.settings.edge === "left" ? LayerShell.Window.AnchorLeft : LayerShell.Window.AnchorRight) | LayerShell.Window.AnchorTop
-                                              | LayerShell.Window.AnchorBottom)
-                                           : ((dock.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft
-                                              | LayerShell.Window.AnchorRight)
-    /** <summary>In front of windows, or behind them for a dock set to stay behind while it is not in use. The autohiding dock is always in front.</summary> */
-    LayerShell.Window.layer: root.settings.mode === "behind" && !dock.raised ? LayerShell.Window.LayerBottom : LayerShell.Window.LayerTop
-    /** <summary>What the store worked out for this dock: its own reservation, none, or to ignore reservations and sit beside the dock that carries one.</summary> */
-    LayerShell.Window.exclusionZone: root.zone
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
-    LayerShell.Window.scope: "wobbledock"
+    /**
+     * <summary>Where the dock sits: the layer shell on Wayland, placed by hand on X11 (PLAN.md section 25.3).</summary>
+     * <remarks>The same values the layer shell's own properties carried before 3.5.0.</remarks>
+     */
+    DockSurface {
+        id: surface
+        window: root
+        role: DockSurface.Dock
+        anchors: root.turned ? ((root.settings.edge === "left" ? DockSurface.AnchorLeft : DockSurface.AnchorRight) | DockSurface.AnchorTop
+                                | DockSurface.AnchorBottom)
+                             : ((dock.atTop ? DockSurface.AnchorTop : DockSurface.AnchorBottom) | DockSurface.AnchorLeft
+                                | DockSurface.AnchorRight)
+        /** <summary>In front of windows, or behind them for a dock set to stay behind while it is not in use. The autohiding dock is always in front.</summary> */
+        layer: root.settings.mode === "behind" && !dock.raised ? DockSurface.LayerBottom : DockSurface.LayerTop
+        /** <summary>What the store worked out for this dock: its own reservation, none, or to ignore reservations and sit beside the dock that carries one.</summary> */
+        exclusiveZone: root.zone
+        keyboard: false
+        scope: "wobbledock"
+    }
 
     /**
      * <summary>Holds the dock, and turns it a quarter turn clockwise for a side edge.</summary>
@@ -298,7 +308,7 @@ Window {
         sourceComponent: StartMenu {
             transientParent: null
             dockScreen: root.screen
-            dockLayerScreen: root.LayerShell.Window.screen
+            dockLayerScreen: surface.screen
             atTop: dock.atTop
             sideEdge: root.turned ? root.settings.edge : ""
             dockLength: root.turned ? root.height : 0
@@ -307,6 +317,7 @@ Window {
             // that the menu is then placed beyond.
             dockReserves: root.zone !== 0
             buttonX: dock.startMenuX
+            settings: root.settings
             verbose: root.verbose
             /** <summary>The menu asked to close: chosen, clicked away from, or Escape.</summary> */
             onCloseRequested: root.closeStartMenu()

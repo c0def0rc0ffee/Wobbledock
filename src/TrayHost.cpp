@@ -3,6 +3,13 @@
  */
 #include "TrayHost.h"
 
+#include "Platform.h"
+
+#include <QCursor>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QtGui/qpa/qplatformscreen.h>
+
 #include "TrayRules.h"
 
 #include <QCoreApplication>
@@ -390,7 +397,20 @@ void TrayHub::call(const QString &key, const QString &method, QObject *caller)
             continue;
         }
         QDBusMessage call = QDBusMessage::createMethodCall(item.service, item.path, itemInterface, method);
-        call << 0 << 0;
+        // Where the click was, for items that put up something of their own
+        // there. Only X11 can say; Wayland gives nought, nought.
+        QPoint at;
+        if (Platform::instance()->x11()) {
+            at = QCursor::pos();
+            if (QScreen *screen = QGuiApplication::screenAt(at)) {
+                // From the screen's logical top left to its native one, which
+                // differ on screens of mixed scale.
+                const QPoint origin = screen->geometry().topLeft();
+                const QPoint nativeOrigin = screen->handle() ? screen->handle()->geometry().topLeft() : origin;
+                at = nativeOrigin + (at - origin) * screen->devicePixelRatio();
+            }
+        }
+        call << at.x() << at.y();
         const bool hasMenu = !item.menuPath.isEmpty();
         auto *watch = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
         const QPointer<QObject> asker(caller);

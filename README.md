@@ -2,22 +2,22 @@
 
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="docs/SETTINGS.md">Settings</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="BACKLOG.md">Backlog</a></p>
 
-Wobbledock is a dock for KDE Plasma 6 on Wayland whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain Plasma panel.
+Wobbledock is a dock for KDE Plasma 6 on Wayland, and since 3.5.0 for Cinnamon on X11, whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain panel.
 
-Status: version 3.3.1, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
+Status: version 3.5.0, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
 
 <p align="center"><img src="docs/media/zoom-swing.gif" width="499" alt="Wobbledock, its icons tilting and swinging as the pointer sweeps along them and settling once it leaves"></p>
 
 ## Quick start
 
-You need a KDE Plasma 6 Wayland session and Qt 6.8 or newer.
+You need a KDE Plasma 6 Wayland session, or an X11 session such as Cinnamon on Linux Mint 22, and Qt 6.4 or newer.
 
 ```bash
 sudo bash dev/install-build-deps.sh
 dev/run.sh
 ```
 
-- The first line installs the build tools. It is for Ubuntu or Kubuntu only; on other distributions install the equivalents listed in [docs/BUILDING.md](docs/BUILDING.md).
+- The first line installs the build tools. It is for Ubuntu, Kubuntu or Linux Mint only, and picks the Plasma or the X11 list by what the archive offers; on other distributions install the equivalents listed in [docs/BUILDING.md](docs/BUILDING.md).
 - `dev/run.sh` needs no root. It builds outside the project folder, runs the tests, copies the program under your data folder, installs a launcher entry and the icon for your user, then starts the dock.
 - `dev/run.sh` does not register the dock to start at login. Starting it later from the application menu does register it; switch "Start when I log in" off in Settings to stop that.
 - Without the launcher entry the dock shows launchers only, not running applications.
@@ -59,7 +59,7 @@ dev/run.sh
 
 - Left click an icon to start the application, bring it forward, or minimise it when it is already at the front. Middle click starts another instance.
 - Right click an icon to pin or unpin it, start another instance or close it. Right click anywhere on the dock for Settings or Quit Wobbledock.
-- Click the start button at the left end of the dock, or the top end of a dock on a side edge, for a menu of applications. Pick a group, then click an application to start it. Click the button again, click elsewhere or press Escape to close the menu.
+- Click the start button at the left end of the dock, or the top end of a dock on a side edge, for a menu of applications. Pick a group, then click an application to start it. Click the button again, click elsewhere or press Escape to close the menu. Pull the menu's edge or corner to make it wider or taller, and drag an application from it onto the dock to pin it.
 - With the menu open, type to search. Arrow keys move, Tab goes between the groups and the applications, and Enter starts what is outlined.
 - Restart and Shut Down, at the foot of the menu, ask the desktop to show its own confirmation screen.
 - Drag an installed application onto the dock to pin it. The icons part to show where it will land. Anything that is not an installed application is refused.

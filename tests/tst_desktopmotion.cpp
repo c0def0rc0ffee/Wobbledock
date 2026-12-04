@@ -70,6 +70,24 @@ private Q_SLOTS:
         QCOMPARE(DesktopMotion::animationsOffIn(path), off);
     }
 
+    /** <summary>Cinnamon's switch reads as off only for gsettings' plain "false"; anything doubtful leaves the swing on (PLAN.md section 25.3).</summary> */
+    void gsettingsAnswer()
+    {
+        QVERIFY(DesktopMotion::animationsOffInGsettings(QStringLiteral("false\n")));
+        QVERIFY(DesktopMotion::animationsOffInGsettings(QStringLiteral("  false ")));
+        QVERIFY(!DesktopMotion::animationsOffInGsettings(QStringLiteral("true\n")));
+        QVERIFY(!DesktopMotion::animationsOffInGsettings(QString()));
+        QVERIFY(!DesktopMotion::animationsOffInGsettings(QStringLiteral("No such schema \"org.cinnamon.desktop.interface\"\n")));
+        QVERIFY(!DesktopMotion::animationsOffInGsettings(QStringLiteral("False")));
+    }
+
+    /** <summary>Text that only holds the word, such as an error naming it, is not an answer of false.</summary> */
+    void gsettingsAnswerMustBeExact()
+    {
+        QVERIFY(!DesktopMotion::animationsOffInGsettings(QStringLiteral("No such key \"false\"\n")));
+        QVERIFY(!DesktopMotion::animationsOffInGsettings(QStringLiteral("falsehood")));
+    }
+
     /** <summary>Reading never changes the file.</summary> */
     void reading_doesNotWrite()
     {

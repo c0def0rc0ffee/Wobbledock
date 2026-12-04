@@ -2,7 +2,9 @@
  * <summary>The program's own icon in the system tray, with its menu: Settings, Add a dock, Hide or Show the docks, and Quit.</summary>
  * <remarks>
  * Made with KDE's StatusNotifierItem, the way Plasma's own programs put an
- * icon in the tray. It only asks: each choice is a signal that Root, which
+ * icon in the tray, where the build has KDE Frameworks; since 3.5.0 a build
+ * without them, as on Linux Mint, uses Qt's QSystemTrayIcon, which speaks the
+ * same protocol to the same tray (PLAN.md section 25.3). It only asks: each choice is a signal that Root, which
  * owns the windows, carries out. Shown while the store's trayIcon option is
  * on, and taken away, item and all, while it is off. A left click opens the
  * settings, a middle click hides or shows every dock, a right click opens
@@ -18,7 +20,6 @@
 #include <QPointer>
 
 class DockStore;
-class KStatusNotifierItem;
 class QAction;
 class Updater;
 
@@ -73,8 +74,11 @@ private:
 
     /** <summary>The store holding the option.</summary> */
     DockStore *m_store;
-    /** <summary>The item while the icon shows; null while it does not.</summary> */
-    QPointer<KStatusNotifierItem> m_item;
+    /**
+     * <summary>The item while the icon shows; null while it does not.</summary>
+     * <remarks>KDE's KStatusNotifierItem where the build has it, otherwise Qt's QSystemTrayIcon, which speaks the same protocol to the same tray (PLAN.md section 25.3).</remarks>
+     */
+    QPointer<QObject> m_item;
     /** <summary>The menu's hide and show entry, while the item exists.</summary> */
     QPointer<QAction> m_toggle;
     /** <summary>The menu's entry for a newer version, while the item exists. Hidden unless one is out.</summary> */

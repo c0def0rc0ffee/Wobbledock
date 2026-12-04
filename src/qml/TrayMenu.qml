@@ -15,7 +15,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Wobbledock
 
-Popup {
+InScenePopup {
     id: trayMenu
 
     /** <summary>The bus name of the item's menu.</summary> */
@@ -27,7 +27,6 @@ Popup {
     /** <summary>The item's name, shown at the head of the menu.</summary> */
     property string title: ""
 
-    popupType: Popup.Item
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: 6
     width: 260

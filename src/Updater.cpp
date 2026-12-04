@@ -173,6 +173,15 @@ void Updater::start()
     }
 }
 
+Wobbledock::UpdateRules::BuildKind Updater::buildKind()
+{
+#ifdef WOBBLEDOCK_BUILD_KIND_x11
+    return UpdateRules::BuildKind::X11;
+#else
+    return UpdateRules::BuildKind::Plasma;
+#endif
+}
+
 bool Updater::busy() const
 {
     return m_state == QStringLiteral("checking") || m_state == QStringLiteral("downloading") || m_state == QStringLiteral("installing");
@@ -180,15 +189,9 @@ bool Updater::busy() const
 
 QString Updater::wantedFile() const
 {
-    switch (m_kind) {
-    case UpdateRules::InstallKind::UserZip:
-        return UpdateRules::zipName(m_release.version);
-    case UpdateRules::InstallKind::Package:
-        return UpdateRules::debName(m_release.version, UpdateRules::debArch(QSysInfo::currentCpuArchitecture()));
-    case UpdateRules::InstallKind::Other:
-        break;
-    }
-    return QString();
+    // Only files of this build's own kind (PLAN.md section 25.11 item 3): a
+    // Plasma build cannot run from the X11 kind's files, nor the other way.
+    return UpdateRules::installFile(m_kind, m_release.version, QSysInfo::currentCpuArchitecture(), buildKind());
 }
 
 bool Updater::canInstall() const
@@ -197,7 +200,7 @@ bool Updater::canInstall() const
         return false;
     }
     const QString file = wantedFile();
-    if (file.isEmpty() || !m_release.files.contains(file) || !m_release.files.contains(QString::fromLatin1(UpdateRules::kSumsName))) {
+    if (file.isEmpty() || !m_release.files.contains(file) || !m_release.files.contains(UpdateRules::sumsName(buildKind()))) {
         return false;
     }
     if (m_kind == UpdateRules::InstallKind::UserZip) {
@@ -456,7 +459,7 @@ void Updater::downloadChecked(std::function<void(const QString &)> next)
 {
     const QString file = wantedFile();
     settle(QStringLiteral("downloading"), tr("Downloading version %1…").arg(m_release.version.toString()));
-    fetch(m_release.files.value(QString::fromLatin1(UpdateRules::kSumsName)), kMaxSumsBytes,
+    fetch(m_release.files.value(UpdateRules::sumsName(buildKind())), kMaxSumsBytes,
           [this, file, next](const QByteArray &sums, const QString &error) {
               if (!error.isEmpty()) {
                   fail(tr("The checksum file could not be downloaded: %1 Nothing was changed.").arg(error));

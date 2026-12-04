@@ -5,7 +5,10 @@
  * </summary>
  * <remarks>
  * PLAN.md section 17.9. A surface of its own, beside the dock, made when the
- * menu opens and destroyed when it closes. It is the only surface of the
+ * menu opens and destroyed when it closes. On X11 (section 25.3) it is a
+ * utility window that DockSurface places, which takes the keyboard when the
+ * window manager gives it focus; the "on demand" and "active surface" wording
+ * below holds there too, with focus in place of the layer shell's mode. It is the only surface of the
  * program that takes the keyboard, in the "on demand" mode: that is what lets
  * it notice a click elsewhere, by ceasing to be the active surface, and close.
  * The dock's own surface never takes the keyboard. The "exclusive" mode must
@@ -26,11 +29,34 @@
  * the desktop's service is not there. By keyboard they are the last stop of
  * Tab, never where the menu opens, and only Enter on an outlined button asks:
  * a typed letter or a space goes to the search from there as from anywhere.
+ *
+ * Since 3.5.0 the menu can be made wider and taller by pulling the two edges
+ * that face away from the dock, or the corner between them; the size is kept
+ * in the dock's settings. So that pulling an edge is smooth, the window is
+ * as large as the room there is for the menu and neither moves nor changes
+ * size with the panel: the panel is drawn against the window's side nearest
+ * the dock, level with the start button, and only the panel grows. A panel
+ * made too long to stay level with the button slides back along the dock
+ * inside the window. The rest of the window is clear and takes no
+ * pointer (InputMask), so a click beside the panel still lands on whatever
+ * is there and closes the menu as before.
+ *
+ * An application can be dragged out of the grid, as the desktop's own drag
+ * of its launcher file, and dropped on the dock to pin it there; the dock
+ * takes it as it takes one dragged from any other program. The menu stays
+ * open afterwards, so several can be taken across. Because a press on an
+ * application may be the start of a drag, the grid is no longer scrolled by
+ * holding the button and pulling on an application: the wheel, the keys, or
+ * a pull on the space between them scroll it.
+ *
+ * The owner may also put a picture of their own behind the menu (the
+ * settings' startMenuBackground). It is dimmed so that the white names stay
+ * readable on any picture, and the menu's own dark panel shows instead
+ * while a picture cannot be read.
  * </remarks>
  */
 import QtQuick
 import QtQuick.Window
-import org.kde.layershell as LayerShell
 import Wobbledock
 
 Window {
@@ -107,6 +133,75 @@ Window {
     property bool chosen: false
     /** <summary>The full name of the application under the pointer, shown along the foot of the menu because a long name is cut short in the grid. Empty when the pointer is on none.</summary> */
     property string pointedName: ""
+    /** <summary>The dock's settings: the menu's size and its background picture are kept there.</summary> */
+    required property QtObject settings
+    /** <summary>True while an edge or the corner is held. The panel then follows liveWidth and liveHeight in place of the settings.</summary> */
+    property bool resizing: false
+    /** <summary>The panel's width while resizing. Not used otherwise.</summary> */
+    property real liveWidth: 0
+    /** <summary>The panel's height while resizing. Not used otherwise.</summary> */
+    property real liveHeight: 0
+    /** <summary>True while an application is being dragged out of the menu. The menu does not close for losing the keyboard meanwhile.</summary> */
+    property bool dragging: false
+    /** <summary>Whether the panel grows to the left when made wider: only beside a dock on the right edge, where its right side is the one next to the dock.</summary> */
+    readonly property bool growsLeft: sideEdge === "right"
+    /** <summary>Whether the panel grows upwards when made taller: only above a dock on the bottom edge.</summary> */
+    readonly property bool growsUp: !beside && !atTop
+    /** <summary>The widest the panel may be on this screen. Beside a side dock the dock's depth comes off the width, not the height.</summary> */
+    readonly property int roomWidth: Screen.width - 16 - (beside ? Math.ceil(dockDepth) + 8 : 0)
+    /** <summary>The tallest the panel may be on this screen, and never less than something usable, however short the screen.</summary> */
+    readonly property int roomHeight: Math.max(240, (beside ? besideLength : Screen.height - Math.ceil(dockDepth)) - 24)
+    /** <summary>The panel's width now: the settings' own, held to the screen, or the width being pulled to.</summary> */
+    readonly property int panelWidth: Math.round(resizing ? liveWidth : Math.min(settings.startMenuWidth, roomWidth))
+    /** <summary>The panel's height now, by the same rule.</summary> */
+    readonly property int panelHeight: Math.round(resizing ? liveHeight : Math.min(settings.startMenuHeight, roomHeight))
+    /**
+     * <summary>How far along the dock the panel starts inside the window: across for a dock on the top or bottom, down for one on a side.</summary>
+     * <remarks>Level with the start button where the panel fits from there, and pulled back where it would leave the window, which is the screen less 8 pixels at each end. Inside the window and not a margin of the surface, so the window never moves when the panel's size changes.</remarks>
+     */
+    readonly property int panelOffset: Math.round(Math.max(0, Math.min((beside ? menu.height - panelHeight : menu.width - panelWidth), buttonX - 8)))
+
+    /** <summary>Starts a change of size from the panel's size as it is.</summary> */
+    function beginResize() {
+        if (resizing)
+            return;
+        liveWidth = panelWidth;
+        liveHeight = panelHeight;
+        resizing = true;
+    }
+
+    /**
+     * <summary>Sets the panel's size while resizing.</summary>
+     * <param name="wide">The wanted width, or NaN to leave the width alone.</param>
+     * <param name="tall">The wanted height, or NaN to leave the height alone.</param>
+     * <remarks>Held between the settings' smallest size and the window's own, which is all the room the screen has for the menu.</remarks>
+     */
+    function resizeTo(wide, tall) {
+        if (!resizing)
+            return;
+        if (!isNaN(wide))
+            liveWidth = Math.max(Math.min(settings.startMenuWidthMinimum, menu.width), Math.min(menu.width, Math.round(wide)));
+        if (!isNaN(tall))
+            liveHeight = Math.max(Math.min(settings.startMenuHeightMinimum, menu.height), Math.min(menu.height, Math.round(tall)));
+    }
+
+    /**
+     * <summary>Ends a change of size and keeps the result in the settings.</summary>
+     * <param name="wide">Whether the width was being changed.</param>
+     * <param name="tall">Whether the height was being changed.</param>
+     * <remarks>Only what was being changed is written, so a height the screen is holding down is not saved as if it had been chosen.</remarks>
+     */
+    function endResize(wide, tall) {
+        if (!resizing)
+            return;
+        if (wide)
+            settings.startMenuWidth = liveWidth;
+        if (tall)
+            settings.startMenuHeight = liveHeight;
+        resizing = false;
+        if (menu.verbose)
+            console.info("STARTMENU resized to=" + panelWidth + "x" + panelHeight);
+    }
 
     /** <summary>The menu should close. The window that made it destroys it.</summary> */
     signal closeRequested
@@ -258,10 +353,20 @@ Window {
         return icons[group] ?? "applications-other";
     }
 
-    // Beside a side dock the dock's depth comes off the width, not the height.
-    width: Math.min(640, Screen.width - 16 - (menu.beside ? Math.ceil(dockDepth) + 8 : 0))
-    // Never less than something usable, however short the screen.
-    height: Math.max(240, Math.min(480, (menu.beside ? menu.besideLength : Screen.height - Math.ceil(dockDepth)) - 24))
+    /**
+     * <summary>The window's size: all the room the screen has for the menu, never the panel's own.</summary>
+     * <remarks>
+     * It depends on the screen and the dock alone, not on the panel, so it
+     * neither moves nor changes size while an edge is being pulled or when
+     * one is let go. Along the dock it runs the length of the screen less
+     * 8 pixels at each end; away from the dock it reaches as far as the
+     * menu may grow, and no further than the settings' largest size. The
+     * panel is drawn against the side nearest the dock; the rest is clear
+     * and takes no pointer.
+     * </remarks>
+     */
+    width: menu.beside ? Math.min(settings.startMenuWidthMaximum, menu.roomWidth) : menu.roomWidth
+    height: menu.beside ? Math.max(240, menu.besideLength - 16) : Math.min(settings.startMenuHeightMaximum, menu.roomHeight)
     color: "transparent"
     flags: Qt.FramelessWindowHint
     // Shown from Component.onCompleted, once the screen and the layer shell
@@ -270,23 +375,41 @@ Window {
     title: qsTr("Applications")
     screen: dockScreen
 
-    /** <summary>Against the dock's edge and the left of the screen, or for a side dock against that side and the top; the margins below then say exactly where.</summary> */
-    LayerShell.Window.anchors: menu.beside ? ((menu.sideEdge === "left" ? LayerShell.Window.AnchorLeft : LayerShell.Window.AnchorRight) | LayerShell.Window.AnchorTop)
-                                           : ((menu.atTop ? LayerShell.Window.AnchorTop : LayerShell.Window.AnchorBottom) | LayerShell.Window.AnchorLeft)
-    /** <summary>Beside a side dock, level with the start button, pulled up where it would leave the screen. Otherwise the gap from a top dock.</summary> */
-    LayerShell.Window.margins.top: menu.beside ? Math.round(Math.max(8, Math.min(menu.besideLength - menu.height - 8, menu.buttonX))) : (menu.atTop ? menu.edgeGap : 0)
-    LayerShell.Window.margins.bottom: menu.beside || menu.atTop ? 0 : menu.edgeGap
-    /** <summary>Lined up with the start button, pulled in where it would leave the screen; or, beside a left dock, the gap from it.</summary> */
-    LayerShell.Window.margins.left: menu.beside ? (menu.sideEdge === "left" ? menu.edgeGap : 0) : Math.round(Math.max(8, Math.min(Screen.width - menu.width - 8, menu.buttonX)))
-    /** <summary>Beside a right dock, the gap from it.</summary> */
-    LayerShell.Window.margins.right: menu.sideEdge === "right" ? menu.edgeGap : 0
-    LayerShell.Window.layer: LayerShell.Window.LayerTop
-    LayerShell.Window.screen: menu.dockLayerScreen
-    /** <summary>Reserves nothing itself, and stays clear of what panels have reserved.</summary> */
-    LayerShell.Window.exclusionZone: 0
-    /** <summary>Takes the keyboard only when given it, and gives it up when another surface is clicked. Never the "exclusive" mode.</summary> */
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
-    LayerShell.Window.scope: "wobbledock-menu"
+    /**
+     * <summary>Where the menu sits: the layer shell on Wayland, placed by hand on X11 (PLAN.md section 25.3).</summary>
+     * <remarks>The same values the layer shell's own properties carried before 3.5.0.</remarks>
+     */
+    DockSurface {
+        id: surface
+        window: menu
+        role: DockSurface.Menu
+        /** <summary>Against the dock's edge and the left of the screen, or for a side dock against that side and the top; the margins below then say exactly where.</summary> */
+        anchors: menu.beside ? ((menu.sideEdge === "left" ? DockSurface.AnchorLeft : DockSurface.AnchorRight) | DockSurface.AnchorTop)
+                             : ((menu.atTop ? DockSurface.AnchorTop : DockSurface.AnchorBottom) | DockSurface.AnchorLeft)
+        /** <summary>Beside a side dock, 8 pixels clear of the top of the space the dock runs down; the panel's place level with the start button is inside the window. Otherwise the gap from a top dock.</summary> */
+        marginTop: menu.beside ? 8 : (menu.atTop ? menu.edgeGap : 0)
+        marginBottom: menu.beside || menu.atTop ? 0 : menu.edgeGap
+        /** <summary>8 pixels clear of the left of the screen; the panel's place in line with the start button is inside the window. Or, beside a left dock, the gap from it.</summary> */
+        marginLeft: menu.beside ? (menu.sideEdge === "left" ? menu.edgeGap : 0) : 8
+        /** <summary>Beside a right dock, the gap from it.</summary> */
+        marginRight: menu.sideEdge === "right" ? menu.edgeGap : 0
+        layer: DockSurface.LayerTop
+        screen: menu.dockLayerScreen
+        /** <summary>Reserves nothing itself, and stays clear of what panels have reserved.</summary> */
+        exclusiveZone: 0
+        /** <summary>Takes the keyboard only when given it, and gives it up when another surface is clicked. Never the "exclusive" mode.</summary> */
+        keyboard: true
+        scope: "wobbledock-menu"
+    }
+
+    /**
+     * <summary>Lets the pointer through everywhere but the panel.</summary>
+     * <remarks>The window is larger than the panel. While the size is being changed the whole window takes the pointer, so that a pull which outruns the panel's edge is still followed.</remarks>
+     */
+    InputMask {
+        window: menu
+        rects: menu.resizing ? [Qt.rect(0, 0, menu.width, menu.height)] : [Qt.rect(panel.x, panel.y, panel.width, panel.height)]
+    }
 
     /** <summary>Reads the list of applications and looks for the desktop's log out service, then shows the surface, asks for the keyboard and puts it on the first application.</summary> */
     Component.onCompleted: {
@@ -300,7 +423,7 @@ Window {
         appGrid.forceActiveFocus();
         if (menu.verbose)
             console.info("STARTMENU open groups=" + apps.groups.length + " applications=" + apps.count + " readMs=" + took + " screenGiven="
-                + (menu.dockLayerScreen !== null) + " onScreenWidth=" + Screen.width + " left=" + LayerShell.Window.margins.left + " powerRow="
+                + (menu.dockLayerScreen !== null) + " onScreenWidth=" + Screen.width + " left=" + surface.marginLeft + " powerRow="
                 + session.available);
     }
 
@@ -311,7 +434,9 @@ Window {
     onActiveChanged: {
         if (active) {
             wasActive = true;
-        } else if (wasActive) {
+        } else if (wasActive && !menu.dragging) {
+            // Not while an application is being dragged out: afterDrag
+            // looks again once the drag has ended.
             if (menu.verbose)
                 console.info("STARTMENU closed: no longer the active surface");
             menu.closeRequested();
@@ -335,6 +460,37 @@ Window {
         onTriggered: {
             if (menu.verbose)
                 console.info("STARTMENU closed: it never became the active surface");
+            menu.closeRequested();
+        }
+    }
+
+    /**
+     * <summary>Looks, a moment after a drag out has ended, whether the menu still has the keyboard, and closes it if not.</summary>
+     * <remarks>A moment after and not at once, in case the desktop hands the keyboard back only after it has said the drag is over; closing at once would then close the menu after every drop.</remarks>
+     */
+    Timer {
+        id: afterDrag
+        interval: 300
+        onTriggered: {
+            if (menu.wasActive && !menu.active && !menu.dragging) {
+                if (menu.verbose)
+                    console.info("STARTMENU closed: not the active surface after a drag");
+                menu.closeRequested();
+            }
+        }
+    }
+
+    /**
+     * <summary>A way out for a drag whose end is never reported.</summary>
+     * <remarks>While "dragging" is set the menu does not close for losing the keyboard. Should the desktop never say the drag is over, the menu would then stay for good; so a menu that has been without the keyboard for this long with a drag still marked is taken as left behind and closed. A drag that is really still going is not harmed by the menu closing.</remarks>
+     */
+    Timer {
+        interval: 20000
+        running: menu.dragging && menu.wasActive && !menu.active
+        onTriggered: {
+            menu.dragging = false;
+            if (menu.verbose)
+                console.info("STARTMENU closed: a drag was never reported as over");
             menu.closeRequested();
         }
     }
@@ -377,16 +533,39 @@ Window {
         id: session
     }
 
-    /** <summary>The panel itself, in the dock's own dark look.</summary> */
+    /** <summary>The panel itself, in the dock's own dark look, in the corner of the window nearest the dock.</summary> */
     Rectangle {
         id: panel
-        anchors.fill: parent
+        x: menu.growsLeft ? menu.width - width : (menu.beside ? 0 : menu.panelOffset)
+        y: menu.growsUp ? menu.height - height : (menu.beside ? menu.panelOffset : 0)
+        width: menu.panelWidth
+        height: menu.panelHeight
         radius: 14
         color: "#f2161a20"
         border.width: 1
         border.color: "#30ffffff"
         Accessible.role: Accessible.Pane
         Accessible.name: qsTr("Applications")
+
+        /**
+         * <summary>The owner's own picture behind the menu, when one is set and can be read.</summary>
+         * <remarks>Inside the panel's edge line, with the panel's own corners. Read at the window's size, which does not follow the panel, so changing the menu's size never reads the file again.</remarks>
+         */
+        RoundedImage {
+            id: backdrop
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: panel.radius - 1
+            source: menu.settings.startMenuBackgroundUrl
+            decode: Qt.size(Math.ceil(menu.width * Screen.devicePixelRatio), Math.ceil(menu.height * Screen.devicePixelRatio))
+        }
+        /** <summary>Dims the picture with the panel's own dark colour, so the white names can be read on any picture.</summary> */
+        Rectangle {
+            anchors.fill: backdrop
+            visible: backdrop.ready
+            radius: backdrop.radius
+            color: "#99161a20"
+        }
 
         /**
          * <summary>Keys that mean the same wherever the keyboard is: Tab, typing and Backspace.</summary>
@@ -664,6 +843,10 @@ Window {
                 required property string name
                 /** <summary>The application's icon: a theme name or a path.</summary> */
                 required property string icon
+                /** <summary>The application's launcher file as a "file:" address, which is what a drag of it carries.</summary> */
+                required property string url
+                /** <summary>The picture of the icon that follows the pointer during a drag. Kept here so that it lasts as long as the drag does.</summary> */
+                property var dragPicture: null
 
                 /** <summary>Starts the application and closes the menu. Does nothing once one has been chosen.</summary> */
                 function choose() {
@@ -700,6 +883,7 @@ Window {
                 }
                 /** <summary>The application's icon. Left out for a screen reader, which is given the cell's name.</summary> */
                 IconItem {
+                    id: cellIcon
                     y: 10
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 48
@@ -733,9 +917,71 @@ Window {
                             menu.pointedName = "";
                     }
                 }
-                /** <summary>A click starts the application.</summary> */
-                TapHandler {
-                    onTapped: appCell.choose()
+                /**
+                 * <summary>What a drag of this application carries: its launcher file's address, as the desktop's own drag would.</summary>
+                 * <remarks>
+                 * Never drawn. The desktop runs the drag once the pointer has
+                 * moved far enough with the button held, so it can be dropped
+                 * on the dock, which pins it, or on anything else that takes a
+                 * launcher file. Only ever a copy: nothing is moved.
+                 * </remarks>
+                 */
+                Item {
+                    id: dragProxy
+                    Drag.dragType: Drag.Automatic
+                    Drag.active: cellMouse.drag.active
+                    Drag.supportedActions: Qt.CopyAction
+                    Drag.proposedAction: Qt.CopyAction
+                    // One address and no line ending after it. A carriage
+                    // return written here as an escape is not carried into
+                    // the compiled QML correctly by Qt 6.10 (found by the
+                    // build, 4th December 2026), and one address needs none.
+                    Drag.mimeData: ({
+                            "text/uri-list": appCell.url
+                        })
+                    Drag.hotSpot.x: 24
+                    Drag.hotSpot.y: 24
+                    /** <summary>The drag began: the menu must not close for losing the keyboard while it lasts.</summary> */
+                    Drag.onDragStarted: {
+                        menu.dragging = true;
+                        if (menu.verbose)
+                            console.info("STARTMENU drag start row=" + appCell.index);
+                    }
+                    /** <summary>The drag ended, dropped or not. The menu stays open, unless something else took the keyboard meanwhile.</summary> */
+                    Drag.onDragFinished: dropAction => {
+                        menu.dragging = false;
+                        dragProxy.x = 0;
+                        dragProxy.y = 0;
+                        if (menu.verbose)
+                            console.info("STARTMENU drag end row=" + appCell.index + " taken=" + (dropAction !== Qt.IgnoreAction));
+                        afterDrag.restart();
+                    }
+                }
+                /**
+                 * <summary>A click starts the application; holding the button and moving drags it out.</summary>
+                 * <remarks>The grid may not take the press over to scroll with, or no drag could ever leave it.</remarks>
+                 */
+                MouseArea {
+                    id: cellMouse
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton
+                    preventStealing: true
+                    drag.target: dragProxy
+                    /** <summary>Takes a picture of the icon, to follow the pointer if this press turns into a drag. A press here also means no drag is under way any longer, whatever was last heard of one.</summary> */
+                    onPressed: {
+                        menu.dragging = false;
+                        cellIcon.grabToImage(result => {
+                            appCell.dragPicture = result;
+                            dragProxy.Drag.imageSource = result.url;
+                        });
+                    }
+                    /** <summary>A press and release without a drag starts the application. Not sent when the press turned into a drag, so dragging one out never also starts it.</summary> */
+                    onClicked: appCell.choose()
+                    /** <summary>Puts the unseen drag item back where it began, for the next press.</summary> */
+                    onReleased: {
+                        dragProxy.x = 0;
+                        dragProxy.y = 0;
+                    }
                 }
             }
 
@@ -869,6 +1115,76 @@ Window {
                         }
                     }
                 }
+            }
+        }
+
+        /**
+         * <summary>The two edges that face away from the dock, and the corner between them: holding one and moving changes the menu's size.</summary>
+         * <remarks>
+         * Three thin areas over the panel's own margin, so they cover nothing
+         * that can be clicked. Positions are read in the window's own
+         * coordinates, which stay still because the window does, and the
+         * size follows how far the pointer has moved since the press.
+         * </remarks>
+         */
+        Repeater {
+            model: [{
+                    "wide": true,
+                    "tall": false
+                }, {
+                    "wide": false,
+                    "tall": true
+                }, {
+                    "wide": true,
+                    "tall": true
+                }]
+
+            /** <summary>One edge, or the corner.</summary> */
+            delegate: MouseArea {
+                id: grip
+                /** <summary>Which of width and height this one changes.</summary> */
+                required property var modelData
+                /** <summary>Whether this one changes the width.</summary> */
+                readonly property bool wide: modelData.wide
+                /** <summary>Whether this one changes the height.</summary> */
+                readonly property bool tall: modelData.tall
+                /** <summary>Where the pointer was pressed, in the window's coordinates.</summary> */
+                property point pressAt: Qt.point(0, 0)
+                /** <summary>The panel's width when the press began.</summary> */
+                property real startWidth: 0
+                /** <summary>The panel's height when the press began.</summary> */
+                property real startHeight: 0
+
+                // The corner is 16 pixels square; an edge is 8 deep and stops short of it.
+                x: wide ? (menu.growsLeft ? 0 : panel.width - width) : (menu.growsLeft ? 16 : 0)
+                y: tall ? (menu.growsUp ? 0 : panel.height - height) : (menu.growsUp ? 16 : 0)
+                width: wide ? (tall ? 16 : 8) : panel.width - 16
+                height: tall ? (wide ? 16 : 8) : panel.height - 16
+                z: 10
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: wide && tall ? (menu.growsLeft !== menu.growsUp ? Qt.SizeBDiagCursor : Qt.SizeFDiagCursor)
+                                          : wide ? Qt.SizeHorCursor : Qt.SizeVerCursor
+
+                /** <summary>Notes where the press was, in the window's coordinates, and the panel's size then; holds the window still.</summary> */
+                onPressed: mouse => {
+                    pressAt = mapToItem(null, mouse.x, mouse.y);
+                    menu.beginResize();
+                    startWidth = menu.liveWidth;
+                    startHeight = menu.liveHeight;
+                }
+                /** <summary>Sets the size from how far the pointer has moved since the press, in the window's coordinates and not this area's own, which move with the edge being pulled. Moving away from the dock's corner makes the panel larger.</summary> */
+                onPositionChanged: mouse => {
+                    if (!pressed)
+                        return;
+                    const at = mapToItem(null, mouse.x, mouse.y);
+                    menu.resizeTo(wide ? startWidth + (menu.growsLeft ? pressAt.x - at.x : at.x - pressAt.x) : NaN,
+                                  tall ? startHeight + (menu.growsUp ? pressAt.y - at.y : at.y - pressAt.y) : NaN);
+                }
+                /** <summary>Let go: the size reached is kept in the settings.</summary> */
+                onReleased: menu.endResize(wide, tall)
+                /** <summary>The press was taken away without a release: ended as a release is, so the menu is never left holding its window still.</summary> */
+                onCanceled: menu.endResize(wide, tall)
             }
         }
     }

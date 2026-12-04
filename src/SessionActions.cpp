@@ -8,6 +8,8 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusReply>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QStringList>
 
 namespace {
@@ -22,6 +24,10 @@ SessionActions::SessionActions(QObject *parent)
     , m_sender([](const Call &call) {
         // Sent and not waited for: what follows is between the user and the
         // desktop's own screen.
+        if (!call.command.isEmpty()) {
+            const QString program = QStandardPaths::findExecutable(call.command.first());
+            return !program.isEmpty() && QProcess::startDetached(program, call.command.mid(1));
+        }
         const QDBusMessage message = QDBusMessage::createMethodCall(call.service, call.path, call.interface, call.method);
         return QDBusConnection::sessionBus().send(message);
     })
@@ -51,6 +57,17 @@ SessionActions::Call SessionActions::callFor(const QString &action)
     return call;
 }
 
+QStringList SessionActions::cinnamonCommandFor(const QString &action)
+{
+    if (action == QLatin1String("restart")) {
+        return {QStringLiteral("cinnamon-session-quit"), QStringLiteral("--reboot")};
+    }
+    if (action == QLatin1String("shutDown")) {
+        return {QStringLiteral("cinnamon-session-quit"), QStringLiteral("--power-off")};
+    }
+    return {};
+}
+
 bool SessionActions::sendingAllowed()
 {
     return !qEnvironmentVariableIsSet("WOBBLEDOCK_NO_POWER");
@@ -69,6 +86,10 @@ void SessionActions::refresh()
             found = startable.isValid() && startable.value().contains(kService);
         }
     }
+    // Cinnamon has no such service; its own tool shows its own screen.
+    m_cinnamon = !found && qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':')).contains(QStringLiteral("X-Cinnamon"))
+                 && !QStandardPaths::findExecutable(QStringLiteral("cinnamon-session-quit")).isEmpty();
+    found = found || m_cinnamon;
     if (found != m_available) {
         m_available = found;
         Q_EMIT availableChanged();
@@ -77,13 +98,18 @@ void SessionActions::refresh()
 
 bool SessionActions::request(const QString &action)
 {
-    const Call call = callFor(action);
+    Call call;
+    if (m_cinnamon) {
+        call.command = cinnamonCommandFor(action);
+    } else {
+        call = callFor(action);
+    }
     if (!call.isValid()) {
         return false;
     }
     if (!sendingAllowed()) {
         qInfo("wobbledock: would have asked the desktop for its %s screen; not sent, because WOBBLEDOCK_NO_POWER is set",
-              qPrintable(call.method));
+              qPrintable(call.command.isEmpty() ? call.method : call.command.join(QLatin1Char(' '))));
         return false;
     }
     return m_sender ? m_sender(call) : false;

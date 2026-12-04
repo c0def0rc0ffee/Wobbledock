@@ -1,19 +1,24 @@
 /**
  * <summary>
- * Everything the dock knows about launchers and running windows. This is
- * the only file that imports the KDE task manager.
+ * Everything the dock knows about launchers and running windows.
  * </summary>
  * <remarks>
- * Wraps the task manager's model and offers the dock a small fixed set of
+ * Wraps a window list model and offers the dock a small fixed set of
  * things to do with a row, so that if the library ever has to be replaced
- * only this file changes (PLAN.md section 5.4). The model is configured
- * explicitly and never left on its defaults: grouped by application, in
- * manual order, launchers kept in place when their application starts, and
- * no filtering by desktop or activity. Which running applications show is
- * the dock's own choice of three (PLAN.md section 19.9): none, those on the
- * dock's own screen, or all. The window list only arrives
- * if KWin has matched this program to its launcher entry (section 5.5);
- * without that the model holds launchers only and nothing shows as running.
+ * only this file changes (PLAN.md section 5.4). Since 3.5.0 the model is
+ * Plasma's task manager (KdeTasks.qml) where that module is built in and the
+ * session is Wayland, and our own X11Tasks on X11 (section 25.3); both offer
+ * the same calls and the same role names, and the choice is made once, in
+ * Component.onCompleted, before the launcher list is handed over, so there
+ * is no moment where the list could be saved from an empty model. Both are
+ * set up to behave alike: grouped by application, in manual order, launchers
+ * kept in place when their application starts, and no filtering by desktop or
+ * activity (KdeTasks.qml and X11Tasks.h say how each does it). Which running
+ * applications show is the dock's own choice of three (PLAN.md section 19.9):
+ * none, those on the dock's own screen, or all. With KdeTasks the window list
+ * only arrives if KWin has matched this program to its launcher entry
+ * (section 5.5); without that the model holds launchers only and nothing
+ * shows as running. X11Tasks reads the windows itself and needs no such match.
  * Rows are numbered from 0 in the order the dock shows them. When running
  * applications are switched off in the settings, a filter leaves out those
  * that are not pinned; callers still number only the rows they can see, and
@@ -22,7 +27,6 @@
  */
 import QtQuick
 import Wobbledock
-import org.kde.taskmanager as TaskManager
 
 Item {
     id: source
@@ -37,6 +41,8 @@ Item {
      * </remarks>
      */
     required property QtObject settings
+    /** <summary>The window list model: KdeTasks or X11Tasks, made in Component.onCompleted. Null only when neither is available.</summary> */
+    property QtObject tasks: null
     /** <summary>False until the launcher list has been handed over, so the empty list the model starts with is never saved.</summary> */
     property bool ready: false
     /** <summary>True while pinAt is at work, so its steps are saved once at the end and not one by one.</summary> */
@@ -106,8 +112,7 @@ Item {
      */
     function rowOf(launcherUrl) {
         for (let i = 0; i < tasks.count; ++i) {
-            const url = tasks.data(tasks.makeModelIndex(i), TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon);
-            if (String(url) === launcherUrl)
+            if (tasks.launcherUrlAt(i) === launcherUrl)
                 return i;
         }
         return -1;
@@ -195,7 +200,26 @@ Item {
     }
 
     Component.onCompleted: {
-        tasks.launcherList = source.settings.launchers;
+        if (Platform.kdeTasks) {
+            // By address, not by type, because the file is only built in
+            // where the task manager module is installed.
+            const component = Qt.createComponent(Qt.resolvedUrl("KdeTasks.qml"));
+            if (component.status === Component.Ready)
+                source.tasks = component.createObject(source);
+            else
+                console.warn("wobbledock: the KDE task manager could not be loaded: " + component.errorString());
+        } else {
+            source.tasks = Platform.newX11Tasks(source);
+        }
+        if (!source.tasks) {
+            console.warn("wobbledock: no window list is available in this session; the dock shows nothing");
+            return;
+        }
+        // "screen": only the windows on the screen this dock is on. The
+        // model is told that screen by its place on the desktop.
+        source.tasks.filterByScreen = Qt.binding(() => source.settings.running === "screen");
+        source.tasks.screenGeometry = Qt.binding(() => Qt.rect(source.Screen.virtualX, source.Screen.virtualY, source.Screen.width, source.Screen.height));
+        source.tasks.launcherList = source.settings.launchers;
         source.ready = true;
     }
 
@@ -212,7 +236,7 @@ Item {
         target: source.settings
         function onLaunchersChanged() {
             // The settings file was edited while the dock was running.
-            if (source.ready && !source.sameList(tasks.launcherList, source.settings.launchers))
+            if (source.ready && tasks && !source.sameList(tasks.launcherList, source.settings.launchers))
                 tasks.launcherList = source.settings.launchers;
         }
     }
@@ -222,21 +246,5 @@ Item {
         id: shownRows
         sourceModel: tasks
         pinnedOnly: source.settings.running === "none"
-    }
-
-    TaskManager.TasksModel {
-        id: tasks
-        groupMode: TaskManager.TasksModel.GroupApplications
-        sortMode: TaskManager.TasksModel.SortManual
-        separateLaunchers: false
-        launchInPlace: true
-        filterByVirtualDesktop: false
-        filterByActivity: false
-        // "screen": only the windows on the screen this dock is on. The
-        // model is told that screen by its place on the desktop.
-        filterByScreen: source.settings.running === "screen"
-        screenGeometry: Qt.rect(source.Screen.virtualX, source.Screen.virtualY, source.Screen.width, source.Screen.height)
-        // launcherList is not bound here. It is handed over once in
-        // Component.onCompleted above and is the model's to change after that.
     }
 }

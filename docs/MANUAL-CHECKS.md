@@ -358,6 +358,65 @@ With a keyboard only, after opening the menu with the pointer.
 - [ ] The About section at the foot of the settings window shows the mark, the name and the right version.
 - [ ] The README banner as GitHub shows it.
 
+## Cinnamon on X11 (3.5.0)
+
+Checked on Linux Mint 22.3, Cinnamon 6.6, two side by side screens, on Mesa's
+software OpenGL because the NVIDIA driver needed a restart after an upgrade.
+
+- [x] The dock starts, draws with a see through background, and shows pinned launchers and running applications with the desktop's icon theme. 02/12/2026, screenshot.
+- [x] Bottom, top, left and right edges place the dock at that edge of its screen, turned on a side edge. 02/12/2026, screenshots and xwininfo.
+- [x] Keep its own space sets a strut on the bottom, top and left edges, and refuses one on the right edge, where the second screen lies. 02/12/2026, xprop.
+- [x] Only the dock takes clicks; the rest of its window lets them through, and zoomed icons are drawn whole. 02/12/2026, shape query.
+- [x] Stay behind windows puts the dock behind normal windows and keeps it off the task bar. 02/12/2026, stacking order and xprop.
+- [ ] Stay behind windows brings the dock to the front while it is used, and back behind after.
+- [ ] Hide when not in use slides away and comes back when a real pointer rests on the edge.
+- [x] The start menu opens above the dock, takes the keyboard, and search filters as typed. 02/12/2026, test click and screenshot.
+- [ ] Escape and a click elsewhere close the start menu.
+- [x] Each open window shows under the right application: Nemo, Brave, GNOME Terminal, Teams, Betterbird, WhatsApp and the rest of the seven open. 02/12/2026, row log.
+- [x] Left click on a minimised application brings it forward; left click again minimises it. 02/12/2026, test clicks.
+- [ ] Left click on a launcher with no window starts it.
+- [ ] Middle click starts another instance; Close in the menu closes the windows.
+- [ ] Drag an application in from Nemo or the menu to pin it.
+- [x] Show desktop shows the desktop and puts the windows back. 02/12/2026, test clicks and xprop.
+- [x] The system tray shows the tray items. 02/12/2026, screenshot.
+- [ ] Two tray items showed a gear in place of their icon; find out whether Plasma shows them the same.
+- [ ] Restart and Shut Down show Cinnamon's own confirmation, and Cancel cancels. To be checked by the owner only.
+- [ ] Switching Cinnamon's animations off keeps the swing still.
+- [ ] The program's own tray icon appears and its menu works.
+- [x] On the NVIDIA driver after the restart, the dock starts, draws and quits cleanly, as a dock kept above with its strut. 02/12/2026, screenshot and xprop.
+- [x] A first start with no settings file pins the file manager, the browser, GNOME Terminal and Cinnamon's settings, not Konsole and System Settings. 02/12/2026, screenshot.
+- [ ] The rest of the lines above again on the NVIDIA driver, with a real pointer.
+- [ ] Plasma on Wayland, first: the 3.5.0 Plasma build compiles, and the dock and the start menu come up as layer shell surfaces (anchored at the edge, keeping their space) while the settings window is an ordinary window (PLAN.md section 25.13).
+- [ ] Plasma on Wayland: every check above this section, again, on the 3.5.0 Plasma build.
+
+## Menu size, dragging out and pictures (3.5.0)
+
+None of this has been seen on a screen yet. It was written on 4th December 2026 on a machine where the program could not be linked, for want of the `qt6-base-private-dev` package; the unit tests pass and the QML compiles, and that is all that is known.
+
+- [ ] Bottom dock: pulling the menu's top edge, right edge and top right corner changes its size smoothly, with no judder, and the pointer shows the resize shapes over them.
+- [ ] The same on a top dock (bottom and right), a left dock (right and bottom) and a right dock (left and bottom).
+- [ ] The size is still there when the menu is closed and opened again, and after the dock is restarted.
+- [ ] A click beside the menu, on the clear part of its window, closes the menu and lands on the window underneath.
+- [ ] Defaults puts the menu back to 640 by 480.
+- [ ] Dragging an application from the menu onto the dock pins it where it is dropped, with the gap opening as for a drag from Dolphin, and the icon follows the pointer.
+- [ ] The menu stays open after the drop, and still closes on a click elsewhere afterwards.
+- [ ] Two applications dragged across one after the other, with no click in between, both pin.
+- [ ] An application dragged from the menu and one pinned from its window's right click menu are the same item to the dock: a picture given to one shows on the other, and it is not pinned twice.
+- [ ] With the start button far along the dock, towards the right end of the screen, the menu can be made narrower and then wider again.
+- [ ] The file chooser for a picture does not stop the dock or the settings window answering while it is open.
+- [ ] A plain click on an application still starts it, and a drag let go off the dock starts nothing and pins nothing.
+- [ ] A drag from the menu onto a dock that hides when not in use.
+- [ ] The wheel still scrolls the grid of applications.
+- [ ] Right click on a pinned application: "Choose icon picture…" opens the desktop's file chooser, and the picture chosen replaces the icon at once. It grows, swings, hops and glows as an icon does.
+- [ ] "Choose background picture…" puts the picture behind the icon with rounded corners, and the icon is drawn a little smaller on it.
+- [ ] Both "Remove" entries appear only when there is something to remove, and remove it.
+- [ ] The same on the start button, and on a dock on a side edge, where the pictures must stand upright.
+- [ ] A picture whose file is then renamed: the item goes back to its ordinary look, with nothing in the log but one warning, and the picture returns when the file does.
+- [ ] A very large photograph as a background does not stall the dock.
+- [ ] Settings, Appearance, "Menu of applications": Choose picture puts it behind the menu, dimmed, inside the menu's rounded corners, and Remove picture takes it away.
+- [ ] Names in the menu are readable over a bright picture.
+- [ ] All of the above on Cinnamon on X11 with Qt 6.4, where the rounded corners are cut a different way.
+
 ## Updates
 
 Tried on 1st December 2026 against a pretend release 9.9.9 served on this machine, with a harness driving the updater and no display: the zip update downloaded, checked, unpacked, kept `wobbledock.previous`, ran `install.sh` and started the new program; a wrong checksum, a new program that would not start, a zip with a `../` entry and a zip holding a link were each refused with the program left as it was, and a quit asked for during the install was held until it had finished. The `.deb` script's second checksum was tried as the user with a stand in for apt-get: a swapped file was refused. Redirects to hosts other than GitHub's are covered by unit tests only. GitHub's real answer for 3.3.1 was read as up to date.

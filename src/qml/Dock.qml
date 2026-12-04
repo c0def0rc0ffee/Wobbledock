@@ -944,6 +944,12 @@ Item {
         }
         const row = rowAt(x);
         const item = row >= 0 ? icons.itemAt(row) : null;
+        // What may carry pictures of its own: an application with a
+        // launcher, by its launcher address, and the start button.
+        const onStart = slotMap.startSlot === 0 && slotUnder(x) === 0;
+        menu.imageKey = item ? String(item.launcherUrl) : onStart ? dock.settings.startButtonKey : "";
+        menu.hasIcon = menu.imageKey !== "" && String(dock.settings.itemIcon(menu.imageKey)) !== "";
+        menu.hasBackground = menu.imageKey !== "" && String(dock.settings.itemBackground(menu.imageKey)) !== "";
         menu.row = item ? row : -1;
         menu.running = item ? item.running : false;
         menu.pinnable = item ? String(item.launcherUrl) !== "" : false;
@@ -1000,11 +1006,91 @@ Item {
                 console.info("MENU chose=settings");
             dock.settingsRequested();
         }
+        /** <summary>Opens the file chooser for the picture shown in place of the item's icon. The item is named by the menu's imageKey, not by its row, which may have moved by the time a file is chosen.</summary> */
+        onIconRequested: {
+            if (dock.verbose)
+                console.info("MENU chose=iconPicture");
+            imagePicker.ask(imageKey, false);
+        }
+        /** <summary>Opens the file chooser for the picture shown behind the item's icon, for the item the menu's imageKey names.</summary> */
+        onBackgroundRequested: {
+            if (dock.verbose)
+                console.info("MENU chose=backgroundPicture");
+            imagePicker.ask(imageKey, true);
+        }
+        /** <summary>Takes the item's own icon picture out of the settings, which saves at once; the item goes back to its ordinary icon. The file itself is not touched.</summary> */
+        onIconCleared: {
+            if (dock.verbose)
+                console.info("MENU chose=removeIconPicture");
+            dock.settings.setItemIcon(imageKey, "");
+        }
+        /** <summary>Takes the item's own background picture out of the settings, which saves at once. The file itself is not touched.</summary> */
+        onBackgroundCleared: {
+            if (dock.verbose)
+                console.info("MENU chose=removeBackgroundPicture");
+            dock.settings.setItemBackground(imageKey, "");
+        }
         onQuitRequested: {
             if (dock.verbose)
                 console.info("MENU chose=quit");
             dock.quitRequested();
         }
+    }
+
+    /**
+     * <summary>The file chooser for an item's own pictures, and the note of which item and which picture it was opened for.</summary>
+     * <remarks>The chooser is a window of its own and does not block, so the answer arrives later; the item is remembered by its key, which still names it if the dock's rows have changed meanwhile.</remarks>
+     */
+    ImagePicker {
+        id: imagePicker
+        /** <summary>The key of the item the chooser was opened for.</summary> */
+        property string key: ""
+        /** <summary>Whether the picture asked for goes behind the icon; otherwise it takes the icon's place.</summary> */
+        property bool background: false
+
+        /**
+         * <summary>Opens the chooser for one of an item's two pictures.</summary>
+         * <param name="forKey">The item's key.</param>
+         * <param name="forBackground">True for the picture behind the icon, false for the one in its place.</param>
+         */
+        function ask(forKey, forBackground) {
+            key = forKey;
+            background = forBackground;
+            pick(forBackground ? qsTr("Choose a background picture") : qsTr("Choose an icon picture"));
+        }
+
+        /** <summary>A file was chosen: the settings clean the path, keep it, and the item is drawn with it at once.</summary> */
+        onPicked: path => {
+            if (key === "")
+                return;
+            if (background)
+                dock.settings.setItemBackground(key, path);
+            else
+                dock.settings.setItemIcon(key, path);
+            if (dock.verbose)
+                console.info("PICTURE set background=" + background);
+        }
+    }
+
+    /**
+     * <summary>The owner's own picture for an item, to show in place of its icon.</summary>
+     * <param name="key">The item's key: a launcher address, or the start button's key. Empty has none.</param>
+     * <returns>A file address, or an empty one.</returns>
+     * <remarks>Reads the settings' list as well as asking for the one entry, so that whatever is bound to this is worked out again when the list changes.</remarks>
+     */
+    function iconPictureFor(key) {
+        const list = dock.settings.itemIcons;
+        return key === "" || list.length === 0 ? "" : dock.settings.itemIcon(key);
+    }
+
+    /**
+     * <summary>The owner's own picture for an item, to show behind its icon.</summary>
+     * <param name="key">The item's key, as for iconPictureFor.</param>
+     * <returns>A file address, or an empty one.</returns>
+     */
+    function backgroundPictureFor(key) {
+        const list = dock.settings.itemBackgrounds;
+        return key === "" || list.length === 0 ? "" : dock.settings.itemBackground(key);
     }
 
     Timer {
@@ -1124,6 +1210,8 @@ Item {
         visible: slotMap.startSlot === 0
         // The desktop's own mark for its application menu, from the icon theme.
         source: "start-here-kde"
+        customImage: dock.iconPictureFor(dock.settings.startButtonKey)
+        backgroundImage: dock.backgroundPictureFor(dock.settings.startButtonKey)
         glowing: dock.glowsAt(0)
         maxSize: layout.effectiveMax
         width: layout.sizes[0] ?? layout.effectiveBase
@@ -1617,6 +1705,8 @@ Item {
             onLeftClicked: taskSource.activate(index, active, model.IsGroupParent === true)
             onMiddleClicked: taskSource.newInstance(index)
             launcherUrl: model.LauncherUrlWithoutIcon ?? ""
+            customImage: dock.iconPictureFor(String(launcherUrl))
+            backgroundImage: dock.backgroundPictureFor(String(launcherUrl))
             dragged: dock.dragRow === index
             glowing: !dragged && dock.glowsAt(index + dock.lead)
             maxSize: layout.effectiveMax

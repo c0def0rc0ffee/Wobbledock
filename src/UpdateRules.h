@@ -33,7 +33,7 @@ namespace UpdateRules {
 inline constexpr const char *kTrustedPrefix = "https://github.com/c0def0rc0ffee/Wobbledock";
 /** <summary>GitHub's address for the latest published release of the project, as JSON.</summary> */
 inline constexpr const char *kFeedUrl = "https://api.github.com/repos/c0def0rc0ffee/Wobbledock/releases/latest";
-/** <summary>The name of the checksum file each release carries.</summary> */
+/** <summary>The name of the Plasma kind's checksum file, which every release before 3.5.0 carried. Use sumsName for a kind's own.</summary> */
 inline constexpr const char *kSumsName = "SHA256SUMS";
 
 /** <summary>A version number of three parts, major.minor.build, as in the VERSION file.</summary> */
@@ -128,6 +128,58 @@ QString zipName(const Version &version);
  * <returns>Such as "wobbledock_3.4.0_amd64.deb". Empty when arch is empty.</returns>
  */
 QString debName(const Version &version, const QString &arch);
+
+/**
+ * <summary>Which kind of build a program is, which decides which release files are its own.</summary>
+ * <remarks>
+ * PLAN.md section 25.11 item 3. A build is made on one machine for one kind
+ * and cannot install the other kind's files: the plasma kind needs the
+ * Qt and KDE libraries of a Plasma system, the x11 kind is built against
+ * Mint's older Qt without the layer shell. The plasma kind keeps the names
+ * every release before 3.5.0 used, so that an older dock finds its update.
+ * </remarks>
+ */
+enum class BuildKind {
+    /** <summary>Built on Plasma, with the layer shell. The kind of every release before 3.5.0.</summary> */
+    Plasma,
+    /** <summary>Built on Mint for X11, without KDE Frameworks or the layer shell.</summary> */
+    X11
+};
+
+/**
+ * <summary>The release zip's file name for a version and a kind.</summary>
+ * <param name="version">The version.</param>
+ * <param name="kind">The kind of build.</param>
+ * <returns>"wobbledock-v3.5.0.zip" for Plasma, the same as zipName(version); "wobbledock-x11-v3.5.0.zip" for X11. Empty for an invalid version.</returns>
+ */
+QString zipName(const Version &version, BuildKind kind);
+
+/**
+ * <summary>The .deb's file name for a version, a processor and a kind.</summary>
+ * <param name="version">The version.</param>
+ * <param name="arch">The Debian processor name, from debArch().</param>
+ * <param name="kind">The kind of build.</param>
+ * <returns>"wobbledock_3.5.0_amd64.deb" for Plasma, the same as debName(version, arch); "wobbledock-x11_3.5.0_amd64.deb" for X11. Empty when arch is empty or the version is invalid.</returns>
+ */
+QString debName(const Version &version, const QString &arch, BuildKind kind);
+
+/**
+ * <summary>The checksum file's name for a kind.</summary>
+ * <param name="kind">The kind of build.</param>
+ * <returns>"SHA256SUMS" (kSumsName) for Plasma; "SHA256SUMS-x11" for X11. The two kinds are built on different machines, so each has its own.</returns>
+ */
+QString sumsName(BuildKind kind);
+
+/**
+ * <summary>The release file an install of one kind downloads to update itself.</summary>
+ * <param name="install">How the running program was installed, from installKind().</param>
+ * <param name="version">The release's version.</param>
+ * <param name="cpuArch">What Qt reports for the processor, as debArch() takes it.</param>
+ * <param name="kind">The running program's build kind.</param>
+ * <returns>zipName(version, kind) for UserZip; debName(version, debArch(cpuArch), kind) for Package; empty for Other, and empty where those are.</returns>
+ * <remarks>Pure. The one place that pairs an install with its own kind's files (PLAN.md section 25.11 item 3), so the updater never fetches the other kind's.</remarks>
+ */
+QString installFile(InstallKind install, const Version &version, const QString &cpuArch, BuildKind kind);
 
 /** <summary>The latest release, as far as the updater needs it.</summary> */
 struct Release {

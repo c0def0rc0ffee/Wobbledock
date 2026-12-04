@@ -64,12 +64,15 @@ QStringList groupOrder();
  * <param name="path">The file's path, copied into the entry.</param>
  * <param name="language">The session's language, such as "en_GB" or "en", or empty to use the plain keys only.</param>
  * <param name="isInstalled">Asked only when the file has a "TryExec" that is not blank.</param>
+ * <param name="desktopNames">The running desktop's names, from XDG_CURRENT_DESKTOP, which OnlyShowIn and NotShowIn are read against (DesktopRules::shownOn). Plasma's "KDE" unless said otherwise, as before 3.5.0.</param>
+ * <param name="qtPlatform">The session's Qt platform, "wayland" or "xcb", which an X-KDE-OnlyShowOnQtPlatforms key must name. "wayland" unless said otherwise.</param>
  * <returns>
  * The entry, with its generic name and keywords for searching, or nothing
  * when the file is not an application for this menu:
  * not an application at all, marked not to be shown or hidden, meant for
- * another desktop or for the X11 display system only, naming a program that
- * is not installed, with nothing to run, or with no name.
+ * another desktop than desktopNames, or for Qt platforms that do not include
+ * qtPlatform, naming a program that is not installed, with nothing to run,
+ * or with no name.
  * </returns>
  * <remarks>
  * Pure apart from the call to isInstalled. Only the first "[Desktop Entry]"
@@ -78,7 +81,8 @@ QStringList groupOrder();
  * </remarks>
  */
 std::optional<Entry> entryFromText(const QString &text, const QString &id, const QString &path, const QString &language,
-                                   const InstalledTest &isInstalled);
+                                   const InstalledTest &isInstalled, const QStringList &desktopNames = {QStringLiteral("KDE")},
+                                   const QString &qtPlatform = QStringLiteral("wayland"));
 
 /**
  * <summary>Says whether a program is installed, the way a launcher file's "TryExec" means it.</summary>
@@ -98,6 +102,8 @@ bool programInstalled(const QString &program, const QStringList &searchPath);
  * <param name="folders">The application folders, in order of precedence. A trailing slash is ignored; a folder that does not exist is skipped.</param>
  * <param name="language">The session's language, passed on to <see cref="entryFromText"/>.</param>
  * <param name="isInstalled">Passed on to <see cref="entryFromText"/>.</param>
+ * <param name="desktopNames">Passed on to <see cref="entryFromText"/>.</param>
+ * <param name="qtPlatform">Passed on to <see cref="entryFromText"/>.</param>
  * <returns>The entries, sorted by name without regard to case and then by file name.</returns>
  * <remarks>
  * Reads the disk. Only regular files directly in a folder whose names end
@@ -106,7 +112,8 @@ bool programInstalled(const QString &program, const QStringList &searchPath);
  * larger than 1 MiB, there is none, and later folders are not asked.
  * </remarks>
  */
-QList<Entry> entriesInFolders(const QStringList &folders, const QString &language, const InstalledTest &isInstalled);
+QList<Entry> entriesInFolders(const QStringList &folders, const QString &language, const InstalledTest &isInstalled,
+                              const QStringList &desktopNames = {QStringLiteral("KDE")}, const QString &qtPlatform = QStringLiteral("wayland"));
 
 /**
  * <summary>Finds the applications that match what has been typed in the menu's search box, best match first.</summary>
@@ -137,13 +144,15 @@ QList<Entry> search(const QList<Entry> &entries, const QString &text);
  * <returns>
  * The program followed by its arguments: "kioclient", "exec" and the path
  * when that tool is installed; else "kstart" and "--application=" joined
- * to the id without its ".desktop" when that one is; else an empty list,
- * which means nothing can be started.
+ * to the id without its ".desktop" when that one is; else, since 3.5.0,
+ * "gio", "launch" and the path when GLib's tool is installed, as on
+ * Cinnamon and other desktops without KDE's tools (PLAN.md section 25.3);
+ * else an empty list, which means nothing can be started.
  * </returns>
  * <remarks>
- * Pure apart from the calls to hasProgram. Both tools hand the start to the
- * session, so the application gets a unit of its own and is not tied to the
- * dock (PLAN.md section 17.9). The path is one argument, whatever it holds.
+ * Pure apart from the calls to hasProgram. All three tools hand the start to
+ * the session, so the application gets a unit of its own and is not tied to
+ * the dock (PLAN.md section 17.9). The path is one argument, whatever it holds.
  * A path that is not absolute, an empty one included, gives an empty list.
  * </remarks>
  */

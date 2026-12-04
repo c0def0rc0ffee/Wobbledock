@@ -2,6 +2,17 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.5.0, 02/12/2026
+
+- Wobbledock also runs on Cinnamon on X11, as on Linux Mint 22, from the same source: a dock on any edge, zoom and swing, pinned launchers and running applications, click to raise and minimise, the start button's menu with search, the clock, show desktop, the system tray and the settings window. Keep its own space, stay in front and stay behind windows place the dock as they should, with one limit: a dock can only keep space of its own on an edge that no other screen touches, and the settings window says so. Starting applications, reordering, pinning by drop, hiding when not in use and the rest are listed in the manual checks still to be made on Cinnamon.
+- On Cinnamon the notifications bell is not available, because Cinnamon gives no way to watch its notifications, and the option to move Plasma's panel is not offered. The settings window says both.
+- The glow round an icon looks a little different on Qt 6.4, which Mint has: a soft halo without the brightening.
+- The menu of applications can be made wider and taller: pull the edge or the corner that faces away from the dock. Each dock remembers its menu's size, and Defaults puts it back.
+- An application can be dragged out of the menu of applications and dropped on the dock to pin it there. The menu stays open, so several can be taken across. The grid is no longer scrolled by holding the button on an application and pulling; the wheel and the keys scroll it as before.
+- A dock item can have a picture of your own in place of its icon, a picture of your own behind it, or both: right click an application on the dock, or the start button, and choose "Choose icon picture…" or "Choose background picture…". The same menu removes them.
+- The menu of applications can have a picture of your own behind it: "Menu of applications" in Appearance in the settings window. The picture is dimmed so that names stay readable.
+- Releases come in two kinds: the Plasma kind as before, and an X11 kind with "x11" in its file names, built on Mint. The updater only offers a copy the files of its own kind.
+
 ## 3.4.0, 01/12/2026
 
 - Wobbledock looks once a day for a new release on GitHub and offers it in a notification, in About in the settings window and in the tray icon's menu. Update now installs it and restarts the dock: from the release zip with no password, or from the `.deb` through the desktop's password prompt. Every download is checked against the release's checksums first, and a copy installed any other way is only told. "Look for a new version once a day", under Updates in About, switches it off.

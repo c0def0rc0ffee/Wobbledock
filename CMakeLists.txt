@@ -42,8 +42,18 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(GNUInstallDirs)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
-qt_standard_project_setup(REQUIRES 6.8)
+# Qt 6.4 is the floor since 3.5.0, so that the X11 build uses Linux Mint 22's
+# own packages (PLAN.md section 25). Anything newer that the code uses is
+# guarded by version, never taken away from the Plasma build.
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.8)
+    # Unchanged from 3.4.0 for the Plasma build: the same Qt policies.
+    qt_standard_project_setup(REQUIRES 6.8)
+elseif(Qt6_VERSION VERSION_GREATER_EQUAL 6.5)
+    qt_standard_project_setup(REQUIRES 6.5)
+else()
+    qt_standard_project_setup()
+endif()
 
 enable_testing()
 add_subdirectory(src)

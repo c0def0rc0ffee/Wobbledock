@@ -4,6 +4,8 @@
  */
 #include "AppList.h"
 
+#include "DesktopRules.h"
+
 #include <algorithm>
 
 #include <QDir>
@@ -229,11 +231,10 @@ QStringList groupOrder()
 }
 
 std::optional<Entry> entryFromText(const QString &text, const QString &id, const QString &path, const QString &language,
-                                   const InstalledTest &isInstalled)
+                                   const InstalledTest &isInstalled, const QStringList &desktopNames, const QString &qtPlatform)
 {
     const QHash<QString, QString> keys = firstGroup(text);
     const QString yes = QStringLiteral("true");
-    const QString desktop = QStringLiteral("KDE");
 
     if (keys.value(QStringLiteral("Type")) != QLatin1String("Application")) {
         return std::nullopt;
@@ -241,14 +242,12 @@ std::optional<Entry> entryFromText(const QString &text, const QString &id, const
     if (keys.value(QStringLiteral("NoDisplay")) == yes || keys.value(QStringLiteral("Hidden")) == yes) {
         return std::nullopt;
     }
-    if (keys.contains(QStringLiteral("OnlyShowIn")) && !listItems(keys.value(QStringLiteral("OnlyShowIn"))).contains(desktop)) {
-        return std::nullopt;
-    }
-    if (listItems(keys.value(QStringLiteral("NotShowIn"))).contains(desktop)) {
+    if (!Wobbledock::DesktopRules::shownOn(listItems(keys.value(QStringLiteral("OnlyShowIn"))).values(), keys.contains(QStringLiteral("OnlyShowIn")),
+                                           listItems(keys.value(QStringLiteral("NotShowIn"))).values(), desktopNames)) {
         return std::nullopt;
     }
     const QString platforms = QStringLiteral("X-KDE-OnlyShowOnQtPlatforms");
-    if (keys.contains(platforms) && !listItems(keys.value(platforms)).contains(QStringLiteral("wayland"))) {
+    if (keys.contains(platforms) && !listItems(keys.value(platforms)).contains(qtPlatform)) {
         return std::nullopt;
     }
     const QString tryExec = keys.value(QStringLiteral("TryExec"));
@@ -293,7 +292,8 @@ bool programInstalled(const QString &program, const QStringList &searchPath)
     return false;
 }
 
-QList<Entry> entriesInFolders(const QStringList &folders, const QString &language, const InstalledTest &isInstalled)
+QList<Entry> entriesInFolders(const QStringList &folders, const QString &language, const InstalledTest &isInstalled,
+                              const QStringList &desktopNames, const QString &qtPlatform)
 {
     QList<Entry> entries;
     QSet<QString> decided;
@@ -320,7 +320,7 @@ QList<Entry> entriesInFolders(const QStringList &folders, const QString &languag
                 continue;
             }
             const std::optional<Entry> entry =
-                entryFromText(QString::fromUtf8(file.readAll()), id, info.filePath(), language, isInstalled);
+                entryFromText(QString::fromUtf8(file.readAll()), id, info.filePath(), language, isInstalled, desktopNames, qtPlatform);
             if (entry) {
                 entries.append(*entry);
             }
@@ -385,6 +385,12 @@ QStringList startCommand(const QString &path, const QString &id, const Installed
         // One argument, so that a name starting with a dash cannot be read
         // as an option of its own.
         return {second, QStringLiteral("--application=") + id.chopped(suffix.size())};
+    }
+    // GLib's tool, on desktops without KDE's (PLAN.md section 25.3). The
+    // path is absolute, so it cannot be read as an option.
+    const QString third = QStringLiteral("gio");
+    if (hasProgram(third)) {
+        return {third, QStringLiteral("launch"), path};
     }
     return {};
 }

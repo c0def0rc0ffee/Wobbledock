@@ -5,6 +5,7 @@
 #include "DockSettings.h"
 
 #include "DockList.h"
+#include "ItemImages.h"
 #include "LauncherList.h"
 
 #include <QDir>
@@ -229,6 +230,13 @@ void DockSettings::reload()
         std::clamp(readNumber(settings, QStringLiteral("swingDamping"), defaultSwingDamping), minimumSwingDamping, maximumSwingDamping);
     // Never below the lean, whatever order the two lines come in.
     const qreal limit = std::clamp(readNumber(settings, QStringLiteral("swingLimit"), defaultSwingLimit), lean, maximumSwingLimit);
+    const qreal menuWidth = std::clamp(std::round(readNumber(settings, QStringLiteral("startMenuWidth"), defaultStartMenuWidth)),
+                                       minimumStartMenuWidth, maximumStartMenuWidth);
+    const qreal menuHeight = std::clamp(std::round(readNumber(settings, QStringLiteral("startMenuHeight"), defaultStartMenuHeight)),
+                                        minimumStartMenuHeight, maximumStartMenuHeight);
+    const QString menuBackground = ItemImages::cleanPath(settings.value(QStringLiteral("startMenuBackground")).toString());
+    const QStringList itemIcons = ItemImages::sanitise(settings.value(QStringLiteral("itemIcons")).toStringList());
+    const QStringList itemBackgrounds = ItemImages::sanitise(settings.value(QStringLiteral("itemBackgrounds")).toStringList());
 
     if (launchers != m_launchers) {
         m_launchers = launchers;
@@ -358,6 +366,26 @@ void DockSettings::reload()
     if (limit != m_swingLimit) {
         m_swingLimit = limit;
         Q_EMIT swingLimitChanged();
+    }
+    if (menuWidth != m_startMenuWidth) {
+        m_startMenuWidth = menuWidth;
+        Q_EMIT startMenuWidthChanged();
+    }
+    if (menuHeight != m_startMenuHeight) {
+        m_startMenuHeight = menuHeight;
+        Q_EMIT startMenuHeightChanged();
+    }
+    if (menuBackground != m_startMenuBackground) {
+        m_startMenuBackground = menuBackground;
+        Q_EMIT startMenuBackgroundChanged();
+    }
+    if (itemIcons != m_itemIcons) {
+        m_itemIcons = itemIcons;
+        Q_EMIT itemIconsChanged();
+    }
+    if (itemBackgrounds != m_itemBackgrounds) {
+        m_itemBackgrounds = itemBackgrounds;
+        Q_EMIT itemBackgroundsChanged();
     }
 }
 
@@ -769,6 +797,109 @@ void DockSettings::setSwingLimit(qreal degrees)
     Q_EMIT swingLimitChanged();
 }
 
+void DockSettings::setStartMenuWidth(qreal pixels)
+{
+    const qreal clamped = std::clamp(std::round(std::isfinite(pixels) ? pixels : defaultStartMenuWidth), minimumStartMenuWidth,
+                                     maximumStartMenuWidth);
+    if (clamped == m_startMenuWidth) {
+        return;
+    }
+    m_startMenuWidth = clamped;
+    save();
+    Q_EMIT startMenuWidthChanged();
+}
+
+void DockSettings::setStartMenuHeight(qreal pixels)
+{
+    const qreal clamped = std::clamp(std::round(std::isfinite(pixels) ? pixels : defaultStartMenuHeight), minimumStartMenuHeight,
+                                     maximumStartMenuHeight);
+    if (clamped == m_startMenuHeight) {
+        return;
+    }
+    m_startMenuHeight = clamped;
+    save();
+    Q_EMIT startMenuHeightChanged();
+}
+
+void DockSettings::setStartMenuBackground(const QString &path)
+{
+    const QString clean = ItemImages::cleanPath(path);
+    if (clean == m_startMenuBackground) {
+        return;
+    }
+    m_startMenuBackground = clean;
+    save();
+    Q_EMIT startMenuBackgroundChanged();
+}
+
+QUrl DockSettings::startMenuBackgroundUrl() const
+{
+    return pictureAddress(m_startMenuBackground);
+}
+
+QUrl DockSettings::pictureAddress(const QString &path)
+{
+    if (path.isEmpty()) {
+        return {};
+    }
+    // Something that is there but is not an ordinary file, such as a folder,
+    // a device or a pipe, is never handed on to be read: reading a pipe would
+    // hold up the reading of every other picture. A file that is not there
+    // is handed on, and simply fails to load until it comes back.
+    const QFileInfo info(path);
+    if (info.exists() && !info.isFile()) {
+        return {};
+    }
+    return QUrl::fromLocalFile(path);
+}
+
+QString DockSettings::startButtonKey() const
+{
+    return ItemImages::startButtonKey();
+}
+
+void DockSettings::setItemIcons(const QStringList &entries)
+{
+    const QStringList clean = ItemImages::sanitise(entries);
+    if (clean == m_itemIcons) {
+        return;
+    }
+    m_itemIcons = clean;
+    save();
+    Q_EMIT itemIconsChanged();
+}
+
+void DockSettings::setItemBackgrounds(const QStringList &entries)
+{
+    const QStringList clean = ItemImages::sanitise(entries);
+    if (clean == m_itemBackgrounds) {
+        return;
+    }
+    m_itemBackgrounds = clean;
+    save();
+    Q_EMIT itemBackgroundsChanged();
+}
+
+QUrl DockSettings::itemIcon(const QString &key) const
+{
+    return pictureAddress(ItemImages::pathFor(m_itemIcons, key));
+}
+
+QUrl DockSettings::itemBackground(const QString &key) const
+{
+    return pictureAddress(ItemImages::pathFor(m_itemBackgrounds, key));
+}
+
+void DockSettings::setItemIcon(const QString &key, const QString &path)
+{
+    setItemIcons(ItemImages::with(m_itemIcons, key, path));
+}
+
+void DockSettings::setItemBackground(const QString &key, const QString &path)
+{
+    setItemBackgrounds(ItemImages::with(m_itemBackgrounds, key, path));
+}
+
 void DockSettings::resetSizesAndPlacement()
 {
     // Base before max: the setters keep max at or above base, so putting a
@@ -798,6 +929,10 @@ void DockSettings::resetSizesAndPlacement()
     setSwingLimit(defaultSwingLimit);
     setSwingPeriod(defaultSwingPeriod);
     setSwingDamping(defaultSwingDamping);
+    // The menu of applications goes back to its own size. The pictures the
+    // owner chose are left alone, as the pinned launchers are.
+    setStartMenuWidth(defaultStartMenuWidth);
+    setStartMenuHeight(defaultStartMenuHeight);
 }
 
 void DockSettings::save() const
@@ -846,6 +981,14 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("swingPeriod"), m_swingPeriod);
     settings.setValue(QStringLiteral("swingDamping"), m_swingDamping);
     settings.setValue(QStringLiteral("swingLimit"), m_swingLimit);
+    settings.setValue(QStringLiteral("startMenuWidth"), m_startMenuWidth);
+    settings.setValue(QStringLiteral("startMenuHeight"), m_startMenuHeight);
+    settings.setValue(QStringLiteral("startMenuBackground"), m_startMenuBackground);
+    // An empty list is written as an empty value. Handed over as a list it
+    // would be written as a marker that means nothing to a person reading
+    // the file.
+    settings.setValue(QStringLiteral("itemIcons"), m_itemIcons.isEmpty() ? QVariant(QString()) : QVariant(m_itemIcons));
+    settings.setValue(QStringLiteral("itemBackgrounds"), m_itemBackgrounds.isEmpty() ? QVariant(QString()) : QVariant(m_itemBackgrounds));
     settings.endGroup();
     settings.sync();
     // Said once and not at every save: a file that cannot be written stays so.

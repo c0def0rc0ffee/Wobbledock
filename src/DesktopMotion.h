@@ -11,6 +11,11 @@
  * and a missing key means on. The file is only ever read, never
  * written. It is read when asked, not watched: at start, and each time the
  * settings window opens.
+ *
+ * Since 3.5.0 (PLAN.md section 25.3), on Cinnamon, Cinnamon's own switch is
+ * asked as well, through gsettings, at the same moments; either one off means
+ * off. That asks a separate program and waits for it on the calling thread,
+ * for at most two seconds, so it is never done on a hot path.
  * </remarks>
  */
 #pragma once
@@ -28,7 +33,7 @@ class DesktopMotion : public QObject
 
 public:
     /**
-     * <summary>Reads the state once from the given file.</summary>
+     * <summary>Reads the state once from the given file, and on Cinnamon from Cinnamon's switch too.</summary>
      * <param name="filePath">The kdeglobals file to read. Need not exist.</param>
      * <param name="parent">Usual QObject parent.</param>
      */
@@ -48,6 +53,20 @@ public:
      * <remarks>Errs towards "on": Wobbledock never stills its swing on a guess.</remarks>
      */
     static bool animationsOffIn(const QString &filePath);
+
+    /**
+     * <summary>Reads gsettings' answer for Cinnamon's animations switch.</summary>
+     * <param name="text">What "gsettings get org.cinnamon.desktop.interface enable-animations" printed.</param>
+     * <returns>True only for "false", spaces round it ignored: anything else, an error or nothing included, leaves the swing on.</returns>
+     * <remarks>Pure. PLAN.md section 25.3; the key was read on Linux Mint 22.3 on 2nd December 2026.</remarks>
+     */
+    static bool animationsOffInGsettings(const QString &text);
+
+    /**
+     * <summary>Whether Cinnamon's own animations switch is off, on a Cinnamon desktop.</summary>
+     * <returns>False on any other desktop, without asking anything; on Cinnamon, what gsettings says, asked with a two second limit.</returns>
+     */
+    static bool cinnamonAnimationsOff();
 
     bool animationsOff() const { return m_off; }
 

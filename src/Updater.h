@@ -184,8 +184,13 @@ private:
     void fail(const QString &why);
     /** <summary>Sets the state and the message together, and announces the change.</summary> <param name="state">The new state.</param> <param name="message">The new message.</param> */
     void settle(const QString &state, const QString &message);
-    /** <summary>The file name this kind of install downloads, or empty when there is none.</summary> */
+    /** <summary>The file name this kind of install downloads, of this build's own kind, or empty when there is none.</summary> */
     QString wantedFile() const;
+    /**
+     * <summary>Which kind of build this program is, which decides which release files are its own.</summary>
+     * <returns>X11 for a build made without the layer shell, Plasma otherwise. A build fact, set by CMake (PLAN.md section 25.11 item 3).</returns>
+     */
+    static Wobbledock::UpdateRules::BuildKind buildKind();
 
     /** <summary>The settings store.</summary> */
     DockStore *m_store;

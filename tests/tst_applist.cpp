@@ -1297,6 +1297,52 @@ private Q_SLOTS:
                  (QStringList{QStringLiteral("kstart"), QStringLiteral("--application=-x")}));
     }
 
+    /**
+     * <summary>Without either KDE tool, GLib's gio starts the entry by its path; with a KDE tool there, that one is still used.</summary>
+     * <remarks>PLAN.md section 25.3. Added after the test audit of 2nd December 2026.</remarks>
+     */
+    void startCommandFallsBackToGio()
+    {
+        const QString path = QStringLiteral("/usr/share/applications/org.example.editor.desktop");
+        const QString id = QStringLiteral("org.example.editor.desktop");
+        const AppList::InstalledTest onlyGio = [](const QString &program) { return program == QLatin1String("gio"); };
+        QCOMPARE(AppList::startCommand(path, id, onlyGio), (QStringList{QStringLiteral("gio"), QStringLiteral("launch"), path}));
+        const AppList::InstalledTest kstartAndGio = [](const QString &program) {
+            return program == QLatin1String("kstart") || program == QLatin1String("gio");
+        };
+        QCOMPARE(AppList::startCommand(path, id, kstartAndGio).value(0), QStringLiteral("kstart"));
+    }
+
+    /**
+     * <summary>Entries are read against the desktop and Qt platform passed in, not Plasma's and Wayland's, when they are given.</summary>
+     * <remarks>PLAN.md section 25.3: Cinnamon's menu holds Cinnamon's applications. Added after the test audit of 2nd December 2026.</remarks>
+     */
+    void entriesFollowTheGivenDesktopAndPlatform()
+    {
+        const QString base = QStringLiteral("[Desktop Entry]\nType=Application\nName=Thing\nExec=thing\n");
+        const QString path = QStringLiteral("/usr/share/applications/thing.desktop");
+        const QString id = QStringLiteral("thing.desktop");
+        const QStringList cinnamon{QStringLiteral("X-Cinnamon")};
+        const QString onlyCinnamon = base + QStringLiteral("OnlyShowIn=X-Cinnamon;\n");
+        QVERIFY(AppList::entryFromText(onlyCinnamon, id, path, QString(), kYes, cinnamon, QStringLiteral("xcb")).has_value());
+        QVERIFY(!AppList::entryFromText(onlyCinnamon, id, path, QString(), kYes).has_value());
+        const QString notCinnamon = base + QStringLiteral("NotShowIn=X-Cinnamon;\n");
+        QVERIFY(!AppList::entryFromText(notCinnamon, id, path, QString(), kYes, cinnamon, QStringLiteral("xcb")).has_value());
+        QVERIFY(AppList::entryFromText(notCinnamon, id, path, QString(), kYes).has_value());
+        const QString onlyXcb = base + QStringLiteral("X-KDE-OnlyShowOnQtPlatforms=xcb;\n");
+        QVERIFY(AppList::entryFromText(onlyXcb, id, path, QString(), kYes, cinnamon, QStringLiteral("xcb")).has_value());
+        QVERIFY(!AppList::entryFromText(onlyXcb, id, path, QString(), kYes).has_value());
+
+        // The folder listing passes both on.
+        QTemporaryDir dir;
+        QFile file(dir.filePath(id));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(onlyCinnamon.toUtf8());
+        file.close();
+        QCOMPARE(AppList::entriesInFolders({dir.path()}, QString(), kYes, cinnamon, QStringLiteral("xcb")).size(), 1);
+        QCOMPARE(AppList::entriesInFolders({dir.path()}, QString(), kYes).size(), 0);
+    }
+
     /** <summary>With neither tool, with no test, with an empty path, or with a name the second tool cannot use, there is no command.</summary> */
     void startCommandCanBeEmpty()
     {

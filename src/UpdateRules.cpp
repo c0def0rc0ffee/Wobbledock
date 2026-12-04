@@ -140,6 +140,40 @@ QString debName(const Version &version, const QString &arch)
     return QStringLiteral("wobbledock_%1_%2.deb").arg(version.toString(), arch);
 }
 
+QString zipName(const Version &version, BuildKind kind)
+{
+    if (!version.isValid()) {
+        return QString();
+    }
+    return kind == BuildKind::X11 ? QStringLiteral("wobbledock-x11-v%1.zip").arg(version.toString()) : zipName(version);
+}
+
+QString debName(const Version &version, const QString &arch, BuildKind kind)
+{
+    if (!version.isValid() || arch.isEmpty()) {
+        return QString();
+    }
+    return kind == BuildKind::X11 ? QStringLiteral("wobbledock-x11_%1_%2.deb").arg(version.toString(), arch) : debName(version, arch);
+}
+
+QString installFile(InstallKind install, const Version &version, const QString &cpuArch, BuildKind kind)
+{
+    switch (install) {
+    case InstallKind::UserZip:
+        return zipName(version, kind);
+    case InstallKind::Package:
+        return debName(version, debArch(cpuArch), kind);
+    case InstallKind::Other:
+        break;
+    }
+    return QString();
+}
+
+QString sumsName(BuildKind kind)
+{
+    return kind == BuildKind::X11 ? QStringLiteral("SHA256SUMS-x11") : QString::fromLatin1(kSumsName);
+}
+
 bool isUnder(const QUrl &url, const QString &prefix)
 {
     if (!url.isValid() || !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment()) {

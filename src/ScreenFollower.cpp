@@ -9,7 +9,9 @@
 #include <QQuickWindow>
 #include <QScreen>
 
+#ifdef WOBBLEDOCK_HAVE_LAYERSHELL
 #include <LayerShellQt/Window>
+#endif
 
 #ifdef WOBBLEDOCK_HAVE_OUTPUT_ORDER
 #include "OutputOrder.h"
@@ -133,10 +135,13 @@ void ScreenFollower::place()
     // Setting the screen on the QWindow alone is not enough: measured on 26th
     // November 2026, the surface still appeared on the screen Qt calls
     // primary. The layer shell library has to be told the screen itself.
-    LayerShellQt::Window *layer = LayerShellQt::Window::get(m_window);
+    // On X11 (PLAN.md section 25.3) there is no layer shell: the window is
+    // simply given the screen, and DockSurface places it there.
+#ifdef WOBBLEDOCK_HAVE_LAYERSHELL
+    LayerShellQt::Window *layer = QGuiApplication::platformName().startsWith(QLatin1String("wayland")) ? LayerShellQt::Window::get(m_window) : nullptr;
     if (m_window->screen() != target || (layer && layer->screen() != target)) {
         // A layer shell surface cannot change screen while it exists.
-        if (m_window->isVisible()) {
+        if (m_window->isVisible() && layer) {
             m_window->hide();
         }
         m_window->setScreen(target);
@@ -144,6 +149,11 @@ void ScreenFollower::place()
             layer->setScreen(target);
         }
     }
+#else
+    if (m_window->screen() != target) {
+        m_window->setScreen(target);
+    }
+#endif
     if (!m_window->isVisible()) {
         m_window->show();
     }

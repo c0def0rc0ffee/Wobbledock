@@ -8,6 +8,10 @@
  */
 #include <QtTest>
 
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
+
 #include "LauncherList.h"
 
 /** <summary>Tests for LauncherList.</summary> */
@@ -22,6 +26,35 @@ private Q_SLOTS:
         const QStringList d = LauncherList::defaults();
         QVERIFY(!d.isEmpty());
         QCOMPARE(LauncherList::sanitise(d), d);
+    }
+
+    /**
+     * <summary>Off Plasma the defaults are the file manager, the browser, and the first installed terminal and settings tool; on Plasma the same four as always.</summary>
+     * <remarks>PLAN.md section 25.11 item 4. The desktop and the application folders are pointed at a temporary folder for this test only, and put back after. Added after the test audit of 2nd December 2026.</remarks>
+     */
+    void defaults_offPlasmaUseWhatIsInstalled()
+    {
+        QTemporaryDir home;
+        QVERIFY(QDir(home.path()).mkpath(QStringLiteral("applications")));
+        for (const QString &id : {QStringLiteral("xterm.desktop"), QStringLiteral("cinnamon-settings.desktop")}) {
+            QFile f(home.filePath(QStringLiteral("applications/") + id));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        }
+        const QByteArray oldDesktop = qgetenv("XDG_CURRENT_DESKTOP");
+        const QByteArray oldHome = qgetenv("XDG_DATA_HOME");
+        const QByteArray oldDirs = qgetenv("XDG_DATA_DIRS");
+        qputenv("XDG_DATA_HOME", home.path().toUtf8());
+        qputenv("XDG_DATA_DIRS", home.filePath(QStringLiteral("none")).toUtf8());
+        qputenv("XDG_CURRENT_DESKTOP", "X-Cinnamon");
+        const QStringList cinnamon = LauncherList::defaults();
+        qputenv("XDG_CURRENT_DESKTOP", "KDE");
+        const QStringList plasma = LauncherList::defaults();
+        qputenv("XDG_CURRENT_DESKTOP", oldDesktop);
+        qputenv("XDG_DATA_HOME", oldHome);
+        qputenv("XDG_DATA_DIRS", oldDirs);
+        QCOMPARE(cinnamon, (QStringList{QStringLiteral("preferred://filemanager"), QStringLiteral("preferred://browser"),
+                                        QStringLiteral("applications:xterm.desktop"), QStringLiteral("applications:cinnamon-settings.desktop")}));
+        QCOMPARE(plasma.value(2), QStringLiteral("applications:org.kde.konsole.desktop"));
     }
 
     /** <summary>Good entries pass through in the same order.</summary> */

@@ -12,7 +12,9 @@
  * Qt's primary screen and says so once on the log. The window must start
  * hidden: a layer shell surface is tied to its screen when it is created,
  * so the screen is chosen first and the window shown afterwards, and a
- * later move is done by hiding, moving and showing again.
+ * later move is done by hiding, moving and showing again. On X11 (PLAN.md
+ * section 25.3) there is no layer shell: the window is simply given the
+ * screen, and DockSurface places it there, without hiding it.
  * </remarks>
  */
 #pragma once

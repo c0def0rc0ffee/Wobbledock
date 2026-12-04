@@ -16,6 +16,14 @@
  * something drawn, handed in as "picture": the clock is. Either way it is
  * the picture that leans.
  *
+ * Since 3.5.0 the owner may give an item two pictures of their own from
+ * files: one shown in place of its icon ("customImage") and one behind it
+ * ("backgroundImage"), a tile with rounded corners that fills the item's
+ * square. Both are part of the picture, so they grow, lean, hop and glow
+ * with it. Each is used only once it has been read; while a file is missing
+ * or cannot be read the item looks as it would without it. On a tile the
+ * icon is drawn a little smaller, so the tile shows round it.
+ *
  * Since 3.3.0 it can also glow while the pointer is on it, hop once when
  * the pointer arrives, and carry a small count in its corner, such as the
  * notifications bell's unread count. The dock decides when to glow and when
@@ -34,7 +42,7 @@
  * </remarks>
  */
 import QtQuick
-import QtQuick.Effects
+import QtQuick.Window
 import Wobbledock
 
 Item {
@@ -44,6 +52,16 @@ Item {
     required property var source
     /** <summary>Something drawn to show in place of an icon, filling the same square and leaning with the swing as an icon does. Null for an ordinary icon.</summary> */
     property Component picture: null
+    /** <summary>The file address of a picture to show in place of the icon, or empty. Not used when "picture" is set.</summary> */
+    property url customImage
+    /** <summary>The file address of a picture to show behind the icon, or empty.</summary> */
+    property url backgroundImage
+    /** <summary>Whether the owner's own icon picture has been read and is the one showing.</summary> */
+    readonly property bool customShowing: customLoader.item !== null && customLoader.item.status === Image.Ready
+    /** <summary>Whether the owner's own background picture has been read and is showing.</summary> */
+    readonly property bool tileShowing: tileLoader.item !== null && tileLoader.item.ready
+    /** <summary>The edge, in the screen's own pixels, that the owner's pictures are read at: the icon's largest size on this screen.</summary> */
+    readonly property int decodeEdge: Math.ceil(Math.max(1, maxSize) * Screen.devicePixelRatio)
     /** <summary>Largest size this icon is ever drawn at, in logical pixels.</summary> */
     required property real maxSize
     /** <summary>Whether the application has at least one window open. Shows the mark.</summary> */
@@ -198,12 +216,49 @@ Item {
             // quarter turn about its own middle when the dock is turned, inside
             // the swing's rotation, so the swing still leans it about the side
             // that stays put.
-            IconItem {
+            /**
+             * <summary>The owner's own tile behind the icon, when one is set.</summary>
+             * <remarks>Made only then, and only while the item shows, so an ordinary icon carries nothing extra. Turned back upright on a turned dock, as the icon is.</remarks>
+             */
+            Loader {
+                id: tileLoader
                 anchors.fill: parent
                 rotation: icon.turned ? -90 : 0
-                visible: icon.picture === null
+                active: String(icon.backgroundImage) !== "" && icon.visible
+                sourceComponent: RoundedImage {
+                    source: icon.backgroundImage
+                    radius: Math.min(width, height) * 0.2
+                    decode: Qt.size(icon.decodeEdge, icon.decodeEdge)
+                }
+            }
+            IconItem {
+                anchors.fill: parent
+                // A little smaller on a tile, so the tile shows round it.
+                anchors.margins: icon.tileShowing ? Math.min(parent.width, parent.height) * 0.12 : 0
+                rotation: icon.turned ? -90 : 0
+                visible: icon.picture === null && !icon.customShowing
                 source: icon.source
                 maxSize: icon.maxSize
+            }
+            /**
+             * <summary>The owner's own picture in place of the icon, when one is set: the whole picture, never cut or stretched out of shape.</summary>
+             * <remarks>The icon above stays until this has been read, and for good if it cannot be. Not made for an item with something drawn as its picture, such as the clock.</remarks>
+             */
+            Loader {
+                id: customLoader
+                anchors.fill: parent
+                anchors.margins: icon.tileShowing ? Math.min(parent.width, parent.height) * 0.12 : 0
+                rotation: icon.turned ? -90 : 0
+                active: String(icon.customImage) !== "" && icon.picture === null && icon.visible
+                sourceComponent: Image {
+                    source: icon.customImage
+                    sourceSize: Qt.size(icon.decodeEdge, icon.decodeEdge)
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    smooth: true
+                    mipmap: true
+                    visible: status === Image.Ready
+                }
             }
             // The drawn picture, when there is one. Not made at all while the
             // icon is hidden, so a dock without a clock carries no clock face.
@@ -226,18 +281,9 @@ Item {
         Loader {
             anchors.fill: parent
             active: icon.glowing
-            sourceComponent: MultiEffect {
+            // IconGlow comes in a version for each Qt (PLAN.md section 25.11).
+            sourceComponent: IconGlow {
                 source: pictureBox
-                autoPaddingEnabled: true
-                shadowEnabled: true
-                shadowColor: "#3daee9"
-                shadowBlur: 1.0
-                shadowOpacity: 1.0
-                shadowScale: 1.08
-                shadowHorizontalOffset: 0
-                shadowVerticalOffset: 0
-                blurMax: 32
-                brightness: 0.12
             }
         }
     }

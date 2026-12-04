@@ -144,6 +144,28 @@ class DockSettings : public QObject
     Q_PROPERTY(QString notificationsPlace READ notificationsPlace WRITE setNotificationsPlace NOTIFY notificationsPlaceChanged)
     /** <summary>The settings file as a file address, so QML can open it in an editor.</summary> */
     Q_PROPERTY(QUrl fileUrl READ fileUrl CONSTANT)
+    /** <summary>How wide the menu of applications is, in whole pixels. Kept within startMenuWidthMinimum and startMenuWidthMaximum; the menu itself is further held to what its screen has room for.</summary> */
+    Q_PROPERTY(qreal startMenuWidth READ startMenuWidth WRITE setStartMenuWidth NOTIFY startMenuWidthChanged)
+    /** <summary>How tall the menu of applications is, in whole pixels. Kept within startMenuHeightMinimum and startMenuHeightMaximum; the menu itself is further held to what its screen has room for.</summary> */
+    Q_PROPERTY(qreal startMenuHeight READ startMenuHeight WRITE setStartMenuHeight NOTIFY startMenuHeightChanged)
+    /** <summary>The narrowest the menu of applications may be.</summary> */
+    Q_PROPERTY(qreal startMenuWidthMinimum READ startMenuWidthMinimum CONSTANT)
+    /** <summary>The widest the menu of applications may be.</summary> */
+    Q_PROPERTY(qreal startMenuWidthMaximum READ startMenuWidthMaximum CONSTANT)
+    /** <summary>The shortest the menu of applications may be.</summary> */
+    Q_PROPERTY(qreal startMenuHeightMinimum READ startMenuHeightMinimum CONSTANT)
+    /** <summary>The tallest the menu of applications may be.</summary> */
+    Q_PROPERTY(qreal startMenuHeightMaximum READ startMenuHeightMaximum CONSTANT)
+    /** <summary>The picture drawn behind the menu of applications, as an absolute path, or empty for the menu's own dark panel. Cleaned by ItemImages::cleanPath. Whether the file can be read is not checked here.</summary> */
+    Q_PROPERTY(QString startMenuBackground READ startMenuBackground WRITE setStartMenuBackground NOTIFY startMenuBackgroundChanged)
+    /** <summary>startMenuBackground as a file address for QML to draw, or an empty address when there is none or when the path names something that is there but is not an ordinary file.</summary> */
+    Q_PROPERTY(QUrl startMenuBackgroundUrl READ startMenuBackgroundUrl NOTIFY startMenuBackgroundChanged)
+    /** <summary>Which dock items have a picture of their own in place of their icon, one "key=/path" entry each (ItemImages.h). Always sanitised.</summary> */
+    Q_PROPERTY(QStringList itemIcons READ itemIcons WRITE setItemIcons NOTIFY itemIconsChanged)
+    /** <summary>Which dock items have a picture of their own behind their icon, one "key=/path" entry each (ItemImages.h). Always sanitised.</summary> */
+    Q_PROPERTY(QStringList itemBackgrounds READ itemBackgrounds WRITE setItemBackgrounds NOTIFY itemBackgroundsChanged)
+    /** <summary>The key the start button's pictures are kept under in itemIcons and itemBackgrounds.</summary> */
+    Q_PROPERTY(QString startButtonKey READ startButtonKey CONSTANT)
 
 public:
     // Defaults and bounds, all in logical pixels. A value from the file or a
@@ -181,6 +203,18 @@ public:
     static constexpr qreal minimumPosition = 0.0;
     /** <summary>The right end of the edge.</summary> */
     static constexpr qreal maximumPosition = 100.0;
+    /** <summary>The menu of applications' width unless set, in logical pixels: what every menu was before its size became a setting, so a file from an older version opens the menu as it always was.</summary> */
+    static constexpr qreal defaultStartMenuWidth = 640.0;
+    /** <summary>Room for the groups and two applications across.</summary> */
+    static constexpr qreal minimumStartMenuWidth = 440.0;
+    /** <summary>The widest the menu may be asked to be, in logical pixels. Also the widest its window is ever made, which bounds the memory its surface takes on a very large screen.</summary> */
+    static constexpr qreal maximumStartMenuWidth = 2000.0;
+    /** <summary>The menu's height unless set, in logical pixels: what every menu was before its size became a setting.</summary> */
+    static constexpr qreal defaultStartMenuHeight = 480.0;
+    /** <summary>Room for the search box, two rows of applications and the foot.</summary> */
+    static constexpr qreal minimumStartMenuHeight = 300.0;
+    /** <summary>The tallest the menu may be asked to be, in logical pixels, and the tallest its window is ever made, for the same reason as the width.</summary> */
+    static constexpr qreal maximumStartMenuHeight = 1400.0;
 
     /**
      * <summary>Loads the settings, creating the file with defaults if it does not exist.</summary>
@@ -318,6 +352,28 @@ public:
     QString edge() const { return m_edge; }
     QString screen() const { return m_screen; }
     QUrl fileUrl() const { return QUrl::fromLocalFile(m_filePath); }
+    /** <summary>The startMenuWidth property's value.</summary> */
+    qreal startMenuWidth() const { return m_startMenuWidth; }
+    /** <summary>The startMenuHeight property's value.</summary> */
+    qreal startMenuHeight() const { return m_startMenuHeight; }
+    /** <summary>The startMenuWidthMinimum property's value, for QML, which cannot read the constant itself.</summary> */
+    qreal startMenuWidthMinimum() const { return minimumStartMenuWidth; }
+    /** <summary>The startMenuWidthMaximum property's value, for QML. The menu's window is never made wider than this.</summary> */
+    qreal startMenuWidthMaximum() const { return maximumStartMenuWidth; }
+    /** <summary>The startMenuHeightMinimum property's value, for QML.</summary> */
+    qreal startMenuHeightMinimum() const { return minimumStartMenuHeight; }
+    /** <summary>The startMenuHeightMaximum property's value, for QML. The menu's window is never made taller than this.</summary> */
+    qreal startMenuHeightMaximum() const { return maximumStartMenuHeight; }
+    /** <summary>The startMenuBackground property's value.</summary> */
+    QString startMenuBackground() const { return m_startMenuBackground; }
+    /** <summary>The startMenuBackgroundUrl property's value.</summary> */
+    QUrl startMenuBackgroundUrl() const;
+    /** <summary>The itemIcons property's value.</summary> */
+    QStringList itemIcons() const { return m_itemIcons; }
+    /** <summary>The itemBackgrounds property's value.</summary> */
+    QStringList itemBackgrounds() const { return m_itemBackgrounds; }
+    /** <summary>The startButtonKey property's value.</summary> */
+    QString startButtonKey() const;
 
     /**
      * <summary>Replaces the pinned launchers and saves.</summary>
@@ -482,6 +538,55 @@ public:
      * <param name="degrees">Wanted limit. Never stored below swingLean or above the maximum. Not a finite number means the default, then held to the same bounds.</param>
      */
     void setSwingLimit(qreal degrees);
+    /**
+     * <summary>Sets how wide the menu of applications is and saves.</summary>
+     * <param name="pixels">Wanted width. Rounded to a whole number and pulled into range. Not a finite number means the default.</param>
+     */
+    void setStartMenuWidth(qreal pixels);
+    /**
+     * <summary>Sets how tall the menu of applications is and saves.</summary>
+     * <param name="pixels">Wanted height. Rounded to a whole number and pulled into range. Not a finite number means the default.</param>
+     */
+    void setStartMenuHeight(qreal pixels);
+    /**
+     * <summary>Sets the picture behind the menu of applications and saves.</summary>
+     * <param name="path">An absolute path, or a "file:" address as a file chooser gives it. Empty, or anything ItemImages::cleanPath refuses, means no picture.</param>
+     */
+    void setStartMenuBackground(const QString &path);
+    /**
+     * <summary>Replaces the list of items' own icon pictures and saves.</summary>
+     * <param name="entries">"key=/path" entries. Sanitised before they are stored, so what is read back may differ.</param>
+     */
+    void setItemIcons(const QStringList &entries);
+    /**
+     * <summary>Replaces the list of items' own background pictures and saves.</summary>
+     * <param name="entries">"key=/path" entries. Sanitised before they are stored, so what is read back may differ.</param>
+     */
+    void setItemBackgrounds(const QStringList &entries);
+    /**
+     * <summary>The picture one item shows in place of its icon.</summary>
+     * <param name="key">The item's key: its launcher address, or startButtonKey.</param>
+     * <returns>The picture as a file address, or an empty address when the item has none or its path names something that is not an ordinary file.</returns>
+     */
+    Q_INVOKABLE QUrl itemIcon(const QString &key) const;
+    /**
+     * <summary>The picture one item shows behind its icon.</summary>
+     * <param name="key">The item's key: its launcher address, or startButtonKey.</param>
+     * <returns>The picture as a file address, or an empty address when the item has none.</returns>
+     */
+    Q_INVOKABLE QUrl itemBackground(const QString &key) const;
+    /**
+     * <summary>Sets or clears the picture one item shows in place of its icon, and saves.</summary>
+     * <param name="key">The item's key. One ItemImages::cleanKey refuses changes nothing.</param>
+     * <param name="path">An absolute path or a "file:" address. Empty, or anything ItemImages::cleanPath refuses, clears it.</param>
+     */
+    Q_INVOKABLE void setItemIcon(const QString &key, const QString &path);
+    /**
+     * <summary>Sets or clears the picture one item shows behind its icon, and saves.</summary>
+     * <param name="key">The item's key. One ItemImages::cleanKey refuses changes nothing.</param>
+     * <param name="path">An absolute path or a "file:" address. Empty, or anything ItemImages::cleanPath refuses, clears it.</param>
+     */
+    Q_INVOKABLE void setItemBackground(const QString &key, const QString &path);
 
     /**
      * <summary>Puts the sizes and the placement back to their defaults and saves.</summary>
@@ -499,8 +604,11 @@ public:
      * with the session" alone too (PLAN.md section 11.6). Leaves the screen
      * edge alone as well, since 3.2.0: a dock put on a side or on the top
      * stays there (PLAN.md section 22.7). And leaves the clock and every
-     * other docklet alone, style and places included. Each value that
-     * really changes is announced once.
+     * other docklet alone, style and places included. The menu of
+     * applications goes back to its own size, but every chosen picture is
+     * left alone: an item's icon, an item's background and the menu's
+     * background are the owner's own, as the pinned launchers are. Each
+     * value that really changes is announced once.
      * </remarks>
      */
     Q_INVOKABLE void resetSizesAndPlacement();
@@ -567,6 +675,16 @@ Q_SIGNALS:
     void swingPeriodChanged();
     void swingDampingChanged();
     void swingLimitChanged();
+    /** <summary>startMenuWidth changed, by a setter or by a reload.</summary> */
+    void startMenuWidthChanged();
+    /** <summary>startMenuHeight changed, by a setter or by a reload.</summary> */
+    void startMenuHeightChanged();
+    /** <summary>startMenuBackground changed, by a setter or by a reload.</summary> */
+    void startMenuBackgroundChanged();
+    /** <summary>itemIcons changed, by a setter or by a reload.</summary> */
+    void itemIconsChanged();
+    /** <summary>itemBackgrounds changed, by a setter or by a reload.</summary> */
+    void itemBackgroundsChanged();
 
 private:
     /**
@@ -589,6 +707,14 @@ public:
     void writeNow() const { save(); }
 
 private:
+    /**
+     * <summary>Turns a chosen picture's path into the file address QML draws from.</summary>
+     * <param name="path">A clean absolute path, or empty.</param>
+     * <returns>The file address; an empty one for an empty path, and for a path that names something that is there but is not an ordinary file, such as a folder, a device or a pipe.</returns>
+     * <remarks>The one place that looks at the disk for a picture, and only to keep a pipe or a device from being read. A file that is not there still gets its address, so the setting outlives a drive that is unplugged.</remarks>
+     */
+    static QUrl pictureAddress(const QString &path);
+
     /** <summary>Writes the autostart entry to match startWithSession. Does nothing when no autostart path was given, and nothing for a dock that belongs to a store, which carries that out itself.</summary> */
     void applyAutostart() const;
 
@@ -653,4 +779,14 @@ private:
     qreal m_swingPeriod = defaultSwingPeriod;
     qreal m_swingDamping = defaultSwingDamping;
     qreal m_swingLimit = defaultSwingLimit;
+    /** <summary>See the startMenuWidth property.</summary> */
+    qreal m_startMenuWidth = defaultStartMenuWidth;
+    /** <summary>See the startMenuHeight property.</summary> */
+    qreal m_startMenuHeight = defaultStartMenuHeight;
+    /** <summary>See the startMenuBackground property.</summary> */
+    QString m_startMenuBackground;
+    /** <summary>See the itemIcons property.</summary> */
+    QStringList m_itemIcons;
+    /** <summary>See the itemBackgrounds property.</summary> */
+    QStringList m_itemBackgrounds;
 };

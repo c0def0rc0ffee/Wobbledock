@@ -14,7 +14,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Wobbledock
 
-Popup {
+InScenePopup {
     id: panel
 
     /** <summary>The notifications.</summary> */
@@ -22,7 +22,6 @@ Popup {
     /** <summary>The tallest the panel may be before its list scrolls.</summary> */
     property real maxHeight: 360
 
-    popupType: Popup.Item
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: 10
     width: 320

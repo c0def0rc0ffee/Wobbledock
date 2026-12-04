@@ -16,6 +16,9 @@ function(wobbledock_add_test name)
     qt_add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE ${ARGN} Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})
+    # The tests are written against Plasma's defaults, whatever desktop the
+    # build runs on (LauncherList::defaults, PLAN.md section 25.11 item 4).
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "XDG_CURRENT_DESKTOP=KDE")
 endfunction()
 
 wobbledock_add_test(tst_zoomcurve wobbledockcore)
@@ -55,6 +58,12 @@ wobbledock_add_test(tst_spec_wideclock wobbledocksettings wobbledockcore)
 wobbledock_add_test(tst_spec_extrawideclock wobbledocksettings wobbledockcore)
 wobbledock_add_test(tst_spec_behindmode wobbledocksettings)
 wobbledock_add_test(tst_desktopmotion wobbledocksettings)
+# PLAN.md section 25: the X11 rules, written from the specification alone.
+wobbledock_add_test(tst_spec_windowmatch wobbledocksettings)
+wobbledock_add_test(tst_spec_desktoprules wobbledocksettings)
+wobbledock_add_test(tst_spec_buildkind wobbledocksettings)
+wobbledock_add_test(tst_spec_itemimages wobbledocksettings)
+wobbledock_add_test(tst_spec_startmenu_settings wobbledocksettings)
 
 # The swing's QML element is part of the program, not of a library, so its
 # source is compiled into this one test directly. It needs Qt Qml only for

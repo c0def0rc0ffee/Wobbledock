@@ -4,8 +4,8 @@ There is no release or package yet, so building from source is the only way to r
 
 ## What it needs
 
-- KDE Plasma 6 in a Wayland session. X11 and other desktops are not supported yet.
-- Qt 6.8 or newer, and a compiler with C++20.
+- KDE Plasma 6 in a Wayland session, or since 3.5.0 an X11 session such as Cinnamon on Linux Mint 22.
+- Qt 6.4 or newer, and a compiler with C++20. Plasma builds use the Qt their distribution has, 6.8 or later in practice.
 - CMake 3.21 or newer, and Ninja.
 - The layer shell and task manager QML modules (`org.kde.layershell` and `org.kde.taskmanager`), which a Plasma 6 desktop normally already has.
 
@@ -27,6 +27,10 @@ It installs:
 - `liblayershellqtinterface-dev`
 - `qml6-module-qttest`
 - `plasma-wayland-protocols`
+
+## Linux Mint 22, X11
+
+The same command. Where the archive has no KDE Frameworks 6, as on Mint 22, it installs the X11 build's list instead: Qt 6.4's base, private and declarative development files and QML modules, Qt5Compat's graphical effects for the glow, the GTK platform theme so the desktop's icon theme is found, Qt's SVG library, and the xcb and xcb-shape development files. The build is then the X11 kind: no layer shell, no KDE libraries, and its own release files (PLAN.md section 25).
 
 ## Other distributions
 

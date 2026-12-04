@@ -4,10 +4,13 @@
  */
 #include "LauncherList.h"
 
+#include "DesktopRules.h"
+
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QStandardPaths>
 
 namespace {
 
@@ -95,12 +98,19 @@ namespace LauncherList {
 
 QStringList defaults()
 {
-    return {
-        QStringLiteral("preferred://filemanager"),
-        QStringLiteral("preferred://browser"),
-        QStringLiteral("applications:org.kde.konsole.desktop"),
-        QStringLiteral("applications:systemsettings.desktop"),
-    };
+    QStringList names = Wobbledock::DesktopRules::desktopNames(qEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+    // No desktop named at all is taken as Plasma, as before 3.5.0.
+    if (names.isEmpty()) {
+        names = {QStringLiteral("KDE")};
+    }
+    QStringList installed;
+    if (!Wobbledock::DesktopRules::isKde(names)) {
+        const QStringList folders = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
+        for (const QString &folder : folders) {
+            installed += QDir(folder).entryList({QStringLiteral("*.desktop")}, QDir::Files);
+        }
+    }
+    return Wobbledock::DesktopRules::defaultLaunchers(names, installed);
 }
 
 QStringList sanitise(const QStringList &raw)

@@ -61,6 +61,8 @@ public:
         PathRole,
         /** <summary>The launcher file's name.</summary> */
         IdRole,
+        /** <summary>The launcher file as a "file:" address, fully encoded, which is what a drag to the dock carries.</summary> */
+        UrlRole,
     };
 
     /** <summary>The name of the group that holds every application.</summary> */
@@ -101,7 +103,7 @@ public:
      * <returns>The value, or nothing for a row or role that does not exist.</returns>
      */
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
-    /** <summary>The role names QML uses: "name", "icon", "path" and "id".</summary> */
+    /** <summary>The role names QML uses: "name", "icon", "path", "id" and "url".</summary> */
     QHash<int, QByteArray> roleNames() const override;
 
     /**

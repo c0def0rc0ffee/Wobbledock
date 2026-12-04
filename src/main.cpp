@@ -61,6 +61,7 @@
 #include <QQuickWindow>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
 
 #ifndef WOBBLEDOCK_VERSION
 #define WOBBLEDOCK_VERSION "dev"
@@ -278,7 +279,15 @@ int main(int argc, char *argv[])
     // Root makes one window for each dock in use. Each window is created
     // hidden and hands itself to Surfaces, whose follower shows it once it
     // knows which screen the dock belongs on.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     engine.loadFromModule("Wobbledock", "Root");
+#else
+    // Qt 6.4 has no loadFromModule (PLAN.md section 25). The module's files
+    // sit under the resource prefix src/CMakeLists.txt states, which is the
+    // same place later Qt versions put them.
+    engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+    engine.load(QUrl(QStringLiteral("qrc:/qt/qml/Wobbledock/qml/Root.qml")));
+#endif
 
     // The options for measuring and for pictures act on the first dock.
     QQuickWindow *window = engine.rootObjects().isEmpty() ? nullptr : surfaces.first();

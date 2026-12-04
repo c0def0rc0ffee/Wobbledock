@@ -122,7 +122,7 @@ public:
      * <param name="key">The item.</param>
      * <param name="method">"Activate", "SecondaryActivate" or "ContextMenu".</param>
      * <param name="caller">The model that asked, which alone is told if the item wants its menu shown instead.</param>
-     * <remarks>The place is given as 0, 0: a Wayland client does not know where it is on the screen. If the item refuses to activate and has a menu, menuWanted is sent for the caller.</remarks>
+     * <remarks>The place is given as 0, 0 on Wayland, where a client does not know where it is on the screen; on X11 it is the pointer's place in the X server's pixels, since every call follows a click there (PLAN.md section 25.11 item 10). If the item refuses to activate and has a menu, menuWanted is sent for the caller.</remarks>
      */
     void call(const QString &key, const QString &method, QObject *caller);
     /**

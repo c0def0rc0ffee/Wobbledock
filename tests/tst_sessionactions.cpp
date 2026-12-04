@@ -67,6 +67,26 @@ private Q_SLOTS:
         }
     }
 
+    /**
+     * <summary>On Cinnamon each action is Cinnamon's own tool with the switch that asks first, and never a switch that acts without asking.</summary>
+     * <remarks>PLAN.md section 25.3. Any other word, a near miss in case included, gives no command.</remarks>
+     */
+    void cinnamonCommandsAskFirst()
+    {
+        QCOMPARE(SessionActions::cinnamonCommandFor(QStringLiteral("restart")),
+                 QStringList({QStringLiteral("cinnamon-session-quit"), QStringLiteral("--reboot")}));
+        QCOMPARE(SessionActions::cinnamonCommandFor(QStringLiteral("shutDown")),
+                 QStringList({QStringLiteral("cinnamon-session-quit"), QStringLiteral("--power-off")}));
+        for (const QString &action : {QStringLiteral("restart"), QStringLiteral("shutDown")}) {
+            const QStringList command = SessionActions::cinnamonCommandFor(action);
+            QVERIFY(!command.contains(QStringLiteral("--no-prompt")));
+            QVERIFY(!command.contains(QStringLiteral("--force")));
+        }
+        for (const QString &action : {QString(), QStringLiteral("Restart"), QStringLiteral("shutdown"), QStringLiteral("logout")}) {
+            QVERIFY2(SessionActions::cinnamonCommandFor(action).isEmpty(), qPrintable(action));
+        }
+    }
+
     /** <summary>Any other word, a near miss in case included, stands for nothing.</summary> */
     void unknownActionsAreNotValid()
     {

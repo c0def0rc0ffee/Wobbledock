@@ -19,6 +19,8 @@ later. Order is not priority.
 - (Done: Restart and Shut Down in the menu, through the desktop's own confirmation screen.) Sleep and the session choices are not done.
 - The menu of applications: favourites, meaning the applications pinned on the dock.
 - The menu of applications: a right click on an application to pin it to the dock.
+- (Done: drag an application from the menu of applications onto the dock to pin it; the menu's size can be changed; pictures of your own for dock items and behind the menu.)
+- Pictures of your own for the docklets (show desktop button, notifications bell). Only applications and the start button can have them so far.
 - A way to open the menu of applications from the keyboard.
 - The menu of applications and the dock's own menu: text and sizes that follow the system's font size.
 - A way to pin an application without dragging, for someone who cannot drag.
@@ -63,5 +65,5 @@ later. Order is not priority.
 - A setting for the autohide delays.
 - Translations.
 - Package formats other than `.deb`.
-- X11 session support.
+- (Done in 3.5.0: X11 sessions, on Cinnamon. Plasma's own X11 session is untested.)
 - Other Wayland desktops that offer layer shell and a window list.

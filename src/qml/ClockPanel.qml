@@ -13,9 +13,10 @@
  */
 import QtQuick
 import QtQuick.Controls
+import Wobbledock
 import QtQuick.Layouts
 
-Popup {
+InScenePopup {
     id: panel
 
     /** <summary>The day and the date in full, such as "Saturday, 28 November 2026".</summary> */
@@ -23,9 +24,9 @@ Popup {
     /** <summary>The time in figures, such as "19:08".</summary> */
     property string timeText: ""
 
-    // An item of the dock's surface, not a window of its own: a layer shell
-    // surface cannot be the parent of one.
-    popupType: Popup.Item
+    // Drawn inside the dock's surface, never as a window of its own: a layer
+    // shell surface cannot be the parent of one. InScenePopup, the base, says
+    // so to Qt where Qt has the setting (PLAN.md section 25.11 item 1).
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: 12
 
