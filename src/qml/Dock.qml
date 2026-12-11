@@ -73,8 +73,17 @@ Item {
 
     /** <summary>Space between the icons and the edge of the strip.</summary> */
     property real pad: 8
-    /** <summary>Space between the strip and the screen edge.</summary> */
-    property real edgeMargin: 6
+    /**
+     * <summary>Space between the strip and the screen edge, from the settings (edgeDistance, 6 unless set).</summary>
+     * <remarks>
+     * Everything that measures from the edge goes through this one value:
+     * the resting height, and with it the reserved space and the hiding
+     * slide, the surface's depth, and activeRect, which reaches down to the
+     * edge across the gap. So a pointer in the gap under the dock is over the
+     * dock, and holds an autohiding dock up, whatever the gap's size.
+     * </remarks>
+     */
+    readonly property real edgeMargin: settings.edgeDistance
     /** <summary>Pretend pointer position in resting row coordinates, for measuring. NaN when not in use.</summary> */
     property real demoPointer: NaN
     /** <summary>The settings object: sizes for the layout, the pinned launchers, where the dock sits, and whether and how icons zoom and swing.</summary> */
@@ -252,6 +261,18 @@ Item {
         y: dock.slideY
     }
 
+    /** <summary>Another dock stacked with this one is in use. Set by the window from the settings store (PLAN.md section 27).</summary> */
+    property bool stackHeld: false
+    /** <summary>The pointer is on the edge strip of another dock stacked with this one. Set by the window from the settings store.</summary> */
+    property bool stackEdge: false
+    /**
+     * <summary>This dock's own share of being in use, for the other docks of its stack.</summary>
+     * <remarks>Only this dock's own pointer, menus and drags, never what it hears from the stack, or two docks would hold each other up for ever.</remarks>
+     */
+    readonly property bool heldHere: ((dock.pointerInside || dock.externalDrag) && dock.shown) || dock.menuOpen || dock.settingsOpen || dock.startMenuOpen || dock.dragRow >= 0
+    /** <summary>The pointer, or a drag, on this dock's own edge strip, for the other docks of its stack.</summary> */
+    readonly property bool edgeHere: dock.pointerOnEdge || dock.demoEdge || (dock.externalDrag && !dock.shown)
+
     AutoHideController {
         id: hider
         enabled: dock.settings.mode === "autohide"
@@ -261,11 +282,18 @@ Item {
         // A drag from another program over the showing dock holds it up as
         // the pointer would, and one that reaches the hidden dock's edge strip
         // brings it out as the pointer would, after the same short wait.
-        pointerOverDock: (dock.pointerInside || dock.externalDrag) && dock.shown
-        pointerOnEdge: dock.pointerOnEdge || dock.demoEdge || (dock.externalDrag && !dock.shown)
+        // Stacked docks move as one (PLAN.md section 27): another dock of the
+        // stack in use holds this one as the pointer would, and the edge
+        // under the stack, which only one of their surfaces can hear, brings
+        // them all out.
+        pointerOverDock: ((dock.pointerInside || dock.externalDrag) && dock.shown) || dock.stackHeld
+        pointerOnEdge: dock.edgeHere || dock.stackEdge
         /** <summary>The settings window and the menu of applications hold the dock just as the right click menu does.</summary> */
         menuOpen: dock.menuOpen || dock.settingsOpen || dock.startMenuOpen
         dragging: dock.dragRow >= 0
+        /** <summary>The two waits, from this dock's settings since 3.6.0.</summary> */
+        showDelay: Math.round(dock.settings.showDelay)
+        hideDelay: Math.round(dock.settings.hideDelay)
     }
 
     // ------------------------------------------------------------------
@@ -546,6 +574,10 @@ Item {
      * </remarks>
      */
     onShownChanged: {
+        // With verbose logging, says when this dock shows or hides, so that
+        // stacked docks can be seen moving together.
+        if (dock.verbose)
+            console.info("AUTOHIDE dock=" + dock.settings.number + " shown=" + dock.shown + " t=" + Date.now() % 100000);
         if (!shown)
             gapIndex = -1;
         else if (externalDrag)

@@ -209,6 +209,12 @@ void DockSettings::reload()
                                      minimumBackgroundOpacity, maximumBackgroundOpacity);
     const qreal position =
         std::clamp(std::round(readNumber(settings, QStringLiteral("position"), defaultPosition)), minimumPosition, maximumPosition);
+    const qreal edgeDistance = std::clamp(std::round(readNumber(settings, QStringLiteral("edgeDistance"), defaultEdgeDistance)),
+                                          minimumEdgeDistance, maximumEdgeDistance);
+    const qreal showDelay =
+        std::clamp(std::round(readNumber(settings, QStringLiteral("showDelay"), defaultShowDelay)), minimumShowDelay, maximumShowDelay);
+    const qreal hideDelay =
+        std::clamp(std::round(readNumber(settings, QStringLiteral("hideDelay"), defaultHideDelay)), minimumHideDelay, maximumHideDelay);
     const QString running = runningFrom(settings.value(QStringLiteral("showRunning")).toString(), m_runningDefault);
     const bool showStartButton = cleanYesNo(settings.value(QStringLiteral("showStartButton")).toString(), true);
     const bool showClock = cleanYesNo(settings.value(QStringLiteral("showClock")).toString(), false);
@@ -290,6 +296,18 @@ void DockSettings::reload()
     if (position != m_position) {
         m_position = position;
         Q_EMIT positionChanged();
+    }
+    if (edgeDistance != m_edgeDistance) {
+        m_edgeDistance = edgeDistance;
+        Q_EMIT edgeDistanceChanged();
+    }
+    if (showDelay != m_showDelay) {
+        m_showDelay = showDelay;
+        Q_EMIT showDelayChanged();
+    }
+    if (hideDelay != m_hideDelay) {
+        m_hideDelay = hideDelay;
+        Q_EMIT hideDelayChanged();
     }
     if (running != m_running) {
         const bool shown = showRunning();
@@ -809,6 +827,45 @@ void DockSettings::setStartMenuWidth(qreal pixels)
     Q_EMIT startMenuWidthChanged();
 }
 
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setEdgeDistance(qreal pixels)
+{
+    const qreal clamped =
+        std::clamp(std::round(std::isfinite(pixels) ? pixels : defaultEdgeDistance), minimumEdgeDistance, maximumEdgeDistance);
+    if (clamped == m_edgeDistance) {
+        return;
+    }
+    m_edgeDistance = clamped;
+    save();
+    Q_EMIT edgeDistanceChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setShowDelay(qreal milliseconds)
+{
+    const qreal clamped =
+        std::clamp(std::round(std::isfinite(milliseconds) ? milliseconds : defaultShowDelay), minimumShowDelay, maximumShowDelay);
+    if (clamped == m_showDelay) {
+        return;
+    }
+    m_showDelay = clamped;
+    save();
+    Q_EMIT showDelayChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setHideDelay(qreal milliseconds)
+{
+    const qreal clamped =
+        std::clamp(std::round(std::isfinite(milliseconds) ? milliseconds : defaultHideDelay), minimumHideDelay, maximumHideDelay);
+    if (clamped == m_hideDelay) {
+        return;
+    }
+    m_hideDelay = clamped;
+    save();
+    Q_EMIT hideDelayChanged();
+}
+
 void DockSettings::setStartMenuHeight(qreal pixels)
 {
     const qreal clamped = std::clamp(std::round(std::isfinite(pixels) ? pixels : defaultStartMenuHeight), minimumStartMenuHeight,
@@ -917,6 +974,10 @@ void DockSettings::resetSizesAndPlacement()
     setZoom(true);
     setBackgroundOpacity(defaultBackgroundOpacity);
     setPosition(defaultPosition);
+    // The gap from the edge and the two autohide waits are placement too.
+    setEdgeDistance(defaultEdgeDistance);
+    setShowDelay(defaultShowDelay);
+    setHideDelay(defaultHideDelay);
     setRunning(m_runningDefault);
     setShowStartButton(true);
     // The two effects under the pointer go back to off with the others. The
@@ -957,6 +1018,9 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("zoom"), m_zoom);
     settings.setValue(QStringLiteral("backgroundOpacity"), m_backgroundOpacity);
     settings.setValue(QStringLiteral("position"), m_position);
+    settings.setValue(QStringLiteral("edgeDistance"), m_edgeDistance);
+    settings.setValue(QStringLiteral("showDelay"), m_showDelay);
+    settings.setValue(QStringLiteral("hideDelay"), m_hideDelay);
     // Written as the older yes or no where it can be, so that a version from
     // before the third choice reads the file as it always did.
     if (m_running == QLatin1String("screen")) {

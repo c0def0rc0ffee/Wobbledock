@@ -1,6 +1,6 @@
 /**
  * <summary>Implementation of the rules for having several docks.</summary>
- * <remarks>See DockList.h and PLAN.md section 19.9.</remarks>
+ * <remarks>See DockList.h, PLAN.md section 19.9 and, for stacked docks, section 27.</remarks>
  */
 #include "DockList.h"
 
@@ -151,6 +151,97 @@ QList<Reservation> reservations(const QList<Placement> &docks)
         }
     }
     return answers;
+}
+
+QList<int> stacks(const QList<StackPlace> &docks)
+{
+    const qsizetype n = docks.size();
+    // Each dock starts as its own stack; two that overlap are joined by
+    // giving both the lower of their two first docks, until nothing changes.
+    QList<int> first(n);
+    for (qsizetype i = 0; i < n; ++i) {
+        first[i] = static_cast<int>(i);
+    }
+    auto overlap = [&docks](qsizetype a, qsizetype b) {
+        const StackPlace &p = docks.at(a);
+        const StackPlace &q = docks.at(b);
+        if (p.screen != q.screen || p.edge != q.edge || p.length <= 0 || q.length <= 0) {
+            return false;
+        }
+        return std::min(p.start + p.length, q.start + q.length) - std::max(p.start, q.start) > 0;
+    };
+    QList<bool> joined(n, false);
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (qsizetype i = 0; i < n; ++i) {
+            for (qsizetype j = i + 1; j < n; ++j) {
+                if (!overlap(i, j)) {
+                    continue;
+                }
+                joined[i] = joined[j] = true;
+                const int lower = std::min(first.at(i), first.at(j));
+                if (first.at(i) != lower || first.at(j) != lower) {
+                    // Everything that was in either stack moves to the lower.
+                    const int a = first.at(i);
+                    const int b = first.at(j);
+                    for (qsizetype k = 0; k < n; ++k) {
+                        if (first.at(k) == a || first.at(k) == b) {
+                            first[k] = lower;
+                        }
+                    }
+                    changed = true;
+                }
+            }
+        }
+    }
+    for (qsizetype i = 0; i < n; ++i) {
+        if (!joined.at(i)) {
+            first[i] = -1;
+        }
+    }
+    return first;
+}
+
+QList<QRectF> subtract(const QRectF &area, const QList<QRectF> &holes)
+{
+    QList<QRectF> pieces;
+    if (area.width() > 0 && area.height() > 0) {
+        pieces.append(area);
+    }
+    for (const QRectF &hole : holes) {
+        if (hole.width() <= 0 || hole.height() <= 0) {
+            continue;
+        }
+        QList<QRectF> next;
+        for (const QRectF &piece : std::as_const(pieces)) {
+            const QRectF cut = piece.intersected(hole);
+            if (cut.width() <= 0 || cut.height() <= 0) {
+                next.append(piece);
+                continue;
+            }
+            // Above and below the hole across the whole piece, then beside it
+            // only as tall as the hole, so the parts never overlap.
+            const QRectF parts[] = {
+                QRectF(piece.left(), piece.top(), piece.width(), cut.top() - piece.top()),
+                QRectF(piece.left(), cut.bottom(), piece.width(), piece.bottom() - cut.bottom()),
+                QRectF(piece.left(), cut.top(), cut.left() - piece.left(), cut.height()),
+                QRectF(cut.right(), cut.top(), piece.right() - cut.right(), cut.height()),
+            };
+            for (const QRectF &part : parts) {
+                if (part.width() > 0 && part.height() > 0) {
+                    next.append(part);
+                }
+            }
+        }
+        pieces = next;
+    }
+    return pieces;
+}
+
+QRectF edgeFlip(const QRectF &r, bool atTop, double depth)
+{
+    return atTop ? r : QRectF(r.x(), depth - r.y() - r.height(), r.width(), r.height());
 }
 
 QString runningChoice(const QString &raw, const QString &fallback)

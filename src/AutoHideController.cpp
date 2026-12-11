@@ -32,6 +32,8 @@ void AutoHideController::evaluate()
     inputs.pointerOnEdge = m_pointerOnEdge;
     inputs.menuOpen = m_menuOpen;
     inputs.dragging = m_dragging;
+    inputs.showDelayMs = m_showDelay;
+    inputs.hideDelayMs = m_hideDelay;
 
     const long long now = m_clock.elapsed();
     const Wobbledock::AutoHideResult result = m_rules.update(inputs, now);

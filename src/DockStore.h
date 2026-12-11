@@ -11,7 +11,9 @@
  * autostart entry, and since 3.3.0 the program's own tray icon, the option
  * to move Plasma's panel out of the way and what that panel was before, and
  * since 3.4.0 whether to look for new versions and which one the user said
- * "Not this version" to.
+ * "Not this version" to. Since 3.6.1 it also carries what each dock in a
+ * stack is doing to the others of that stack (PLAN.md section 27), which is
+ * never written to the file.
  *
  * A file from before several docks has one part, "Dock", and no list. It is
  * read as it stands and means one dock. Nothing new is written to it until a
@@ -22,11 +24,14 @@
  */
 #pragma once
 
+#include "DockList.h"
 #include "DockSettings.h"
 
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QRectF>
+#include <QVariantList>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -55,6 +60,11 @@ class DockStore : public QObject
     Q_PROPERTY(QString skippedUpdate READ skippedUpdate WRITE setSkippedUpdate NOTIFY skippedUpdateChanged)
     /** <summary>False when the settings file could not be copied aside and so is not written by this run.</summary> */
     Q_PROPERTY(bool writable READ writable CONSTANT)
+    /**
+     * <summary>A count that goes up whenever anything about stacked docks changes: which docks are stacked, or what one of them is doing.</summary>
+     * <remarks>Only there to be read in a binding beside stackOnEdge, stackHeld or stackCovers, so that QML asks those again (PLAN.md section 27).</remarks>
+     */
+    Q_PROPERTY(int stackRevision READ stackRevision NOTIFY stacksChanged)
 
 public:
     /**
@@ -193,6 +203,71 @@ public:
     Q_INVOKABLE int zoneFor(QObject *dock) const;
 
     /**
+     * <summary>Records where a dock's strip at rest lies along its edge, for working out which docks are stacked.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <param name="start">Where the strip begins along the edge, in surface pixels.</param>
+     * <param name="length">How long it is.</param>
+     */
+    Q_INVOKABLE void setSpan(QObject *dock, qreal start, qreal length);
+
+    /**
+     * <summary>Records what a dock is doing, for the other docks of its stack.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <param name="onEdge">The pointer, or a drag, is on this dock's own edge strip.</param>
+     * <param name="held">This dock is in use: the pointer over it while it shows, a menu or the settings window open on it, or a drag.</param>
+     * <param name="area">
+     * The rectangle this dock takes the pointer on while showing, in edge
+     * coordinates: x along the edge as on the surface, y the distance from
+     * the screen edge to the rectangle's side nearest it. Empty while hidden.
+     * </param>
+     * <remarks>Announces only a real change, and only when the dock is in a stack, so a dock alone costs nothing.</remarks>
+     */
+    Q_INVOKABLE void setActivity(QObject *dock, bool onEdge, bool held, const QRectF &area);
+
+    /**
+     * <summary>Whether the pointer is on the edge strip of any other dock in this dock's stack.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <returns>False for a dock in no stack.</returns>
+     * <remarks>Only one surface gets the pointer where several strips lie on top of one another, so this is how every dock of a stack hears of it.</remarks>
+     */
+    Q_INVOKABLE bool stackOnEdge(QObject *dock) const;
+
+    /**
+     * <summary>Whether any other dock in this dock's stack is in use.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <returns>False for a dock in no stack.</returns>
+     */
+    Q_INVOKABLE bool stackHeld(QObject *dock) const;
+
+    /**
+     * <summary>The areas of the showing docks in this dock's stack that lie nearer the screen edge than it does, in edge coordinates.</summary>
+     * <param name="dock">A settings object this store handed out.</param>
+     * <returns>Rectangles, for cutting out of this dock's own input region. Empty for a dock in no stack.</returns>
+     * <remarks>Nearer means a smaller edgeDistance, or the same distance and earlier in the list of docks, so that of any two docks exactly one gives way. The nearer dock never gives way to the farther, even where its zoomed icons reach into it.</remarks>
+     */
+    Q_INVOKABLE QVariantList stackCovers(QObject *dock) const;
+
+    /**
+     * <summary>DockList::subtract, for QML.</summary>
+     * <param name="area">The rectangle to cut from.</param>
+     * <param name="holes">Rectangles to take away; anything in the list that is not a rectangle is passed over.</param>
+     * <returns>The rectangles left.</returns>
+     */
+    Q_INVOKABLE QVariantList subtract(const QRectF &area, const QVariantList &holes) const;
+
+    /**
+     * <summary>DockList::edgeFlip, for QML.</summary>
+     * <param name="r">The rectangle, in either frame.</param>
+     * <param name="atTop">Whether the dock is drawn with its screen edge at y = 0.</param>
+     * <param name="depth">How deep the dock's frame is.</param>
+     * <returns>The rectangle in the other frame.</returns>
+     */
+    Q_INVOKABLE QRectF edgeFlip(const QRectF &r, bool atTop, qreal depth) const { return DockList::edgeFlip(r, atTop, depth); }
+
+    /** <summary>The stackRevision property's value.</summary> */
+    int stackRevision() const { return m_stackRevision; }
+
+    /**
      * <summary>Reads the file again: the list of docks, every dock in use, "start with the session", the tray icon, the panel option and the two update keys.</summary>
      * <remarks>Used when the file is edited while the program runs. Reading back the program's own write changes nothing and announces nothing. If the file has gone, it is written again in full from what the program holds, so that a later change to one dock cannot leave the others out.</remarks>
      */
@@ -219,6 +294,8 @@ Q_SIGNALS:
     void skippedUpdateChanged();
     /** <summary>What some dock's surface is to be told about reserved space changed. Every surface asks again.</summary> */
     void zonesChanged();
+    /** <summary>Which docks are stacked, or what one of them is doing, changed. Every dock asks again.</summary> */
+    void stacksChanged();
 
 private:
     /**
@@ -239,6 +316,12 @@ private:
     void writeEverything();
     /** <summary>Works the reserved space out again for every dock in use, and announces it if any answer changed.</summary> */
     void workOutZones();
+    /** <summary>Works out again which docks are stacked, and announces it if that changed.</summary> */
+    void workOutStacks();
+    /** <summary>The stack a dock is in, by its part: the part of the first dock of the stack, or empty for none.</summary> */
+    QString stackOf(const QString &part) const;
+    /** <summary>Counts up and announces a change to stacked docks.</summary> */
+    void bumpStacks();
 
     /** <summary>The settings file.</summary> */
     QString m_filePath;
@@ -258,6 +341,22 @@ private:
     QHash<QString, int> m_depths;
     /** <summary>What each dock's surface is told about reserved space, by the dock's part.</summary> */
     QHash<QString, int> m_zones;
+    /** <summary>Where each dock's strip lies along its edge, by the dock's part: start and length.</summary> */
+    QHash<QString, QPair<qreal, qreal>> m_spans;
+    /** <summary>What one dock last said it was doing.</summary> */
+    struct Activity {
+        bool onEdge = false;
+        bool held = false;
+        QRectF area;
+        /** <summary>Field by field, so that an unchanged report is told apart.</summary> */
+        bool operator==(const Activity &o) const { return onEdge == o.onEdge && held == o.held && area == o.area; }
+    };
+    /** <summary>What each dock is doing, by its part.</summary> */
+    QHash<QString, Activity> m_activity;
+    /** <summary>The stack each dock in use is in, by its part: the first dock's part, or nothing for a dock in no stack.</summary> */
+    QHash<QString, QString> m_stacks;
+    /** <summary>See the stackRevision property.</summary> */
+    int m_stackRevision = 0;
     /** <summary>Whether the program starts with the session.</summary> */
     bool m_startWithSession = true;
     /** <summary>False when the file could not be copied aside; nothing is then ever written by this run.</summary> */

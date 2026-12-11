@@ -104,6 +104,12 @@ DockSettings *DockStore::make(const QString &part)
     // changes what its neighbours on that edge are told as well.
     connect(dock, &DockSettings::edgeChanged, this, &DockStore::workOutZones);
     connect(dock, &DockSettings::modeChanged, this, &DockStore::workOutZones);
+    // Which of two stacked docks gives way to the other follows the distance.
+    connect(dock, &DockSettings::edgeDistanceChanged, this, [this, dock] {
+        if (!stackOf(dock->part()).isEmpty()) {
+            bumpStacks();
+        }
+    });
     // And so does one sent to another screen. Until its window has reported
     // from there, what it last reported is forgotten and the settings' own
     // screen name stands in.
@@ -161,6 +167,140 @@ int DockStore::zoneFor(QObject *dock) const
     return settings ? m_zones.value(settings->part(), 0) : 0;
 }
 
+void DockStore::setSpan(QObject *dock, qreal start, qreal length)
+{
+    const auto *settings = qobject_cast<DockSettings *>(dock);
+    if (!settings) {
+        return;
+    }
+    const QPair<qreal, qreal> span(start, length);
+    if (m_spans.value(settings->part()) == span && m_spans.contains(settings->part())) {
+        return;
+    }
+    m_spans.insert(settings->part(), span);
+    workOutStacks();
+}
+
+void DockStore::setActivity(QObject *dock, bool onEdge, bool held, const QRectF &area)
+{
+    const auto *settings = qobject_cast<DockSettings *>(dock);
+    if (!settings) {
+        return;
+    }
+    const Activity now{onEdge, held, area};
+    if (m_activity.value(settings->part()) == now && m_activity.contains(settings->part())) {
+        return;
+    }
+    m_activity.insert(settings->part(), now);
+    // A dock alone tells nobody.
+    if (!stackOf(settings->part()).isEmpty()) {
+        bumpStacks();
+    }
+}
+
+QString DockStore::stackOf(const QString &part) const
+{
+    return m_stacks.value(part);
+}
+
+bool DockStore::stackOnEdge(QObject *dock) const
+{
+    const auto *settings = qobject_cast<DockSettings *>(dock);
+    const QString stack = settings ? stackOf(settings->part()) : QString();
+    if (stack.isEmpty()) {
+        return false;
+    }
+    for (const DockSettings *other : m_docks) {
+        if (other != settings && stackOf(other->part()) == stack && m_activity.value(other->part()).onEdge) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool DockStore::stackHeld(QObject *dock) const
+{
+    const auto *settings = qobject_cast<DockSettings *>(dock);
+    const QString stack = settings ? stackOf(settings->part()) : QString();
+    if (stack.isEmpty()) {
+        return false;
+    }
+    for (const DockSettings *other : m_docks) {
+        if (other != settings && stackOf(other->part()) == stack && m_activity.value(other->part()).held) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QVariantList DockStore::stackCovers(QObject *dock) const
+{
+    const auto *settings = qobject_cast<DockSettings *>(dock);
+    const QString stack = settings ? stackOf(settings->part()) : QString();
+    QVariantList covers;
+    if (stack.isEmpty()) {
+        return covers;
+    }
+    const qsizetype mine = m_docks.indexOf(settings);
+    for (qsizetype i = 0; i < m_docks.size(); ++i) {
+        const DockSettings *other = m_docks.at(i);
+        if (other == settings || stackOf(other->part()) != stack) {
+            continue;
+        }
+        // Of any two, exactly one is nearer: the smaller distance, and on a
+        // tie the one earlier in the list.
+        const bool nearer = other->edgeDistance() < settings->edgeDistance()
+            || (other->edgeDistance() == settings->edgeDistance() && i < mine);
+        const QRectF area = m_activity.value(other->part()).area;
+        if (nearer && area.width() > 0 && area.height() > 0) {
+            covers.append(area);
+        }
+    }
+    return covers;
+}
+
+QVariantList DockStore::subtract(const QRectF &area, const QVariantList &holes) const
+{
+    QList<QRectF> rects;
+    for (const QVariant &hole : holes) {
+        if (hole.canConvert<QRectF>()) {
+            rects.append(hole.toRectF());
+        }
+    }
+    QVariantList left;
+    for (const QRectF &piece : DockList::subtract(area, rects)) {
+        left.append(piece);
+    }
+    return left;
+}
+
+void DockStore::bumpStacks()
+{
+    ++m_stackRevision;
+    Q_EMIT stacksChanged();
+}
+
+void DockStore::workOutStacks()
+{
+    QList<DockList::StackPlace> places;
+    places.reserve(m_docks.size());
+    for (const DockSettings *dock : std::as_const(m_docks)) {
+        const QPair<qreal, qreal> span = m_spans.value(dock->part());
+        places.append({m_screens.value(dock->part(), dock->screen()), dock->edge(), span.first, span.second});
+    }
+    const QList<int> answers = DockList::stacks(places);
+    QHash<QString, QString> stacks;
+    for (qsizetype i = 0; i < answers.size(); ++i) {
+        if (answers.at(i) >= 0) {
+            stacks.insert(m_docks.at(i)->part(), m_docks.at(answers.at(i))->part());
+        }
+    }
+    if (stacks != m_stacks) {
+        m_stacks = stacks;
+        bumpStacks();
+    }
+}
+
 void DockStore::workOutZones()
 {
     QList<DockList::Placement> placements;
@@ -180,6 +320,9 @@ void DockStore::workOutZones()
         m_zones = zones;
         Q_EMIT zonesChanged();
     }
+    // Whatever moves a dock between edges, screens or the list of docks in
+    // use can change which docks are stacked too.
+    workOutStacks();
 }
 
 QStringList DockStore::partsInFile() const
@@ -380,6 +523,10 @@ bool DockStore::removeDock(QObject *dock)
     // comes back, the screens may not be as they were.
     m_screens.remove(settings->part());
     m_depths.remove(settings->part());
+    // What it last said about its stack goes too, so that a dock added again
+    // later does not start out holding its old neighbours up.
+    m_spans.remove(settings->part());
+    m_activity.remove(settings->part());
     workOutZones();
     Q_EMIT docksChanged();
     return true;

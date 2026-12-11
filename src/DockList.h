@@ -16,6 +16,7 @@
 #pragma once
 
 #include <QList>
+#include <QRectF>
 #include <QString>
 #include <QStringList>
 
@@ -118,6 +119,58 @@ struct Reservation {
  * </remarks>
  */
 QList<Reservation> reservations(const QList<Placement> &docks);
+
+/** <summary>Where one dock in use lies along its edge, for working out which docks are stacked (PLAN.md section 27).</summary> */
+struct StackPlace {
+    /** <summary>The screen the dock's surface is really on.</summary> */
+    QString screen;
+    /** <summary>The dock's edge.</summary> */
+    QString edge;
+    /** <summary>Where the dock's strip at rest begins along the edge, in surface pixels. Every surface on one edge of one screen counts along it from the same place.</summary> */
+    double start = 0;
+    /** <summary>How long the strip at rest is along the edge, in pixels.</summary> */
+    double length = 0;
+};
+
+/**
+ * <summary>Works out which docks are stacked: on the same edge of the same screen, and overlapping along it.</summary>
+ * <param name="docks">The docks in use, in order.</param>
+ * <returns>
+ * For each dock, in the order given, the place in the list of the first
+ * dock of its stack, or -1 for a dock that overlaps no other. Overlapping
+ * is passed on: if A overlaps B and B overlaps C, all three are one stack
+ * even when A and C do not touch.
+ * </returns>
+ * <remarks>
+ * Overlapping means sharing some length along the edge; docks that only
+ * meet end to end, or that have no length, do not overlap. How a dock sits
+ * with windows does not matter: a dock that is always showing still lies
+ * over the edge strip of a hidden one beyond it, and has to bring it out.
+ * </remarks>
+ */
+QList<int> stacks(const QList<StackPlace> &docks);
+
+/**
+ * <summary>Takes rectangles away from a rectangle.</summary>
+ * <param name="area">The rectangle to cut from. One with no width or no height gives nothing.</param>
+ * <param name="holes">The rectangles to take away. They may overlap each other, lie partly outside the area, or have no size.</param>
+ * <returns>Rectangles that do not overlap one another, which together cover exactly what is left. Empty when nothing is left.</returns>
+ * <remarks>For the input region of a stacked dock: its own rectangle with every nearer dock's taken out. A rectangle is cut into at most four for each hole, so a handful of docks stays small.</remarks>
+ */
+QList<QRectF> subtract(const QRectF &area, const QList<QRectF> &holes);
+
+/**
+ * <summary>Moves a rectangle between a dock's own frame and the edge frame stacked docks share.</summary>
+ * <param name="r">The rectangle, in either frame.</param>
+ * <param name="atTop">Whether the dock is drawn in the "top" frame, with the screen edge at y = 0 (the top and right edges); otherwise the edge is at y = depth.</param>
+ * <param name="depth">How deep the dock's frame is across the edge.</param>
+ * <returns>
+ * The rectangle in the other frame. In the edge frame y is the distance from
+ * the screen edge to the rectangle's side nearest it, so docks of different
+ * depths agree; along the edge nothing changes. The move is its own reverse.
+ * </returns>
+ */
+QRectF edgeFlip(const QRectF &r, bool atTop, double depth);
 
 /**
  * <summary>Reads the setting for which running applications a dock shows.</summary>

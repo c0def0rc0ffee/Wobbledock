@@ -321,3 +321,22 @@ Measurements behind them are in the work record, which is kept outside this repo
     panel: the panel's place in line with the start button is an offset inside
     the window. A first version tied the window to the panel's margin, and a
     menu far along the dock could then be made narrower but never wider again.
+
+## 3.6.1: stacked docks
+
+87. **Where surfaces overlap, only the top one hears the pointer.** Two hidden
+    docks stacked on one edge both wait on the same 2 pixel strip, so only one
+    of them ever saw the edge, and once that one showed it covered the strip
+    for good. Which surface is on top is the compositor's choice and cannot be
+    relied on. So the settings store passes each stacked dock's edge touch and
+    hold to the others (`DockStore::stackOnEdge`, `stackHeld`), and a farther
+    dock cuts the nearer showing docks out of its input region
+    (`stackCovers`). See PLAN.md section 27.
+88. **What a dock tells its stack is its own doing only.** `heldHere` and
+    `edgeHere` in `Dock.qml` never include what the dock heard from the
+    stack, or two docks would hold each other up for ever.
+89. **Two `onShownChanged` handlers in one QML object do not build.** The
+    compiler stops with "Property value set multiple times"; add to the one
+    that is there. `dev/build.sh --no-tests` piped to nothing hides this, and
+    an offscreen run then quietly uses the binary from before.
+

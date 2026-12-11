@@ -22,7 +22,8 @@
 /**
  * <summary>
  * What QML uses for autohide: it sets the five input properties as the
- * pointer, the menu and a drag change, and reads "showing".
+ * pointer, the menu and a drag change, binds the two delays to the dock's
+ * settings, and reads "showing".
  * </summary>
  * <remarks>
  * Setting any input asks the rules for a fresh answer at once. Nothing else
@@ -45,6 +46,10 @@ class AutoHideController : public QObject
     Q_PROPERTY(bool menuOpen MEMBER m_menuOpen NOTIFY inputsChanged)
     /** <summary>An icon is being dragged.</summary> */
     Q_PROPERTY(bool dragging MEMBER m_dragging NOTIFY inputsChanged)
+    /** <summary>How long the pointer must rest on the edge before a hidden dock shows, in milliseconds. From the dock's settings; 150 until set.</summary> */
+    Q_PROPERTY(int showDelay MEMBER m_showDelay NOTIFY inputsChanged)
+    /** <summary>How long the dock must be out of use before it hides, in milliseconds. From the dock's settings; 600 until set.</summary> */
+    Q_PROPERTY(int hideDelay MEMBER m_hideDelay NOTIFY inputsChanged)
     /** <summary>Whether the dock should be showing right now.</summary> */
     Q_PROPERTY(bool showing READ showing NOTIFY showingChanged)
 
@@ -84,5 +89,7 @@ private:
     bool m_pointerOnEdge = false;
     bool m_menuOpen = false;
     bool m_dragging = false;
+    int m_showDelay = static_cast<int>(Wobbledock::AutoHide::revealDelayMs);
+    int m_hideDelay = static_cast<int>(Wobbledock::AutoHide::hideDelayMs);
     bool m_showing = true;
 };

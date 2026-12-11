@@ -108,6 +108,24 @@ class DockSettings : public QObject
     Q_PROPERTY(qreal backgroundOpacity READ backgroundOpacity WRITE setBackgroundOpacity NOTIFY backgroundOpacityChanged)
     /** <summary>Where the dock sits along its edge, as a whole number of per cent from 0 (the left end, or the top end on a side edge) to 100 (the right end, or the bottom). 50, the middle, unless set.</summary> */
     Q_PROPERTY(qreal position READ position WRITE setPosition NOTIFY positionChanged)
+    /** <summary>How far the dock stands off its screen edge, in whole pixels from 0 to 200. 6 unless set, the gap every dock had before this was a setting. The gap counts as part of the dock for the pointer.</summary> */
+    Q_PROPERTY(qreal edgeDistance READ edgeDistance WRITE setEdgeDistance NOTIFY edgeDistanceChanged)
+    /** <summary>How long the pointer must rest on the screen edge before a hidden dock comes out, in whole milliseconds from 0 to 2000. 150 unless set. Used only by an autohiding dock.</summary> */
+    Q_PROPERTY(qreal showDelay READ showDelay WRITE setShowDelay NOTIFY showDelayChanged)
+    /** <summary>How long an autohiding dock waits, once out of use, before it hides, in whole milliseconds from 100 to 5000. 600 unless set.</summary> */
+    Q_PROPERTY(qreal hideDelay READ hideDelay WRITE setHideDelay NOTIFY hideDelayChanged)
+    /** <summary>The smallest edgeDistance.</summary> */
+    Q_PROPERTY(qreal edgeDistanceMinimum READ edgeDistanceMinimum CONSTANT)
+    /** <summary>The largest edgeDistance.</summary> */
+    Q_PROPERTY(qreal edgeDistanceMaximum READ edgeDistanceMaximum CONSTANT)
+    /** <summary>The smallest showDelay.</summary> */
+    Q_PROPERTY(qreal showDelayMinimum READ showDelayMinimum CONSTANT)
+    /** <summary>The largest showDelay.</summary> */
+    Q_PROPERTY(qreal showDelayMaximum READ showDelayMaximum CONSTANT)
+    /** <summary>The smallest hideDelay.</summary> */
+    Q_PROPERTY(qreal hideDelayMinimum READ hideDelayMinimum CONSTANT)
+    /** <summary>The largest hideDelay.</summary> */
+    Q_PROPERTY(qreal hideDelayMaximum READ hideDelayMaximum CONSTANT)
     /** <summary>Whether applications that are running but not pinned get an icon. On unless switched off. Pinned applications always have one. True for both "all" and "screen" of the fuller choice below.</summary> */
     Q_PROPERTY(bool showRunning READ showRunning WRITE setShowRunning NOTIFY showRunningChanged)
     /** <summary>Which running applications that are not pinned get an icon: "all", "screen" for those on this dock's screen, or "none".</summary> */
@@ -203,6 +221,24 @@ public:
     static constexpr qreal minimumPosition = 0.0;
     /** <summary>The right end of the edge.</summary> */
     static constexpr qreal maximumPosition = 100.0;
+    /** <summary>The gap between the dock and its screen edge unless set, in pixels: what every dock had before 3.6.0.</summary> */
+    static constexpr qreal defaultEdgeDistance = 6.0;
+    /** <summary>Touching the edge.</summary> */
+    static constexpr qreal minimumEdgeDistance = 0.0;
+    /** <summary>The furthest a dock may stand off its edge. The surface grows by the gap, so this also bounds the room it takes.</summary> */
+    static constexpr qreal maximumEdgeDistance = 200.0;
+    /** <summary>The wait on the edge before a hidden dock shows unless set, in milliseconds: the fixed wait before 3.6.0.</summary> */
+    static constexpr qreal defaultShowDelay = 150.0;
+    /** <summary>At once.</summary> */
+    static constexpr qreal minimumShowDelay = 0.0;
+    /** <summary>Two seconds, past which a dock that will not come out reads as broken.</summary> */
+    static constexpr qreal maximumShowDelay = 2000.0;
+    /** <summary>The wait before an unused dock hides unless set, in milliseconds: the fixed wait before 3.6.0.</summary> */
+    static constexpr qreal defaultHideDelay = 600.0;
+    /** <summary>Not nought: a dock that hid the moment the pointer slipped off it could not be used.</summary> */
+    static constexpr qreal minimumHideDelay = 100.0;
+    /** <summary>Five seconds.</summary> */
+    static constexpr qreal maximumHideDelay = 5000.0;
     /** <summary>The menu of applications' width unless set, in logical pixels: what every menu was before its size became a setting, so a file from an older version opens the menu as it always was.</summary> */
     static constexpr qreal defaultStartMenuWidth = 640.0;
     /** <summary>Room for the groups and two applications across.</summary> */
@@ -354,6 +390,24 @@ public:
     QUrl fileUrl() const { return QUrl::fromLocalFile(m_filePath); }
     /** <summary>The startMenuWidth property's value.</summary> */
     qreal startMenuWidth() const { return m_startMenuWidth; }
+    /** <summary>The edgeDistance property's value.</summary> */
+    qreal edgeDistance() const { return m_edgeDistance; }
+    /** <summary>The showDelay property's value.</summary> */
+    qreal showDelay() const { return m_showDelay; }
+    /** <summary>The hideDelay property's value.</summary> */
+    qreal hideDelay() const { return m_hideDelay; }
+    /** <summary>The edgeDistanceMinimum property's value, for QML, which cannot read the constant itself.</summary> */
+    qreal edgeDistanceMinimum() const { return minimumEdgeDistance; }
+    /** <summary>The edgeDistanceMaximum property's value, for QML.</summary> */
+    qreal edgeDistanceMaximum() const { return maximumEdgeDistance; }
+    /** <summary>The showDelayMinimum property's value, for QML.</summary> */
+    qreal showDelayMinimum() const { return minimumShowDelay; }
+    /** <summary>The showDelayMaximum property's value, for QML.</summary> */
+    qreal showDelayMaximum() const { return maximumShowDelay; }
+    /** <summary>The hideDelayMinimum property's value, for QML.</summary> */
+    qreal hideDelayMinimum() const { return minimumHideDelay; }
+    /** <summary>The hideDelayMaximum property's value, for QML.</summary> */
+    qreal hideDelayMaximum() const { return maximumHideDelay; }
     /** <summary>The startMenuHeight property's value.</summary> */
     qreal startMenuHeight() const { return m_startMenuHeight; }
     /** <summary>The startMenuWidthMinimum property's value, for QML, which cannot read the constant itself.</summary> */
@@ -544,6 +598,21 @@ public:
      */
     void setStartMenuWidth(qreal pixels);
     /**
+     * <summary>Sets how far the dock stands off its screen edge and saves.</summary>
+     * <param name="pixels">Wanted gap. Rounded to a whole number and pulled into 0 to 200. Not a finite number means the default of 6.</param>
+     */
+    void setEdgeDistance(qreal pixels);
+    /**
+     * <summary>Sets how long the pointer must rest on the edge before a hidden dock shows, and saves.</summary>
+     * <param name="milliseconds">Wanted wait. Rounded to a whole number and pulled into 0 to 2000. Not a finite number means the default of 150.</param>
+     */
+    void setShowDelay(qreal milliseconds);
+    /**
+     * <summary>Sets how long an unused autohiding dock waits before it hides, and saves.</summary>
+     * <param name="milliseconds">Wanted wait. Rounded to a whole number and pulled into 100 to 5000. Not a finite number means the default of 600.</param>
+     */
+    void setHideDelay(qreal milliseconds);
+    /**
      * <summary>Sets how tall the menu of applications is and saves.</summary>
      * <param name="pixels">Wanted height. Rounded to a whole number and pulled into range. Not a finite number means the default.</param>
      */
@@ -677,6 +746,12 @@ Q_SIGNALS:
     void swingLimitChanged();
     /** <summary>startMenuWidth changed, by a setter or by a reload.</summary> */
     void startMenuWidthChanged();
+    /** <summary>edgeDistance changed, by a setter or by a reload.</summary> */
+    void edgeDistanceChanged();
+    /** <summary>showDelay changed, by a setter or by a reload.</summary> */
+    void showDelayChanged();
+    /** <summary>hideDelay changed, by a setter or by a reload.</summary> */
+    void hideDelayChanged();
     /** <summary>startMenuHeight changed, by a setter or by a reload.</summary> */
     void startMenuHeightChanged();
     /** <summary>startMenuBackground changed, by a setter or by a reload.</summary> */
@@ -781,6 +856,12 @@ private:
     qreal m_swingLimit = defaultSwingLimit;
     /** <summary>See the startMenuWidth property.</summary> */
     qreal m_startMenuWidth = defaultStartMenuWidth;
+    /** <summary>See the edgeDistance property.</summary> */
+    qreal m_edgeDistance = defaultEdgeDistance;
+    /** <summary>See the showDelay property.</summary> */
+    qreal m_showDelay = defaultShowDelay;
+    /** <summary>See the hideDelay property.</summary> */
+    qreal m_hideDelay = defaultHideDelay;
     /** <summary>See the startMenuHeight property.</summary> */
     qreal m_startMenuHeight = defaultStartMenuHeight;
     /** <summary>See the startMenuBackground property.</summary> */

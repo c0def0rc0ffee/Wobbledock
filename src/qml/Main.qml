@@ -25,6 +25,10 @@
  * and otherwise the dock's own rectangle, moved with the dock as it slides,
  * together with that strip. The strip is how a hidden dock is brought back
  * and it belongs to this file because it does not slide with the dock.
+ * Since 3.6.1 docks stacked on one edge move as one (PLAN.md section 27):
+ * this file tells the settings store what its dock is doing, passes on what
+ * the others of its stack are doing, and cuts the nearer showing docks out
+ * of its input region.
  * The window takes no keyboard focus. The properties set from the command
  * line (demoSweepSeconds, quitAfterSeconds, reportCounts, verbose, demoMenu,
  * and demoReveal) exist for measuring and testing only. The settings
@@ -97,6 +101,8 @@ Window {
     /** <summary>Tells the store the dock's depth, so that the surface is made with its right answer, then hands the window to its screen follower, which shows it. A dock that is added has its settings shown as it is made, which is no change to watch for, so it is checked for the flash here too.</summary> */
     Component.onCompleted: {
         root.reportPlacement();
+        root.reportSpan();
+        root.reportActivity();
         root.surfaces.attach(root, root.settings);
         root.flashIfShowing();
     }
@@ -141,7 +147,78 @@ Window {
      * <summary>The strip along the screen edge where a hidden dock waits for the pointer, in surface coordinates.</summary>
      * <remarks>2 pixels deep and as wide as the dock at rest (PLAN.md section 11.4). It does not move when the dock slides.</remarks>
      */
-    readonly property rect edgeStrip: root.toSurface(Qt.rect(dock.originX - dock.pad, dock.atTop ? 0 : dock.height - 2, dock.layout.restingWidth + 2 * dock.pad, 2))
+    readonly property rect edgeStrip: root.toSurface(root.edgeStripLocal)
+    /** <summary>The same strip in the dock's own frame, for cutting out what a nearer stacked dock covers before it is turned.</summary> */
+    readonly property rect edgeStripLocal: Qt.rect(dock.originX - dock.pad, dock.atTop ? 0 : dock.height - 2, dock.layout.restingWidth + 2 * dock.pad, 2)
+
+    // ------------------------------------------------------------------
+    // Stacked docks (PLAN.md section 27): docks that overlap along one edge
+    // of one screen move as one. Each tells the settings store what it is
+    // doing and hears from it what the others are, and takes the pointer
+    // only where no nearer dock of its stack is showing.
+    // ------------------------------------------------------------------
+
+    /**
+     * <summary>Moves a rectangle between the dock's own frame and the edge frame the store uses, in which y is the distance from the screen edge to the rectangle's side nearest it.</summary>
+     * <param name="r">The rectangle, in either frame.</param>
+     * <returns>The rectangle in the other frame. The move is its own reverse, so one function serves both ways.</returns>
+     * <remarks>Along the edge nothing changes: every surface on one edge of one screen counts from the same place, turned or not.</remarks>
+     */
+    function edgeFlip(r) {
+        return root.store.edgeFlip(r, dock.atTop, dock.height);
+    }
+    /**
+     * <summary>What this dock takes the pointer on while showing, in the edge frame, for the farther docks of its stack to give way to. Empty while hidden.</summary>
+     * <remarks>
+     * Moved by the slide, so that while it slides in a farther dock gives way
+     * only where this one already is and no band is left that neither takes.
+     * While a menu or panel is open this dock takes its whole surface, so it
+     * asks the same of the stack, or the farther dock would lie over the menu.
+     * </remarks>
+     */
+    readonly property rect stackArea: !dock.shown ? Qt.rect(0, 0, 0, 0)
+        : dock.menuOpen ? root.edgeFlip(Qt.rect(0, 0, dock.width, dock.height))
+        : root.edgeFlip(Qt.rect(dock.activeRect.x, dock.activeRect.y + dock.slideY, dock.activeRect.width, dock.activeRect.height))
+    /** <summary>The areas of the nearer docks of this dock's stack that are showing, in the dock's own frame. Asked again whenever the store says something about the stack changed.</summary> */
+    readonly property var stackCovers: root.store.stackRevision >= 0 ? root.store.stackCovers(root.settings).map(r => root.edgeFlip(r)) : []
+
+    /** <summary>Tells the store what this dock is doing. Called on every change of any part of it.</summary> */
+    function reportActivity() {
+        root.store.setActivity(root.settings, dock.edgeHere, dock.heldHere, root.stackArea);
+    }
+    /** <summary>Tells the store where this dock lies along its edge.</summary> */
+    function reportSpan() {
+        root.store.setSpan(root.settings, root.edgeStripLocal.x, root.edgeStripLocal.width);
+    }
+    onStackAreaChanged: root.reportActivity()
+    /** <summary>A window that goes, as all do when the docks are hidden from the tray, leaves nothing behind that could hold its stack open.</summary> */
+    Component.onDestruction: root.store.setActivity(root.settings, false, false, Qt.rect(0, 0, 0, 0))
+    onEdgeStripLocalChanged: root.reportSpan()
+    /** <summary>The dock's own edge touch and hold, passed on.</summary> */
+    Connections {
+        target: dock
+        function onEdgeHereChanged() {
+            root.reportActivity();
+        }
+        function onHeldHereChanged() {
+            root.reportActivity();
+        }
+    }
+
+    /**
+     * <summary>Takes the nearer stacked docks' areas out of some rectangles and turns what is left onto the surface.</summary>
+     * <param name="rects">Rectangles in the dock's own frame.</param>
+     * <returns>The input region's rectangles on the surface. Unchanged but turned for a dock in no stack.</returns>
+     */
+    function cutForStack(rects) {
+        let out = [];
+        for (const r of rects) {
+            const left = root.stackCovers.length > 0 ? root.store.subtract(r, root.stackCovers) : [r];
+            for (const piece of left)
+                out.push(root.toSurface(piece));
+        }
+        return out;
+    }
     /** <summary>Whether the dock is on the left or the right edge and so drawn turned a quarter turn.</summary> */
     readonly property bool turned: dock.turned
 
@@ -232,6 +309,8 @@ Window {
         animationsOff: root.motion.animationsOff
         verbose: root.verbose
         pointerOnEdge: edgeHover.hovered
+        stackHeld: root.store.stackRevision >= 0 && root.store.stackHeld(root.settings)
+        stackEdge: root.store.stackRevision >= 0 && root.store.stackOnEdge(root.settings)
         holdMenu: root.demoMenu
         onQuitRequested: Qt.quit()
         onSettingsRequested: root.openSettings()
@@ -397,10 +476,12 @@ Window {
         // A hidden dock takes the pointer only on the thin strip at the
         // screen edge, so the rest of that edge still belongs to whatever
         // window is there. A showing dock takes it on its own rectangle,
-        // moved by however far it is slid, and on the strip as well.
+        // moved by however far it is slid, and on the strip as well. A dock
+        // stacked beyond a nearer one that is showing gives way to it, so
+        // neither its gap nor its strip takes the nearer dock's pointer.
         rects: dock.menuOpen ? [Qt.rect(0, 0, root.width, root.height)]
-             : !dock.shown ? [root.edgeStrip]
-             : [root.toSurface(Qt.rect(dock.activeRect.x, dock.activeRect.y + dock.slideY, dock.activeRect.width, dock.activeRect.height)), root.edgeStrip]
+             : !dock.shown ? root.cutForStack([root.edgeStripLocal])
+             : root.cutForStack([Qt.rect(dock.activeRect.x, dock.activeRect.y + dock.slideY, dock.activeRect.width, dock.activeRect.height), root.edgeStripLocal])
     }
 
     SequentialAnimation {

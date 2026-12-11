@@ -53,6 +53,10 @@ before a release depends on it.
 - [x] Autohide hides and comes back, and the two delays feel right. 26/11/2026, owner.
 - [ ] Hovering, clicking and dragging on the top edge.
 - [ ] Autohide on the top edge.
+- [ ] A dock set well off its edge (say 60 pixels) on each edge: drawn there, the gap holds a hiding dock up, a menu and the clock's panel open beside it, and "Keep its own space" keeps room for the gap as well.
+- [ ] "Wait before showing" and "Wait before hiding" at both ends of their range feel as set.
+- [x] Two hiding docks stacked on the top edge (one at 0 pixels, one at 118): the edge brings out both together. 10/12/2026, owner, on 3.6.1.
+- [ ] With two stacked docks both out: the pointer on either keeps both out, both hide together, each dock's icons take clicks and zoom, and the inner dock's right click menu can be used in full.
 - [ ] The dock stays in view while an icon is dragged in autohide.
 - [ ] A window's own controls along the dock's edge can be reached beside the strip.
 - [ ] A pointer that is not moving when the dock appears.

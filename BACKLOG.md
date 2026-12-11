@@ -62,7 +62,7 @@ later. Order is not priority.
 - (Done: the settings window now exists.)
 - Starting Wobbledock a second time opens the settings window. This is also the only way someone who cannot use a pointer could reach the settings, since the dock itself is pointer only.
 - Working the dock itself from the keyboard.
-- A setting for the autohide delays.
+- A setting for the autohide delays. Built in 3.6.0: `showDelay` and `hideDelay`.
 - Translations.
 - Package formats other than `.deb`.
 - (Done in 3.5.0: X11 sessions, on Cinnamon. Plasma's own X11 session is untested.)

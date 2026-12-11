@@ -28,6 +28,21 @@ struct AutoHideInputs {
     bool menuOpen = false;
     /** <summary>An icon is being dragged.</summary> */
     bool dragging = false;
+    /**
+     * <summary>How long the pointer must rest on the edge before a hidden dock shows, in milliseconds.</summary>
+     * <remarks>
+     * Since 3.6.0 a setting of the dock, so it is an input and not a
+     * constant. Read afresh at every call and timed from the start of the
+     * present run on the edge, so a change during a wait moves that wait's
+     * end. Below zero counts as zero. Defaults to revealDelayMs.
+     * </remarks>
+     */
+    long long showDelayMs = 150;
+    /**
+     * <summary>How long the dock must be out of use before it hides, in milliseconds.</summary>
+     * <remarks>A setting since 3.6.0, read afresh at every call as showDelayMs is. Below zero counts as zero. Defaults to hideDelayMs.</remarks>
+     */
+    long long hideDelayMs = 600;
 };
 
 /** <summary>The answer to one call.</summary> */
@@ -57,9 +72,9 @@ class AutoHide
 public:
     /** <summary>How long the dock shows after a start before the hiding rules apply, in milliseconds.</summary> */
     static constexpr long long graceMs = 1500;
-    /** <summary>How long the dock must be out of use before it hides, in milliseconds.</summary> */
+    /** <summary>How long the dock must be out of use before it hides, in milliseconds, unless the caller says otherwise.</summary> */
     static constexpr long long hideDelayMs = 600;
-    /** <summary>How long the pointer must rest on the edge before a hidden dock shows, in milliseconds.</summary> */
+    /** <summary>How long the pointer must rest on the edge before a hidden dock shows, in milliseconds, unless the caller says otherwise.</summary> */
     static constexpr long long revealDelayMs = 150;
 
     /**

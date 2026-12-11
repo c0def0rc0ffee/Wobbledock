@@ -1,6 +1,6 @@
 /**
  * <summary>Implementation of the autohide rules.</summary>
- * <remarks>Every step maps to a numbered rule in PLAN.md section 11.4, in the order given there.</remarks>
+ * <remarks>Every step maps to a numbered rule in PLAN.md section 11.4, in the order given there. The two delays are the caller's since 3.6.0 (section 26).</remarks>
  */
 #include "AutoHide.h"
 
@@ -30,6 +30,10 @@ AutoHideResult AutoHide::update(const AutoHideInputs &inputs, long long nowMs)
         m_showing = true;
     }
 
+    // The two delays the caller sets, from the dock's settings since 3.6.0.
+    const long long showDelay = std::max(0LL, inputs.showDelayMs);
+    const long long hideDelay = std::max(0LL, inputs.hideDelayMs);
+
     const bool held = inputs.pointerOverDock || inputs.menuOpen || inputs.dragging;
     const bool active = held || inputs.pointerOnEdge;
 
@@ -51,10 +55,10 @@ AutoHideResult AutoHide::update(const AutoHideInputs &inputs, long long nowMs)
         m_showing = true;
     } else if (!m_showing) {
         // Rules 3 and 4.
-        if (held || (inputs.pointerOnEdge && now - *m_edgeSince >= revealDelayMs)) {
+        if (held || (inputs.pointerOnEdge && now - *m_edgeSince >= showDelay)) {
             m_showing = true;
         }
-    } else if (!active && now - std::max(*m_quietSince, graceEnd) >= hideDelayMs) {
+    } else if (!active && now - std::max(*m_quietSince, graceEnd) >= hideDelay) {
         // Rule 5.
         m_showing = false;
     }
@@ -62,9 +66,9 @@ AutoHideResult AutoHide::update(const AutoHideInputs &inputs, long long nowMs)
     AutoHideResult result;
     result.showing = m_showing;
     if (m_showing && !active) {
-        result.deadline = std::max(*m_quietSince, graceEnd) + hideDelayMs;
+        result.deadline = std::max(*m_quietSince, graceEnd) + hideDelay;
     } else if (!m_showing && inputs.pointerOnEdge) {
-        result.deadline = *m_edgeSince + revealDelayMs;
+        result.deadline = *m_edgeSince + showDelay;
     }
     if (result.deadline && *result.deadline < now) {
         result.deadline = now;

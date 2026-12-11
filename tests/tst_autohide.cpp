@@ -4,8 +4,10 @@
  * Every expected time and delay is written as a plain number, never through
  * the class constants, so a changed constant cannot pass by agreeing with
  * itself. Only one test reads the constants, and it pins them to 1500, 600
- * and 150. The commonest timeline is a start at 0 with no input: showing
- * until 2100 (1500 of grace plus 600 of quiet), hidden from 2100.
+ * and 150. Since 3.6.0 the last two are the defaults of inputs the caller may
+ * change; the tests at the end, from PLAN.md section 26, cover that. The
+ * commonest timeline is a start at 0 with no input: showing until 2100
+ * (1500 of grace plus 600 of quiet), hidden from 2100.
  * </remarks>
  */
 #include <QtTest>
@@ -583,6 +585,131 @@ private Q_SLOTS:
         r = a.update(quiet(), *r.deadline);
         QVERIFY(!r.showing);
         QVERIFY(!r.deadline.has_value());
+    }
+
+    // ------------------------------------------------------------------
+    // The two delays as inputs, PLAN.md section 26 (3.6.0). The defaults
+    // of the inputs are the old constants, which every test above relies on.
+    // ------------------------------------------------------------------
+
+    /** <summary>Inputs left alone carry the old waits: 150 on the edge, 600 before hiding.</summary> */
+    void delays_defaultsAreTheOldConstants()
+    {
+        const AutoHideInputs i;
+        QCOMPARE(i.showDelayMs, 150LL);
+        QCOMPARE(i.hideDelayMs, 600LL);
+    }
+
+    /** <summary>Rows for showDelay_boundary: each wait, with a rest one millisecond short of it and a rest of exactly it.</summary> */
+    void showDelay_boundary_data()
+    {
+        QTest::addColumn<long long>("delay");
+        QTest::addColumn<long long>("restFor");
+        QTest::addColumn<bool>("expectShowing");
+        QTest::newRow("1000, 999") << 1000LL << 999LL << false;
+        QTest::newRow("1000, 1000") << 1000LL << 1000LL << true;
+        QTest::newRow("2000, 1999") << 2000LL << 1999LL << false;
+        QTest::newRow("2000, 2000") << 2000LL << 2000LL << true;
+        QTest::newRow("50, 49") << 50LL << 49LL << false;
+        QTest::newRow("50, 50") << 50LL << 50LL << true;
+    }
+    /** <summary>Rule 4 with the caller's wait: a hidden dock shows once the pointer has rested on the edge that long, and the deadline says so.</summary> */
+    void showDelay_boundary()
+    {
+        QFETCH(long long, delay);
+        QFETCH(long long, restFor);
+        QFETCH(bool, expectShowing);
+        AutoHide a = hiddenDock();
+        AutoHideInputs in = onEdge();
+        in.showDelayMs = delay;
+        const AutoHideResult first = a.update(in, 3000);
+        QVERIFY(!first.showing);
+        QCOMPARE(first.deadline.value(), 3000 + delay);
+        QCOMPARE(a.update(in, 3000 + restFor).showing, expectShowing);
+    }
+
+    /** <summary>A wait of nought shows a hidden dock on the first call with the pointer on the edge.</summary> */
+    void showDelay_zeroIsAtOnce()
+    {
+        AutoHide a = hiddenDock();
+        AutoHideInputs in = onEdge();
+        in.showDelayMs = 0;
+        QVERIFY(a.update(in, 3000).showing);
+    }
+
+    /** <summary>A wait below nought counts as nought.</summary> */
+    void showDelay_negativeIsZero()
+    {
+        AutoHide a = hiddenDock();
+        AutoHideInputs in = onEdge();
+        in.showDelayMs = -500;
+        QVERIFY(a.update(in, 3000).showing);
+    }
+
+    /** <summary>Rows for hideDelay_boundary: each wait, with quiet one millisecond short of it and quiet of exactly it.</summary> */
+    void hideDelay_boundary_data()
+    {
+        QTest::addColumn<long long>("delay");
+        QTest::addColumn<long long>("quietFor");
+        QTest::addColumn<bool>("expectShowing");
+        QTest::newRow("2000, 1999") << 2000LL << 1999LL << true;
+        QTest::newRow("2000, 2000") << 2000LL << 2000LL << false;
+        QTest::newRow("100, 99") << 100LL << 99LL << true;
+        QTest::newRow("100, 100") << 100LL << 100LL << false;
+    }
+    /** <summary>Rule 5 with the caller's wait, timed from the later of quiet since and the end of grace, with a matching deadline.</summary> */
+    void hideDelay_boundary()
+    {
+        QFETCH(long long, delay);
+        QFETCH(long long, quietFor);
+        QFETCH(bool, expectShowing);
+        AutoHide a;
+        AutoHideInputs in = quiet();
+        in.hideDelayMs = delay;
+        a.update(overDock(), 0);
+        const AutoHideResult r = a.update(in, 5000);
+        QVERIFY(r.showing);
+        QCOMPARE(r.deadline.value(), 5000 + delay);
+        QCOMPARE(a.update(in, 5000 + quietFor).showing, expectShowing);
+    }
+
+    /** <summary>The hiding wait still begins no earlier than the end of grace, whatever its length.</summary> */
+    void hideDelay_afterGrace()
+    {
+        AutoHide a;
+        AutoHideInputs in = quiet();
+        in.hideDelayMs = 3000;
+        const AutoHideResult r = a.update(in, 0);
+        QCOMPARE(r.deadline.value(), 4500LL);
+        QVERIFY(a.update(in, 4499).showing);
+        QVERIFY(!a.update(in, 4500).showing);
+    }
+
+    /** <summary>The wait is read at every call: lengthening it during a wait on the edge moves the end of that wait, still timed from edge since.</summary> */
+    void showDelay_changedMidWait()
+    {
+        AutoHide a = hiddenDock();
+        AutoHideInputs in = onEdge();
+        in.showDelayMs = 150;
+        a.update(in, 3000);
+        in.showDelayMs = 1000;
+        const AutoHideResult r = a.update(in, 3100);
+        QVERIFY(!r.showing);
+        QCOMPARE(r.deadline.value(), 4000LL);
+        QVERIFY(!a.update(in, 3999).showing);
+        QVERIFY(a.update(in, 4000).showing);
+    }
+
+    /** <summary>Shortening the hiding wait below the time already quiet hides at the next call.</summary> */
+    void hideDelay_shortenedMidWait()
+    {
+        AutoHide a;
+        a.update(overDock(), 0);
+        AutoHideInputs in = quiet();
+        in.hideDelayMs = 3000;
+        QVERIFY(a.update(in, 5000).showing);
+        in.hideDelayMs = 500;
+        QVERIFY(!a.update(in, 5600).showing);
     }
 };
 

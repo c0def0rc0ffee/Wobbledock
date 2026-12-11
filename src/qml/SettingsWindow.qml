@@ -158,6 +158,20 @@ ApplicationWindow {
     visible: true
 
     /**
+     * <summary>A wait in milliseconds in words, for beside the autohide sliders.</summary>
+     * <param name="ms">The wait, in whole milliseconds.</param>
+     * <returns>"At once" for nought, "1 second" for a thousand, otherwise the seconds as a plain number, such as "0.15 seconds". Two whole strings, never "second(s)" (docs/GOTCHAS.md 40).</returns>
+     */
+    function waitWords(ms) {
+        if (ms <= 0)
+            return qsTr("At once");
+        if (ms === 1000)
+            return qsTr("1 second");
+        // Whole milliseconds over a thousand print exactly, as 0.15 or 2.5.
+        return qsTr("%1 seconds").arg(String(Math.round(ms) / 1000));
+    }
+
+    /**
      * <summary>The choices for the screen box.</summary>
      * <returns>
      * "First screen" first, then each connected screen, then the saved
@@ -775,6 +789,52 @@ ApplicationWindow {
                                         Layout.minimumWidth: 110
                                     }
                                 }
+
+                                // Says what the slider beside it sets.
+                                Label {
+                                    text: qsTr("From the edge:")
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: win.width / 3
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                }
+                                // The slider and, beside it, the gap in words.
+                                RowLayout {
+                                    spacing: 12
+                                    Layout.fillWidth: true
+
+                                    // How far the dock stands off its screen edge. Steps
+                                    // of 2, so the default of 6 can be reached exactly.
+                                    Slider {
+                                        id: edgeDistanceSlider
+                                        Layout.fillWidth: true
+                                        Accessible.name: qsTr("From the edge, in pixels")
+                                        Accessible.description: qsTr("How far the dock stands off its screen edge. 0 means the dock touches the edge. The gap between the dock and the edge counts as part of the dock: a hiding dock stays out while the pointer is in it, and clicks in the gap go to the dock, not to a window behind it.")
+                                        from: win.settings.edgeDistanceMinimum
+                                        to: win.settings.edgeDistanceMaximum
+                                        stepSize: 2
+                                        snapMode: Slider.SnapAlways
+                                        value: win.settings.edgeDistance
+                                        onMoved: win.settings.edgeDistance = value
+                                    }
+                                    // In plain view for someone using the pointer; a
+                                    // screen reader has the slider's own value.
+                                    Label {
+                                        text: win.settings.edgeDistance === 0 ? qsTr("Touching") : win.settings.edgeDistance === 1 ? qsTr("1 pixel") : qsTr("%1 pixels").arg(Math.round(win.settings.edgeDistance))
+                                        Accessible.ignored: true
+                                        Layout.minimumWidth: 110
+                                    }
+                                }
+                                // An empty first cell, so the note below sits under the
+                                // slider. A cell asked for by column alone is placed in
+                                // the first row, over the screen box.
+                                Item {}
+                                // Said in plain view, not only to a screen reader.
+                                Label {
+                                    text: qsTr("The gap between the dock and the edge counts as part of the dock: the pointer there keeps a hiding dock out, and clicks there go to the dock, not to a window behind it.")
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                    Accessible.ignored: true
+                                }
                             }
                         }
 
@@ -812,7 +872,7 @@ ApplicationWindow {
                                         }, {
                                             "value": "autohide",
                                             "title": qsTr("Hide when not in use"),
-                                            "detail": qsTr("Windows use the whole screen. The dock slides away, and comes back when the pointer rests on that edge.")
+                                            "detail": qsTr("Windows use the whole screen. The dock slides away, and comes back when the pointer rests on that edge. The two waits below set how long each takes.")
                                         }]
 
                                     ColumnLayout {
@@ -841,6 +901,89 @@ ApplicationWindow {
                                             Layout.leftMargin: 30
                                         }
                                     }
+                                }
+
+                                // The two waits of "Hide when not in use". Shown in every
+                                // mode so they can be found, and greyed out in the others.
+                                GridLayout {
+                                    columns: 2
+                                    columnSpacing: 12
+                                    rowSpacing: 8
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 30
+                                    enabled: win.settings.mode === "autohide"
+
+                                    Label {
+                                        text: qsTr("Wait before showing:")
+                                        wrapMode: Text.WordWrap
+                                        Layout.maximumWidth: win.width / 3
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    RowLayout {
+                                        spacing: 12
+                                        Layout.fillWidth: true
+
+                                        // Steps of 50, so the default of 150 can be reached.
+                                        Slider {
+                                            id: showDelaySlider
+                                            Layout.fillWidth: true
+                                            Accessible.name: qsTr("Wait before showing, in milliseconds")
+                                            // A greyed out slider is passed over by Tab, so its reason travels with it.
+                                            Accessible.description: (enabled ? "" : qsTr("Choose Hide when not in use above to change this.") + " ") + qsTr("How long the pointer must rest on the screen edge before a hidden dock comes out. 0 means it comes out at once.")
+                                            from: win.settings.showDelayMinimum
+                                            to: win.settings.showDelayMaximum
+                                            stepSize: 50
+                                            snapMode: Slider.SnapAlways
+                                            value: win.settings.showDelay
+                                            onMoved: win.settings.showDelay = value
+                                        }
+                                        Label {
+                                            text: win.waitWords(win.settings.showDelay)
+                                            Accessible.ignored: true
+                                            Layout.minimumWidth: 110
+                                        }
+                                    }
+
+                                    Label {
+                                        text: qsTr("Wait before hiding:")
+                                        wrapMode: Text.WordWrap
+                                        Layout.maximumWidth: win.width / 3
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    }
+                                    RowLayout {
+                                        spacing: 12
+                                        Layout.fillWidth: true
+
+                                        // Steps of 100, so the default of 600 can be reached.
+                                        Slider {
+                                            id: hideDelaySlider
+                                            Layout.fillWidth: true
+                                            Accessible.name: qsTr("Wait before hiding, in milliseconds")
+                                            Accessible.description: (enabled ? "" : qsTr("Choose Hide when not in use above to change this.") + " ") + qsTr("How long the dock waits, once the pointer has left it and nothing of it is open, before it slides away.")
+                                            from: win.settings.hideDelayMinimum
+                                            to: win.settings.hideDelayMaximum
+                                            stepSize: 100
+                                            snapMode: Slider.SnapAlways
+                                            value: win.settings.hideDelay
+                                            onMoved: win.settings.hideDelay = value
+                                        }
+                                        Label {
+                                            text: win.waitWords(win.settings.hideDelay)
+                                            Accessible.ignored: true
+                                            Layout.minimumWidth: 110
+                                        }
+                                    }
+                                }
+                                // Why the waits are greyed out, in plain view. Outside their
+                                // grid, so it is not greyed out with them and stays readable.
+                                Label {
+                                    visible: win.settings.mode !== "autohide"
+                                    text: qsTr("These two waits only apply to Hide when not in use.")
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 30
+                                    // Already said by each greyed slider's description.
+                                    Accessible.ignored: true
                                 }
                             }
                         }
@@ -1846,7 +1989,7 @@ ApplicationWindow {
 
                 Button {
                     text: qsTr("Defaults")
-                    Accessible.description: qsTr("Puts back the sizes, the place along the edge, the screen, how the dock sits with windows, the background, the start button, which running applications show, the zoom, the swing, the glow and the hop. Pinned applications, docklets and the screen edge are kept.")
+                    Accessible.description: qsTr("Puts back the sizes, the place along the edge, the distance from the edge, how long it waits before showing or hiding, the screen, how the dock sits with windows, the background, the start button, which running applications show, the zoom, the swing, the glow and the hop. Pinned applications, docklets and the screen edge are kept.")
                     onClicked: win.settings.resetSizesAndPlacement()
                 }
                 Button {
@@ -1866,7 +2009,7 @@ ApplicationWindow {
                 id: defaultsNote
                 // In plain view, not in a tooltip: a tooltip is never seen by
                 // someone using the keyboard.
-                text: qsTr("Defaults puts back this dock's screen, place along the edge, sizes, the menu's size, background, start button, zoom, swing, glow and hop. Pinned applications, docklets, the screen edge and every picture you have chosen are kept.")
+                text: qsTr("Defaults puts back this dock's screen, place along the edge, distance from the edge, how long it waits before showing or hiding, sizes, the menu's size, background, start button, zoom, swing, glow and hop. Pinned applications, docklets, the screen edge and every picture you have chosen are kept.")
                 wrapMode: Text.WordWrap
                 // Given to a screen reader as the button's description.
                 Accessible.ignored: true
@@ -1905,6 +2048,18 @@ ApplicationWindow {
                 /** <summary>Puts the position slider right when the value changes from elsewhere.</summary> */
                 function onPositionChanged() {
                     positionSlider.value = win.settings.position;
+                }
+                /** <summary>Puts the edge distance slider right, for the same reason.</summary> */
+                function onEdgeDistanceChanged() {
+                    edgeDistanceSlider.value = win.settings.edgeDistance;
+                }
+                /** <summary>Puts the wait before showing slider right, for the same reason.</summary> */
+                function onShowDelayChanged() {
+                    showDelaySlider.value = win.settings.showDelay;
+                }
+                /** <summary>Puts the wait before hiding slider right, for the same reason.</summary> */
+                function onHideDelayChanged() {
+                    hideDelaySlider.value = win.settings.hideDelay;
                 }
                 /** <summary>Puts the running applications box right. A box stops following its binding once a choice has been made in it, just as a slider does once dragged.</summary> */
                 function onRunningChanged() {

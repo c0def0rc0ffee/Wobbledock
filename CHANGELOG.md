@@ -2,6 +2,14 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.6.1, 10/12/2026
+
+- Docks stacked on one edge, one further out than the other, now come out and hide together. Before, only the dock nearest the edge came out.
+
+## 3.6.0, 10/12/2026
+
+- A dock can stand off its screen edge by up to 200 pixels: "From the edge" in Placement. The gap counts as part of the dock, so a hiding dock stays out while the pointer is in it. "Hide when not in use" has two new settings, how long to wait before the dock comes out and before it hides.
+
 ## 3.5.0, 02/12/2026
 
 - Wobbledock also runs on Cinnamon on X11, as on Linux Mint 22, from the same source: a dock on any edge, zoom and swing, pinned launchers and running applications, click to raise and minimise, the start button's menu with search, the clock, show desktop, the system tray and the settings window. Keep its own space, stay in front and stay behind windows place the dock as they should, with one limit: a dock can only keep space of its own on an edge that no other screen touches, and the settings window says so. Starting applications, reordering, pinning by drop, hiding when not in use and the rest are listed in the manual checks still to be made on Cinnamon.
