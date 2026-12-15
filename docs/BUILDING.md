@@ -1,6 +1,6 @@
 # Building from source
 
-There is no release or package yet, so building from source is the only way to run Wobbledock.
+For Plasma there is a `.deb` and a zip on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases). There is no release for Cinnamon on X11 yet, so there building from source is the only way to run Wobbledock.
 
 ## What it needs
 

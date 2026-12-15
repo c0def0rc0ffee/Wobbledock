@@ -33,7 +33,7 @@ dev/run.sh
 - Drag an icon to reorder.
 - A right click menu and a settings window.
 - A clock for any dock, at either end: a round face with hands, or the time in figures with the date, on a square tile or across two or three icons so it reads even when the icons are small. Click it for the date in full.
-- A show desktop button, the system tray and a notifications bell with do not disturb, each at either end of any dock.
+- A show desktop button, the system tray and a notifications bell with do not disturb, each at either end of any dock. The bell needs Plasma.
 - A glow round the icon under the pointer, and a hop as the pointer arrives, if you want them.
 - Any edge of the screen of your choice, bottom, top, left or right, anywhere along it, touching the edge or standing up to 200 pixels off it. A dock on a side edge runs down the screen.
 - More than one dock, each with its own settings and its own pinned applications. Docks stacked on one edge come out and hide together.
