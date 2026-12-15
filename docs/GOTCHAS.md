@@ -340,3 +340,14 @@ Measurements behind them are in the work record, which is kept outside this repo
     that is there. `dev/build.sh --no-tests` piped to nothing hides this, and
     an offscreen run then quietly uses the binary from before.
 
+## 3.6.2: icons and threads
+
+90. **Never look an icon up while painting.** A `QQuickPaintedItem` paints on its
+    window's render thread, and every dock and menu window has its own.
+    `QIcon::fromTheme` there goes to Plasma's icon loader, which answers "no such
+    icon" at random for icons that are installed, even when no two paints overlap:
+    it showed around the time another window closed. The menu of applications then
+    came up full of placeholders, while icons already looked up were fine.
+    `IconItem` looks up and rasterises in `updatePolish`, on the GUI thread, and
+    its `paint` only draws the result. `QSG_RENDER_LOOP=basic`, which paints on the
+    GUI thread, is a quick way to tell whether a fault is of this kind.

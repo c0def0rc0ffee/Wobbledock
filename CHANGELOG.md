@@ -2,6 +2,10 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.6.2, 15/12/2026
+
+- The menu of applications no longer fills with placeholder icons for applications whose icons are installed. Icons were looked up on drawing threads, where Plasma's icon loader answers at random that there is no such icon; they are now looked up on the main thread. The dock's own icons and the notifications list had the same fault and are fixed with it.
+
 ## 3.6.1, 10/12/2026
 
 - Docks stacked on one edge, one further out than the other, now come out and hide together. Before, only the dock nearest the edge came out.

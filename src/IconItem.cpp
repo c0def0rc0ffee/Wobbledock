@@ -1,6 +1,6 @@
 /**
  * <summary>Implementation of the zoom friendly icon item.</summary>
- * <remarks>See IconItem.h for why the texture has a fixed size.</remarks>
+ * <remarks>See IconItem.h for why the texture has a fixed size and why the icon is looked up before painting.</remarks>
  */
 #include "IconItem.h"
 
@@ -32,7 +32,7 @@ void IconItem::setSource(const QVariant &source)
     }
     m_source = source;
     Q_EMIT sourceChanged();
-    update();
+    polish();
 }
 
 void IconItem::setMaxSize(qreal maxSize)
@@ -44,7 +44,7 @@ void IconItem::setMaxSize(qreal maxSize)
     m_maxSize = clamped;
     updateTextureSize();
     Q_EMIT maxSizeChanged();
-    update();
+    polish();
 }
 
 void IconItem::updateTextureSize()
@@ -74,18 +74,21 @@ QIcon IconItem::resolvedIcon() const
     return icon;
 }
 
+void IconItem::updatePolish()
+{
+    // Asked for at texture resolution. Asking at the item's current size
+    // would rasterise small and then stretch, which is blurry once zoomed.
+    m_picture = resolvedIcon().pixmap(textureSize()).toImage();
+    update();
+}
+
 void IconItem::paint(QPainter *painter)
 {
-    const QIcon icon = resolvedIcon();
-    if (icon.isNull()) {
-        return;
-    }
-    // Ask for the pixmap at texture resolution. Asking at the item's current
-    // size would rasterise small and then stretch, which is blurry once zoomed.
-    const QPixmap pixmap = icon.pixmap(textureSize());
-    if (pixmap.isNull()) {
+    // No icon lookup here, nor anything else that reaches the icon theme:
+    // this runs on the window's render thread (docs/GOTCHAS.md item 90).
+    if (m_picture.isNull()) {
         return;
     }
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter->drawPixmap(QRectF(0, 0, width(), height()), pixmap, QRectF(pixmap.rect()));
+    painter->drawImage(QRectF(0, 0, width(), height()), m_picture, QRectF(m_picture.rect()));
 }

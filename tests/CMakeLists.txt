@@ -99,3 +99,12 @@ target_include_directories(tst_sessionactions PRIVATE ../src)
 target_link_libraries(tst_sessionactions PRIVATE Qt6::DBus Qt6::Qml Qt6::Test)
 add_test(NAME tst_sessionactions COMMAND tst_sessionactions)
 set_tests_properties(tst_sessionactions PROPERTIES ENVIRONMENT "WOBBLEDOCK_NO_POWER=1")
+
+# The icon item is part of the program too. It needs Qt Quick for its base
+# class, but no window is opened and no engine started, so it runs offscreen.
+find_package(Qt6 REQUIRED COMPONENTS Quick)
+qt_add_executable(tst_iconitem tst_iconitem.cpp ../src/IconItem.cpp ../src/IconItem.h)
+target_include_directories(tst_iconitem PRIVATE ../src)
+target_link_libraries(tst_iconitem PRIVATE Qt6::Quick Qt6::Qml Qt6::Test)
+add_test(NAME tst_iconitem COMMAND tst_iconitem)
+set_tests_properties(tst_iconitem PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

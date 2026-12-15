@@ -12,10 +12,18 @@
  * source or the largest size changes. A source that cannot be resolved
  * shows the standard placeholder, so a missing icon never leaves a hole in
  * the dock (PLAN.md section 4).
+ *
+ * The icon is looked up and rasterised in updatePolish, on the GUI thread,
+ * and paint only draws the finished picture. Each window paints on a render
+ * thread of its own, and Plasma's icon loader answers "no such icon" at
+ * random when it is asked from those, which filled the menu of applications
+ * with placeholders (docs/GOTCHAS.md item 90).
  * </remarks>
  */
 #pragma once
 
+#include <QIcon>
+#include <QImage>
 #include <QQuickPaintedItem>
 #include <QVariant>
 #include <QtQml/qqmlregistration.h>
@@ -59,13 +67,21 @@ public:
     void setMaxSize(qreal maxSize);
 
     /**
-     * <summary>Rasterises the icon into the fixed size texture.</summary>
+     * <summary>Draws the picture updatePolish made into the fixed size texture.</summary>
      * <param name="painter">Painter already scaled so that the item's own rectangle fills the texture.</param>
+     * <remarks>Runs on a render thread while the GUI thread waits, so the picture can be read but the icon theme must not be touched.</remarks>
      */
     void paint(QPainter *painter) override;
 
     /** <summary>Name of the standard icon used when the source cannot be resolved.</summary> */
     static QString placeholderName();
+
+protected:
+    /**
+     * <summary>Looks the icon up and rasterises it at the texture's size, then schedules one repaint.</summary>
+     * <remarks>Qt Quick calls this on the GUI thread before the next frame, once however many properties changed, and only while the item is in a window.</remarks>
+     */
+    void updatePolish() override;
 
 Q_SIGNALS:
     /** <summary>The source was replaced.</summary> */
@@ -80,5 +96,7 @@ private:
     void updateTextureSize();
 
     QVariant m_source;
+    /** <summary>The icon as it is drawn. Written on the GUI thread only, by updatePolish.</summary> */
+    QImage m_picture;
     qreal m_maxSize = 96.0;
 };

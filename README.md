@@ -4,7 +4,7 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland, and since 3.5.0 for Cinnamon on X11, whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain panel.
 
-Status: version 3.6.1, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
+Status: version 3.6.2, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
 
 <p align="center"><img src="docs/media/zoom-swing.gif" width="499" alt="Wobbledock, its icons tilting and swinging as the pointer sweeps along them and settling once it leaves"></p>
 
