@@ -154,6 +154,8 @@ class DockSettings : public QObject
     Q_PROPERTY(QString desktopPlace READ desktopPlace WRITE setDesktopPlace NOTIFY desktopPlaceChanged)
     /** <summary>Whether the dock shows the system tray, one slot for each item. Off unless switched on.</summary> */
     Q_PROPERTY(bool showTray READ showTray WRITE setShowTray NOTIFY showTrayChanged)
+    /** <summary>Whether the tray also has the dock's own icons for the network, USB devices, volume, Bluetooth and battery. On unless switched off. Kept while the tray is off; used on Plasma only.</summary> */
+    Q_PROPERTY(bool trayStatus READ trayStatus WRITE setTrayStatus NOTIFY trayStatusChanged)
     /** <summary>Which end of the dock the system tray sits at: "left" or "right". "right" unless set. Kept while the tray is off.</summary> */
     Q_PROPERTY(QString trayPlace READ trayPlace WRITE setTrayPlace NOTIFY trayPlaceChanged)
     /** <summary>Whether the dock has a notifications bell. Off unless switched on.</summary> */
@@ -367,6 +369,8 @@ public:
     QString desktopPlace() const { return m_desktopPlace; }
     /** <summary>The showTray property's value.</summary> */
     bool showTray() const { return m_showTray; }
+    /** <summary>The trayStatus property's value.</summary> */
+    bool trayStatus() const { return m_trayStatus; }
     /** <summary>The trayPlace property's value.</summary> */
     QString trayPlace() const { return m_trayPlace; }
     /** <summary>The showNotifications property's value.</summary> */
@@ -558,6 +562,11 @@ public:
      */
     void setShowTray(bool value);
     /**
+     * <summary>Sets trayStatus and saves.</summary>
+     * <param name="value">True for the dock's own status icons in the tray.</param>
+     */
+    void setTrayStatus(bool value);
+    /**
      * <summary>Sets trayPlace and saves.</summary>
      * <param name="value">"left" or "right", in any letter case. Anything else means "right".</param>
      */
@@ -734,6 +743,8 @@ Q_SIGNALS:
     void desktopPlaceChanged();
     /** <summary>showTray changed, by a setter or by a reload.</summary> */
     void showTrayChanged();
+    /** <summary>trayStatus changed, by a setter or by a reload.</summary> */
+    void trayStatusChanged();
     /** <summary>trayPlace changed, by a setter or by a reload.</summary> */
     void trayPlaceChanged();
     /** <summary>showNotifications changed, by a setter or by a reload.</summary> */
@@ -844,6 +855,8 @@ private:
     QString m_desktopPlace = QStringLiteral("right");
     /** <summary>See the showTray property.</summary> */
     bool m_showTray = false;
+    /** <summary>See the trayStatus property.</summary> */
+    bool m_trayStatus = true;
     /** <summary>See the trayPlace property.</summary> */
     QString m_trayPlace = QStringLiteral("right");
     /** <summary>See the showNotifications property.</summary> */

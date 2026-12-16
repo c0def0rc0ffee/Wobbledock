@@ -42,6 +42,7 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `showDesktopButton` | A show desktop button | yes or no | no |
 | `desktopPlace` | Which end of the dock the show desktop button sits at. Kept while the button is off | `left`, `right` | `right` |
 | `showTray` | The system tray, one icon for each item | yes or no | no |
+| `trayStatus` | The dock's own icons for the network, USB devices, volume, Bluetooth and battery, in the tray. Plasma only. Kept while the tray is off | yes or no | yes |
 | `trayPlace` | Which end of the dock the tray sits at. Kept while the tray is off | `left`, `right` | `right` |
 | `showNotifications` | A notifications bell | yes or no | no |
 | `notificationsPlace` | Which end of the dock the bell sits at. Kept while the bell is off | `left`, `right` | `right` |
@@ -76,7 +77,7 @@ inUse=Dock, Dock2
 
 - A number outside its range is pulled back into it. A value that is not a number becomes the default.
 - A word that is not one of the choices becomes the default choice.
-- `zoom`, `swing`, `showRunning`, `showStartButton`, `showClock`, `clockDate`, `showDesktopButton`, `showTray`, `showNotifications`, `hoverGlow` and `hoverBounce` accept `true`, `yes`, `on` and `1` for yes, and `false`, `no`, `off` and `0` for no, in any letter case. Anything else becomes the default.
+- `zoom`, `swing`, `showRunning`, `showStartButton`, `showClock`, `clockDate`, `showDesktopButton`, `showTray`, `trayStatus`, `showNotifications`, `hoverGlow` and `hoverBounce` accept `true`, `yes`, `on` and `1` for yes, and `false`, `no`, `off` and `0` for no, in any letter case. Anything else becomes the default.
 - `startWithSession` is read more loosely: only `false`, `0` or an empty value switch it off. `no` and `off` count as on, so write `false`.
 - Raising `swingLean` above `swingLimit` carries the limit up with it.
 - A screen name that matches no connected screen is kept. The dock is designed to use the desktop's first screen until that screen is plugged in; this has not yet been checked by hand.
@@ -143,6 +144,18 @@ The icons programs put in the system tray, one on the dock for each, beside the 
 - An item that says it has nothing to tell you just now (its status is "Passive") is left out, as Plasma's panel tucks such items away. There is no setting to show them yet.
 - An item asking for attention wears the active mark and shows its attention picture if it has one.
 - Not done: some programs ask for a token before they will bring their window to the front on Wayland. The dock does not give one, so with those programs a click may only make the window ask for attention. It has not been seen yet, and is in the backlog.
+
+#### Network, USB, volume, Bluetooth and battery
+
+Plasma's own icons for these are widgets inside its panel, not tray items, so no other tray can show them. On Plasma the dock draws its own, after the programs' items, with "Show status icons too" ticked under "Show the system tray". They are on unless you untick them.
+
+- Each shows only when there is something to show: the devices icon while a USB stick, a card or a disc is in, Bluetooth when the computer has an adapter, the battery when it has one.
+- A left click opens Plasma's own widget for it in a window, and a second click closes it. Only one such window is open at a time, and KWin decides where it goes.
+- A right click opens its page of System Settings.
+- The wheel over the volume changes it by 5% a notch, up to 100%, and a middle click mutes it. Turning it up unmutes it.
+- The battery wears the active mark at 10% or less while it is not charging.
+- The volume icon needs `pactl`, from the `pulseaudio-utils` package. Without it there is no volume icon and the log says so once.
+- A phone connected for its files does not bring up the devices icon.
 
 ### The notifications bell
 

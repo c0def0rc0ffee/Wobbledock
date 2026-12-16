@@ -1677,6 +1677,28 @@ ApplicationWindow {
                                         Layout.columnSpan: 3
                                         Layout.fillWidth: true
                                     }
+                                    // The dock's own icons for what Plasma's panel keeps to itself.
+                                    CheckBox {
+                                        id: trayStatusBox
+                                        text: qsTr("Show status icons too")
+                                        Accessible.description: trayStatusNote.text
+                                        Layout.columnSpan: 3
+                                        visible: Platform.kde
+                                        enabled: win.settings.showTray
+                                        checked: win.settings.trayStatus
+                                        /** <summary>Adds the status icons to this dock's tray or takes them out.</summary> */
+                                        onToggled: win.settings.trayStatus = checked
+                                    }
+                                    Label {
+                                        id: trayStatusNote
+                                        text: qsTr("Network, USB devices, volume, Bluetooth and battery. Each shows only when the computer has it, and USB only while something is plugged in. A click opens Plasma's own window for it, a right click its settings. The wheel over the volume changes it and a middle click mutes it.")
+                                        wrapMode: Text.WordWrap
+                                        visible: Platform.kde
+                                        enabled: win.settings.showTray
+                                        Accessible.ignored: true
+                                        Layout.columnSpan: 3
+                                        Layout.fillWidth: true
+                                    }
                                     Label {
                                         text: qsTr("Tray at:")
                                         enabled: win.settings.showTray
@@ -2095,6 +2117,10 @@ ApplicationWindow {
                 /** <summary>Puts the tray tick box right.</summary> */
                 function onShowTrayChanged() {
                     trayBox.checked = win.settings.showTray;
+                }
+                /** <summary>Puts the status icons tick box right.</summary> */
+                function onTrayStatusChanged() {
+                    trayStatusBox.checked = win.settings.trayStatus;
                 }
                 /** <summary>Puts the bell tick box right.</summary> */
                 function onShowNotificationsChanged() {

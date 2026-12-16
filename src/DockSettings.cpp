@@ -226,6 +226,7 @@ void DockSettings::reload()
     const bool showDesktopButton = cleanYesNo(settings.value(QStringLiteral("showDesktopButton")).toString(), false);
     const QString desktopPlace = cleanChoice(settings.value(QStringLiteral("desktopPlace")).toString(), placeChoices);
     const bool showTray = cleanYesNo(settings.value(QStringLiteral("showTray")).toString(), false);
+    const bool trayStatus = cleanYesNo(settings.value(QStringLiteral("trayStatus")).toString(), true);
     const QString trayPlace = cleanChoice(settings.value(QStringLiteral("trayPlace")).toString(), placeChoices);
     const bool showNotifications = cleanYesNo(settings.value(QStringLiteral("showNotifications")).toString(), false);
     const QString notificationsPlace = cleanChoice(settings.value(QStringLiteral("notificationsPlace")).toString(), placeChoices);
@@ -356,6 +357,10 @@ void DockSettings::reload()
     if (showTray != m_showTray) {
         m_showTray = showTray;
         Q_EMIT showTrayChanged();
+    }
+    if (trayStatus != m_trayStatus) {
+        m_trayStatus = trayStatus;
+        Q_EMIT trayStatusChanged();
     }
     if (trayPlace != m_trayPlace) {
         m_trayPlace = trayPlace;
@@ -718,6 +723,17 @@ void DockSettings::setShowTray(bool value)
 }
 
 /** <summary>See the declaration. Saves and announces only a real change.</summary> */
+void DockSettings::setTrayStatus(bool value)
+{
+    if (value == m_trayStatus) {
+        return;
+    }
+    m_trayStatus = value;
+    save();
+    Q_EMIT trayStatusChanged();
+}
+
+/** <summary>See the declaration. Saves and announces only a real change.</summary> */
 void DockSettings::setTrayPlace(const QString &value)
 {
     const QString clean = cleanChoice(value, placeChoices);
@@ -1038,6 +1054,7 @@ void DockSettings::save() const
     settings.setValue(QStringLiteral("showDesktopButton"), m_showDesktopButton);
     settings.setValue(QStringLiteral("desktopPlace"), m_desktopPlace);
     settings.setValue(QStringLiteral("showTray"), m_showTray);
+    settings.setValue(QStringLiteral("trayStatus"), m_trayStatus);
     settings.setValue(QStringLiteral("trayPlace"), m_trayPlace);
     settings.setValue(QStringLiteral("showNotifications"), m_showNotifications);
     settings.setValue(QStringLiteral("notificationsPlace"), m_notificationsPlace);

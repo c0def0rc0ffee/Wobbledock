@@ -19,6 +19,11 @@
  * are read by the dbusmenu protocol, one level at a time as it is opened,
  * because many programs only fill a submenu when asked for it.
  *
+ * The network, USB devices, volume, Bluetooth and battery icons of Plasma's
+ * panel are widgets of its own that never register with the watcher. The dock
+ * draws its own for those (StatusHub.h), and TrayModel adds them after the
+ * programs' items.
+ *
  * Not done: the XDG activation token some programs ask for before they will
  * bring a window to the front on Wayland, and the older
  * org.freedesktop.StatusNotifierWatcher name used outside Plasma. Both are
@@ -26,6 +31,8 @@
  * </remarks>
  */
 #pragma once
+
+#include "StatusRules.h"
 
 #include <QAbstractListModel>
 #include <QDBusMessage>
@@ -38,6 +45,8 @@
 #include <QStringList>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
+
+#include <optional>
 
 class QDBusServiceWatcher;
 
@@ -65,6 +74,8 @@ struct TrayItem {
     QIcon icon;
     /** <summary>Whether the item has been read at least once. An item is not shown before then.</summary> */
     bool known = false;
+    /** <summary>Which of the dock's own status icons this is, or empty for an item a program offers. The dock answers clicks on its own icons itself (StatusHub).</summary> */
+    std::optional<Wobbledock::StatusRules::Kind> own;
 };
 
 /** <summary>Forwards one tray item's change signals with the item's key.</summary> */
@@ -183,6 +194,8 @@ class TrayModel : public QAbstractListModel
 
     /** <summary>Whether this dock shows the tray. Switching it on starts the host if no other dock has.</summary> */
     Q_PROPERTY(bool running READ running WRITE setRunning NOTIFY runningChanged)
+    /** <summary>Whether the dock's own status icons stand after the programs' items, while running.</summary> */
+    Q_PROPERTY(bool status READ status WRITE setStatus NOTIFY statusChanged)
     /** <summary>How many rows there are.</summary> */
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
@@ -210,6 +223,10 @@ public:
     bool running() const { return m_running; }
     /** <summary>Puts the model in use or takes it out.</summary> <param name="running">True to show the tray.</param> */
     void setRunning(bool running);
+    /** <summary>The status property's value.</summary> */
+    bool status() const { return m_status; }
+    /** <summary>Adds the status icons or takes them out.</summary> <param name="status">True to show them.</param> */
+    void setStatus(bool status);
     /** <summary>The count property's value.</summary> */
     int count() const { return static_cast<int>(m_rows.size()); }
 
@@ -242,17 +259,25 @@ public:
 Q_SIGNALS:
     /** <summary>The model was put in use or taken out.</summary> */
     void runningChanged();
+    /** <summary>The status icons were added or taken out.</summary> */
+    void statusChanged();
     /** <summary>The number of rows changed.</summary> */
     void countChanged();
     /** <summary>A row's item refused to activate and has a menu to show instead.</summary> <param name="row">The row.</param> */
     void menuWanted(int row);
 
 private:
-    /** <summary>Reads the hub again: in place if the same items show, as a new list if not.</summary> */
-    void refresh();
+    /** <summary>Reads both hubs again: in place if the same items show, as a new list if not.</summary> <param name="ownOnly">True when only the status icons can have changed, so that the programs' pictures are not drawn again for every step of the volume.</param> */
+    void refresh(bool ownOnly = false);
+    /** <summary>Starts or stops using the status hub, to match running and status.</summary> */
+    void followStatus();
 
     /** <summary>Whether the model is in use.</summary> */
     bool m_running = false;
+    /** <summary>See the status property.</summary> */
+    bool m_status = false;
+    /** <summary>Whether the model counts as a user of the status hub.</summary> */
+    bool m_followingStatus = false;
     /** <summary>The rows.</summary> */
     QList<TrayItem> m_rows;
 };

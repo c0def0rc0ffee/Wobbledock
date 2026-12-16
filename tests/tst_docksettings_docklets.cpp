@@ -63,6 +63,7 @@ class TstDockSettingsDocklets : public QObject
         QTest::newRow("desktopPlace") << "desktopPlace" << QVariant(QStringLiteral("right")) << QVariant(QStringLiteral("left"))
                                       << QByteArray("LEFT") << QVariant(QStringLiteral("left"));
         QTest::newRow("showTray") << "showTray" << QVariant(false) << QVariant(true) << QByteArray("1") << QVariant(true);
+        QTest::newRow("trayStatus") << "trayStatus" << QVariant(true) << QVariant(false) << QByteArray("no") << QVariant(false);
         QTest::newRow("trayPlace") << "trayPlace" << QVariant(QStringLiteral("right")) << QVariant(QStringLiteral("left"))
                                    << QByteArray("middle") << QVariant(QStringLiteral("right"));
         QTest::newRow("showNotifications") << "showNotifications" << QVariant(false) << QVariant(true) << QByteArray("On")

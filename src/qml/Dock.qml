@@ -213,6 +213,8 @@ Item {
     TrayModel {
         id: tray
         running: dock.settings.showTray
+        // Plasma only: a click opens one of Plasma's own widgets.
+        status: dock.settings.trayStatus && Platform.kde
         /** <summary>An item that would not activate itself has a menu to show instead.</summary> */
         onMenuWanted: row => dock.openTrayMenu(row)
     }

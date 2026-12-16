@@ -46,7 +46,9 @@ later. Order is not priority.
 - (Done: a clock, with a face or in figures.)
 - (Done: a show desktop button, the system tray and a notifications bell, 3.3.0.)
 - Calendar, weather, battery, bin, system monitor.
-- A status docklet: battery, network and volume at a glance. Asked about on 30th November 2026; the bell was built instead.
+- (Done: battery, network, volume, USB devices and Bluetooth, as icons in the tray, on Plasma.)
+- The status icons: Cinnamon, where a click needs something other than Plasma's widgets to open.
+- The status icons: a phone connected for its files, which is not a drive to UDisks.
 - The system tray: the XDG activation token some programs need before they will bring their window forward on Wayland.
 - The system tray: the older org.freedesktop.StatusNotifierWatcher name, for desktops other than Plasma.
 - The system tray: a setting to show Passive items as well.

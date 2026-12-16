@@ -24,7 +24,7 @@ target_include_directories(wobbledockcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Settings, the launcher list rules and the desktop animations check. Qt Core
 # only, no Qt Quick, so these are unit tested without a display as well.
 add_library(wobbledocksettings STATIC DockSettings.cpp DockSettings.h LauncherList.cpp LauncherList.h DesktopMotion.cpp DesktopMotion.h
-    AppList.cpp AppList.h DockList.cpp DockList.h DockStore.cpp DockStore.h TrayRules.cpp TrayRules.h PanelRules.cpp PanelRules.h
+    AppList.cpp AppList.h DockList.cpp DockList.h DockStore.cpp DockStore.h TrayRules.cpp TrayRules.h StatusRules.cpp StatusRules.h PanelRules.cpp PanelRules.h
     UpdateRules.cpp UpdateRules.h WindowMatch.cpp WindowMatch.h DesktopRules.cpp DesktopRules.h ItemImages.cpp ItemImages.h)
 target_include_directories(wobbledocksettings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(wobbledocksettings PUBLIC Qt6::Core)
@@ -151,6 +151,7 @@ qt_add_qml_module(wobbledock
         DockParts.cpp DockParts.h
         ShowDesktop.cpp ShowDesktop.h
         TrayHost.cpp TrayHost.h
+        StatusHub.cpp StatusHub.h
         Notices.cpp Notices.h
         ImagePicker.cpp ImagePicker.h
     QML_FILES

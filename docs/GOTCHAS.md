@@ -351,3 +351,16 @@ Measurements behind them are in the work record, which is kept outside this repo
     `IconItem` looks up and rasterises in `updatePolish`, on the GUI thread, and
     its `paint` only draws the result. `QSG_RENDER_LOOP=basic`, which paints on the
     GUI thread, is a quick way to tell whether a fault is of this kind.
+
+## 3.6.3: status icons
+
+91. **Plasma's network, device, volume, Bluetooth and battery icons are not tray
+    items.** They are widgets its panel loads into itself, and never register
+    with the watcher, so a tray host cannot list them. The dock draws its own
+    (`StatusHub`) and opens the real widget with `plasmawindowed`.
+92. **`plasmawindowed` runs once.** A second copy hands its request to the first
+    and leaves, so the process just started is not the one showing the window.
+    `StatusHub` ends the first before it starts the next.
+93. **`pactl` refuses a runtime folder whose `pulse` is a link.** A test dock given
+    a runtime folder of its own needs `PULSE_SERVER` set to the real socket, or it
+    has no volume icon.

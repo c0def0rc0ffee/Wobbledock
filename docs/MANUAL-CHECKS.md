@@ -319,6 +319,16 @@ With a keyboard only, after opening the menu with the pointer.
 - [ ] A program that wants an activation token brings its window forward on a click.
 - [ ] Two docks with a tray show the same items, and the host is registered once.
 
+## Status icons in the tray
+
+- [x] Network, volume, Bluetooth and battery show on Plasma with the right icons. 16/12/2026, throwaway dock, screenshot.
+- [x] A press on the network icon opens Plasma's window; a press on the volume swaps to that one; a second press closes it. 16/12/2026, pressed through the accessibility interface.
+- [x] The devices icon comes and goes with a USB stick, and the others follow a change of signal, charge and connection. 16/12/2026, stand-in services on a private bus, not real hardware.
+- [ ] The same with a real USB stick, and it can be ejected from the window.
+- [ ] The wheel over the volume changes it and a middle click mutes it, with a real mouse. 16/12/2026: the code was driven directly against a stand-in for `pactl` only.
+- [ ] A right click opens the right page of System Settings for each icon.
+- [ ] Unticking the box in Docklets takes the icons away at once, and ticking it brings them back.
+
 ## Notifications bell
 
 - [x] Plasma passes each notification to the dock as a watcher. 30th November 2026, bus monitor: a test notification reached the dock's watcher object from Plasma's notification server.

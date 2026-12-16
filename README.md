@@ -4,7 +4,7 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland, and since 3.5.0 for Cinnamon on X11, whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain panel.
 
-Status: version 3.6.2, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
+Status: version 3.6.3, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
 
 <p align="center"><img src="docs/media/zoom-swing.gif" width="499" alt="Wobbledock, its icons tilting and swinging as the pointer sweeps along them and settling once it leaves"></p>
 
@@ -33,7 +33,7 @@ dev/run.sh
 - Drag an icon to reorder.
 - A right click menu and a settings window.
 - A clock for any dock, at either end: a round face with hands, or the time in figures with the date, on a square tile or across two or three icons so it reads even when the icons are small. Click it for the date in full.
-- A show desktop button, the system tray and a notifications bell with do not disturb, each at either end of any dock. The bell needs Plasma.
+- A show desktop button, the system tray and a notifications bell with do not disturb, each at either end of any dock. On Plasma the tray has the network, USB devices, volume, Bluetooth and battery too. The bell needs Plasma.
 - A glow round the icon under the pointer, and a hop as the pointer arrives, if you want them.
 - Any edge of the screen of your choice, bottom, top, left or right, anywhere along it, touching the edge or standing up to 200 pixels off it. A dock on a side edge runs down the screen.
 - More than one dock, each with its own settings and its own pinned applications. Docks stacked on one edge come out and hide together.

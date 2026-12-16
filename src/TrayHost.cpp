@@ -4,6 +4,7 @@
 #include "TrayHost.h"
 
 #include "Platform.h"
+#include "StatusHub.h"
 
 #include <QCursor>
 #include <QGuiApplication>
@@ -455,6 +456,10 @@ TrayModel::~TrayModel()
         disconnect(TrayHub::instance(), nullptr, this, nullptr);
         TrayHub::instance()->removeUser();
     }
+    if (m_followingStatus) {
+        disconnect(StatusHub::instance(), nullptr, this, nullptr);
+        StatusHub::instance()->removeUser();
+    }
 }
 
 void TrayModel::setRunning(bool running)
@@ -465,7 +470,7 @@ void TrayModel::setRunning(bool running)
     m_running = running;
     TrayHub *hub = TrayHub::instance();
     if (m_running) {
-        connect(hub, &TrayHub::changed, this, &TrayModel::refresh);
+        connect(hub, &TrayHub::changed, this, [this]() { refresh(); });
         connect(hub, &TrayHub::menuWanted, this, [this](const QString &key, QObject *asker) {
             if (asker != this) {
                 return;
@@ -476,26 +481,70 @@ void TrayModel::setRunning(bool running)
             }
         });
         hub->addUser();
-        refresh();
     } else {
         disconnect(hub, nullptr, this, nullptr);
         hub->removeUser();
-        refresh();
     }
+    followStatus();
+    refresh();
     Q_EMIT runningChanged();
 }
 
-void TrayModel::refresh()
+void TrayModel::setStatus(bool status)
 {
-    const QList<TrayItem> next = m_running ? TrayHub::instance()->shown() : QList<TrayItem>();
+    if (status == m_status) {
+        return;
+    }
+    m_status = status;
+    followStatus();
+    refresh();
+    Q_EMIT statusChanged();
+}
+
+void TrayModel::followStatus()
+{
+    const bool follow = m_running && m_status;
+    if (follow == m_followingStatus) {
+        return;
+    }
+    m_followingStatus = follow;
+    StatusHub *hub = StatusHub::instance();
+    if (follow) {
+        connect(hub, &StatusHub::changed, this, [this]() { refresh(true); });
+        hub->addUser();
+    } else {
+        disconnect(hub, nullptr, this, nullptr);
+        hub->removeUser();
+    }
+}
+
+void TrayModel::refresh(bool ownOnly)
+{
+    QList<TrayItem> next = m_running ? TrayHub::instance()->shown() : QList<TrayItem>();
+    const int firstOwn = static_cast<int>(next.size());
+    if (m_followingStatus) {
+        const QList<StatusHub::Entry> entries = StatusHub::instance()->shown();
+        for (const StatusHub::Entry &entry : entries) {
+            TrayItem item;
+            item.key = Wobbledock::StatusRules::keyFor(entry.first);
+            item.own = entry.first;
+            item.title = entry.second.title;
+            item.tipText = entry.second.tip;
+            item.status = entry.second.attention ? QStringLiteral("NeedsAttention") : QStringLiteral("Active");
+            item.icon = QIcon::fromTheme(entry.second.icon);
+            item.known = true;
+            next.append(item);
+        }
+    }
     bool same = next.size() == m_rows.size();
     for (qsizetype i = 0; same && i < next.size(); ++i) {
         same = next.at(i).key == m_rows.at(i).key;
     }
     if (same) {
         m_rows = next;
-        if (!m_rows.isEmpty()) {
-            Q_EMIT dataChanged(index(0), index(static_cast<int>(m_rows.size()) - 1));
+        const int first = ownOnly ? firstOwn : 0;
+        if (first < count()) {
+            Q_EMIT dataChanged(index(first), index(count() - 1));
         }
         return;
     }
@@ -545,7 +594,11 @@ bool TrayModel::activate(int row)
     if (row < 0 || row >= count()) {
         return false;
     }
-    const TrayItem &item = m_rows.at(row);
+    const TrayItem item = m_rows.at(row);
+    if (item.own) {
+        StatusHub::instance()->open(*item.own);
+        return false;
+    }
     if (item.itemIsMenu && !item.menuPath.isEmpty()) {
         return true;
     }
@@ -555,23 +608,40 @@ bool TrayModel::activate(int row)
 
 void TrayModel::secondaryActivate(int row)
 {
-    if (row >= 0 && row < count()) {
-        TrayHub::instance()->call(m_rows.at(row).key, QStringLiteral("SecondaryActivate"), this);
+    if (row < 0 || row >= count()) {
+        return;
     }
+    if (const auto own = m_rows.at(row).own) {
+        StatusHub::instance()->secondary(*own);
+        return;
+    }
+    TrayHub::instance()->call(m_rows.at(row).key, QStringLiteral("SecondaryActivate"), this);
 }
 
 void TrayModel::contextMenu(int row)
 {
-    if (row >= 0 && row < count()) {
-        TrayHub::instance()->call(m_rows.at(row).key, QStringLiteral("ContextMenu"), this);
+    if (row < 0 || row >= count()) {
+        return;
     }
+    if (const auto own = m_rows.at(row).own) {
+        StatusHub::instance()->openSettings(*own);
+        return;
+    }
+    TrayHub::instance()->call(m_rows.at(row).key, QStringLiteral("ContextMenu"), this);
 }
 
 void TrayModel::scroll(int row, int delta, bool horizontal)
 {
-    if (row >= 0 && row < count()) {
-        TrayHub::instance()->scroll(m_rows.at(row).key, delta, horizontal);
+    if (row < 0 || row >= count()) {
+        return;
     }
+    if (const auto own = m_rows.at(row).own) {
+        if (!horizontal) {
+            StatusHub::instance()->scroll(*own, delta);
+        }
+        return;
+    }
+    TrayHub::instance()->scroll(m_rows.at(row).key, delta, horizontal);
 }
 
 QString TrayModel::menuService(int row) const

@@ -2,6 +2,10 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.6.3, 16/12/2026
+
+- The system tray now has the network, USB devices, volume, Bluetooth and battery on Plasma. Plasma keeps these inside its own panel, so the dock draws its own: a click opens Plasma's window for it, a right click its settings, and the wheel over the volume changes it. "Show status icons too", under "Show the system tray" in Docklets, switches them off.
+
 ## 3.6.2, 15/12/2026
 
 - The menu of applications no longer fills with placeholder icons for applications whose icons are installed. Icons were looked up on drawing threads, where Plasma's icon loader answers at random that there is no such icon; they are now looked up on the main thread. The dock's own icons and the notifications list had the same fault and are fixed with it.
