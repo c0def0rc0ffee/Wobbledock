@@ -2,6 +2,10 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## 3.6.4, 30/12/2026
+
+- "Move Plasma's panel out of the way" has a choice of edge: "Hide the panel on:", beneath it in Placement, sends the panel to the top, bottom, left or right edge of its screen. The top unless you choose another, as before. Changing it while the panel is moved takes the panel to the new edge at once.
+
 ## 3.6.3, 16/12/2026
 
 - The system tray now has the network, USB devices, volume, Bluetooth and battery on Plasma. Plasma keeps these inside its own panel, so the dock draws its own: a click opens Plasma's window for it, a right click its settings, and the wheel over the volume changes it. "Show status icons too", under "Show the system tray" in Docklets, switches them off.

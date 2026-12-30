@@ -1028,11 +1028,57 @@ ApplicationWindow {
                                 Label {
                                     id: hidePanelNote
                                     visible: Platform.kde
-                                    text: qsTr("The panel with the task manager moves to the top edge, hides itself and is made as thin as Plasma allows. Its edge, hiding and size are put back when you quit Wobbledock or untick this.")
+                                    text: qsTr("The panel with the task manager moves to the edge chosen below, hides itself and is made as thin as Plasma allows. Its edge, hiding and size are put back when you quit Wobbledock or untick this.")
                                     wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
                                     Layout.leftMargin: hidePanelBox.indicator ? hidePanelBox.indicator.width + hidePanelBox.spacing : 0
                                     // Already given as the box's description.
+                                    Accessible.ignored: true
+                                }
+                                // Which edge the moved panel hides on. Greyed out
+                                // until the box above is ticked, since it does
+                                // nothing before then.
+                                RowLayout {
+                                    visible: Platform.kde
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: hidePanelBox.indicator ? hidePanelBox.indicator.width + hidePanelBox.spacing : 0
+
+                                    Label {
+                                        text: qsTr("Hide the panel on:")
+                                        enabled: hidePanelBox.checked
+                                        // Room for large text in a narrow window.
+                                        wrapMode: Text.WordWrap
+                                        Layout.maximumWidth: placementPage.availableWidth / 2
+                                    }
+                                    ComboBox {
+                                        id: panelEdgeBox
+                                        /** <summary>The four edges, in the order shown, by the names the settings use.</summary> */
+                                        readonly property var choices: ["top", "bottom", "left", "right"]
+
+                                        enabled: hidePanelBox.checked
+                                        Layout.fillWidth: true
+                                        Accessible.name: qsTr("Hide the panel on")
+                                        // A greyed out box is passed over by Tab, so its reason travels with it.
+                                        // The hint beneath is given whole either way, since it is wanted before the box above is ticked.
+                                        Accessible.description: (enabled ? qsTr("The screen edge Plasma's panel moves to and hides on. A panel already moved goes to the new edge at once.") : qsTr("Tick the box above to choose the edge.")) + " " + panelEdgeNote.text
+                                        model: [qsTr("The top edge"), qsTr("The bottom edge"), qsTr("The left edge"), qsTr("The right edge")]
+                                        currentIndex: Math.max(0, choices.indexOf(win.store.plasmaPanelEdge))
+                                        /** <summary>Stores the edge; a panel already out of the way moves to it.</summary> */
+                                        onActivated: index => win.store.plasmaPanelEdge = choices[index]
+                                    }
+                                }
+                                // In plain view, not in a tooltip, so it is there for
+                                // someone using the keyboard as well. At full
+                                // strength while the box is greyed out: it is
+                                // wanted before ticking, which moves the panel at once.
+                                Label {
+                                    id: panelEdgeNote
+                                    visible: Platform.kde
+                                    text: qsTr("Choose an edge with no dock on it: the hidden panel pops up when the pointer touches its edge.")
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: hidePanelBox.indicator ? hidePanelBox.indicator.width + hidePanelBox.spacing : 0
+                                    // Already given as the edge box's description.
                                     Accessible.ignored: true
                                 }
                             }
@@ -2145,6 +2191,10 @@ ApplicationWindow {
                 /** <summary>Moving Plasma's panel was switched on or off.</summary> */
                 function onHidePlasmaPanelChanged() {
                     hidePanelBox.checked = win.store.hidePlasmaPanel;
+                }
+                /** <summary>The edge Plasma's panel hides on was changed: a box stops following its binding once a choice has been made in it.</summary> */
+                function onPlasmaPanelEdgeChanged() {
+                    panelEdgeBox.currentIndex = Math.max(0, panelEdgeBox.choices.indexOf(win.store.plasmaPanelEdge));
                 }
                 /** <summary>Looking for new versions was switched on or off.</summary> */
                 function onCheckForUpdatesChanged() {

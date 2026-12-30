@@ -5,6 +5,7 @@
 #include "DockStore.h"
 
 #include "DockList.h"
+#include "PanelRules.h"
 
 #include <QDir>
 #include <QFile>
@@ -24,6 +25,8 @@ const QString kStartKey = QStringLiteral("Dock/startWithSession");
 const QString kTrayKey = QStringLiteral("Program/trayIcon");
 /** <summary>Whether Plasma's main panel is moved out of the way while the program runs.</summary> */
 const QString kHidePanelKey = QStringLiteral("Program/hidePlasmaPanel");
+/** <summary>The edge Plasma's main panel is moved to while it is out of the way.</summary> */
+const QString kPanelEdgeKey = QStringLiteral("Program/plasmaPanelEdge");
 /** <summary>What Plasma's panels were before they were moved, to put them back.</summary> */
 const QString kPanelSavedKey = QStringLiteral("Program/plasmaPanelSaved");
 /** <summary>Whether the program looks for a new version once a day. Since 3.4.0.</summary> */
@@ -56,6 +59,7 @@ DockStore::DockStore(const QString &filePath, const QString &autostartPath, cons
         m_startWithSession = settings.value(kStartKey, true).toBool();
         m_trayIcon = DockSettings::readYesNo(settings.value(kTrayKey).toString(), true);
         m_hidePlasmaPanel = DockSettings::readYesNo(settings.value(kHidePanelKey).toString(), false);
+        m_plasmaPanelEdge = Wobbledock::PanelRules::cleanHideEdge(settings.value(kPanelEdgeKey).toString());
         m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
         m_checkForUpdates = DockSettings::readYesNo(settings.value(kCheckUpdatesKey).toString(), true);
         m_skippedUpdate = settings.value(kSkippedUpdateKey).toString().trimmed();
@@ -367,6 +371,7 @@ void DockStore::writeEverything()
     settings.setValue(kStartKey, m_startWithSession);
     settings.setValue(kTrayKey, m_trayIcon);
     settings.setValue(kHidePanelKey, m_hidePlasmaPanel);
+    settings.setValue(kPanelEdgeKey, m_plasmaPanelEdge);
     if (!m_plasmaPanelSaved.isEmpty()) {
         settings.setValue(kPanelSavedKey, m_plasmaPanelSaved);
     }
@@ -409,6 +414,17 @@ void DockStore::setHidePlasmaPanel(bool hide)
     m_hidePlasmaPanel = hide;
     writeProgramKey(kHidePanelKey, m_hidePlasmaPanel);
     Q_EMIT hidePlasmaPanelChanged();
+}
+
+void DockStore::setPlasmaPanelEdge(const QString &edge)
+{
+    const QString cleaned = Wobbledock::PanelRules::cleanHideEdge(edge);
+    if (cleaned == m_plasmaPanelEdge) {
+        return;
+    }
+    m_plasmaPanelEdge = cleaned;
+    writeProgramKey(kPanelEdgeKey, m_plasmaPanelEdge);
+    Q_EMIT plasmaPanelEdgeChanged();
 }
 
 void DockStore::setCheckForUpdates(bool check)
@@ -545,6 +561,7 @@ void DockStore::reload()
     bool start = m_startWithSession;
     bool tray = m_trayIcon;
     bool hidePanel = m_hidePlasmaPanel;
+    QString panelEdge = m_plasmaPanelEdge;
     bool checkUpdates = m_checkForUpdates;
     QString skipped = m_skippedUpdate;
     {
@@ -554,6 +571,7 @@ void DockStore::reload()
         start = settings.value(kStartKey, true).toBool();
         tray = DockSettings::readYesNo(settings.value(kTrayKey).toString(), true);
         hidePanel = DockSettings::readYesNo(settings.value(kHidePanelKey).toString(), false);
+        panelEdge = Wobbledock::PanelRules::cleanHideEdge(settings.value(kPanelEdgeKey).toString());
         // What the panels were is the program's own record, not a setting:
         // it is read back only to follow a hand edit that clears it.
         m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
@@ -607,6 +625,10 @@ void DockStore::reload()
     if (hidePanel != m_hidePlasmaPanel) {
         m_hidePlasmaPanel = hidePanel;
         Q_EMIT hidePlasmaPanelChanged();
+    }
+    if (panelEdge != m_plasmaPanelEdge) {
+        m_plasmaPanelEdge = panelEdge;
+        Q_EMIT plasmaPanelEdgeChanged();
     }
     if (checkUpdates != m_checkForUpdates) {
         m_checkForUpdates = checkUpdates;

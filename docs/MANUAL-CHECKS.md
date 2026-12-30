@@ -286,6 +286,9 @@ With a keyboard only, after opening the menu with the pointer.
 ## Plasma's panel
 
 - [ ] Ticking the box moves the panel with the task manager to the top edge, autohiding, 20 pixels thick.
+- [ ] "Hide the panel on:" is greyed out until the box is ticked. With it ticked, each of the four edges moves the panel there at once, autohiding and 20 pixels thick, on the left and right edges too.
+- [ ] After changing the edge, quitting or unticking the box still puts the panel back as it was before it was first moved.
+- [ ] `plasmaPanelEdge` changed in the settings file while running moves the panel and the box follows.
 - [ ] Unticking puts back its edge, hiding and thickness as they were.
 - [ ] Quit Wobbledock from the tray or the dock's menu puts it back.
 - [ ] Logging out and in with the box ticked: the panel stays out of the way, and quitting afterwards still puts it back as it was before.

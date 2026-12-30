@@ -54,6 +54,8 @@ class DockStore : public QObject
     Q_PROPERTY(bool trayIcon READ trayIcon WRITE setTrayIcon NOTIFY trayIconChanged)
     /** <summary>Whether Plasma's main panel is moved out of the docks' way while the program runs. Off unless switched on. The program's, not any one dock's.</summary> */
     Q_PROPERTY(bool hidePlasmaPanel READ hidePlasmaPanel WRITE setHidePlasmaPanel NOTIFY hidePlasmaPanelChanged)
+    /** <summary>The edge Plasma's main panel is moved to while it is out of the way: "top", "bottom", "left" or "right". "top" unless set. The program's, not any one dock's.</summary> */
+    Q_PROPERTY(QString plasmaPanelEdge READ plasmaPanelEdge WRITE setPlasmaPanelEdge NOTIFY plasmaPanelEdgeChanged)
     /** <summary>Whether the program looks for a new version once a day. On unless switched off. The program's, not any one dock's.</summary> */
     Q_PROPERTY(bool checkForUpdates READ checkForUpdates WRITE setCheckForUpdates NOTIFY checkForUpdatesChanged)
     /** <summary>The version the user said "Not this version" to, or empty. The program's, not any one dock's.</summary> */
@@ -114,6 +116,14 @@ public:
      * <param name="hide">True to move it out of the way.</param>
      */
     void setHidePlasmaPanel(bool hide);
+
+    /** <summary>The plasmaPanelEdge property's value.</summary> */
+    QString plasmaPanelEdge() const { return m_plasmaPanelEdge; }
+    /**
+     * <summary>Chooses the edge Plasma's panel hides on while it is out of the way, and saves. PlasmaPanel carries it out, moving a panel already out of the way to the new edge.</summary>
+     * <param name="edge">"top", "bottom", "left" or "right"; anything else is taken as "top", by PanelRules::cleanHideEdge.</param>
+     */
+    void setPlasmaPanelEdge(const QString &edge);
 
     /** <summary>The checkForUpdates property's value.</summary> */
     bool checkForUpdates() const { return m_checkForUpdates; }
@@ -288,6 +298,8 @@ Q_SIGNALS:
     void trayIconChanged();
     /** <summary>Moving Plasma's panel out of the way was switched on or off, by a setter or by a reload.</summary> */
     void hidePlasmaPanelChanged();
+    /** <summary>The edge Plasma's panel hides on changed, by a setter or by a reload.</summary> */
+    void plasmaPanelEdgeChanged();
     /** <summary>Looking for new versions was switched on or off, by a setter or by a reload.</summary> */
     void checkForUpdatesChanged();
     /** <summary>The version passed over changed, by a setter or by a reload.</summary> */
@@ -365,6 +377,8 @@ private:
     bool m_trayIcon = true;
     /** <summary>Whether Plasma's main panel is moved out of the way.</summary> */
     bool m_hidePlasmaPanel = false;
+    /** <summary>The edge Plasma's main panel is moved to: always one of top, bottom, left and right.</summary> */
+    QString m_plasmaPanelEdge = QStringLiteral("top");
     /** <summary>Whether the program looks for new versions.</summary> */
     bool m_checkForUpdates = true;
     /** <summary>The version passed over, or empty.</summary> */

@@ -1,5 +1,5 @@
 /**
- * <summary>Tests for PanelRules, which panel is moved out of the way, where to, what is remembered and the scripts, and for the store's three program keys that go with it and with the tray icon.</summary>
+ * <summary>Tests for PanelRules, which panel is moved out of the way, where to, what is remembered and the scripts, and for the store's program keys that go with it and with the tray icon.</summary>
  * <remarks>
  * The listing line "3|bottom|autohide|0|1|20" is the form Plasma 6.6 printed
  * for the owner's own panel on 1st December 2026, read without changing it.
@@ -82,6 +82,67 @@ private Q_SLOTS:
         QCOMPARE(moves.at(0).location, QStringLiteral("bottom"));
         QCOMPARE(moves.at(0).hiding, QStringLiteral("autohide"));
         QCOMPARE(moves.at(1).location, QStringLiteral("top"));
+    }
+
+    /** <summary>The edge to hide on can be chosen; a word that is not an edge to hide on is taken as the top.</summary> */
+    void outOfTheWayGoesToTheChosenEdge()
+    {
+        const QList<Panel> all = parseList(QStringLiteral("3|bottom|none|0|1|44\n"));
+        for (const char *edge : {"top", "bottom", "left", "right"}) {
+            const QList<Move> moves = outOfTheWay(all, all, QString::fromLatin1(edge));
+            QCOMPARE(moves.size(), 1);
+            QCOMPARE(moves.at(0).location, QString::fromLatin1(edge));
+            QCOMPARE(moves.at(0).hiding, QStringLiteral("autohide"));
+            QCOMPARE(moves.at(0).height, 20);
+        }
+        QCOMPARE(outOfTheWay(all, all, QStringLiteral("floating")).at(0).location, QStringLiteral("top"));
+        QCOMPARE(outOfTheWay(all, all, QStringLiteral("nowhere")).at(0).location, QStringLiteral("top"));
+        QCOMPARE(outOfTheWay(all, all, QString()).at(0).location, QStringLiteral("top"));
+    }
+
+    /** <summary>With another panel already on the chosen edge of that screen, the main panel stays where it is; a panel on the top edge is then no bar.</summary> */
+    void chosenEdgeTakenKeepsItsEdge()
+    {
+        const QList<Panel> all = parseList(QStringLiteral("3|bottom|none|0|1|44\n8|left|none|0|0|30\n9|top|none|0|0|30\n4|bottom|none|1|1|44\n"));
+        const QList<Move> moves = outOfTheWay(mainPanels(all), all, QStringLiteral("left"));
+        QCOMPARE(moves.size(), 2);
+        QCOMPARE(moves.at(0).location, QStringLiteral("bottom"));
+        QCOMPARE(moves.at(0).hiding, QStringLiteral("autohide"));
+        QCOMPARE(moves.at(1).location, QStringLiteral("left"));
+    }
+
+    /** <summary>Words from the settings file are tidied into an edge to hide on, the top for anything else.</summary> */
+    void hideEdgeIsCleaned()
+    {
+        QCOMPARE(cleanHideEdge(QStringLiteral(" Left ")), QStringLiteral("left"));
+        QCOMPARE(cleanHideEdge(QStringLiteral("RIGHT")), QStringLiteral("right"));
+        QCOMPARE(cleanHideEdge(QStringLiteral("bottom")), QStringLiteral("bottom"));
+        QCOMPARE(cleanHideEdge(QStringLiteral("floating")), QStringLiteral("top"));
+        QCOMPARE(cleanHideEdge(QString()), QStringLiteral("top"));
+        QVERIFY(validHideEdge(QStringLiteral("top")));
+        QVERIFY(!validHideEdge(QStringLiteral("floating")));
+        QVERIFY(!validHideEdge(QStringLiteral("Top")));
+    }
+
+    /** <summary>The chosen edge is top unless set, is saved, says when it changes, and follows the file.</summary> */
+    void storeKeepsTheChosenEdge()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("wobbledockrc"));
+        {
+            DockStore store(path, dir.filePath(QStringLiteral("autostart.desktop")), QStringLiteral("/usr/bin/wobbledock"));
+            QCOMPARE(store.plasmaPanelEdge(), QStringLiteral("top"));
+            QSignalSpy spy(&store, &DockStore::plasmaPanelEdgeChanged);
+            store.setPlasmaPanelEdge(QStringLiteral("left"));
+            store.setPlasmaPanelEdge(QStringLiteral("left"));
+            QCOMPARE(spy.count(), 1);
+            store.setPlasmaPanelEdge(QStringLiteral("floating"));
+            QCOMPARE(store.plasmaPanelEdge(), QStringLiteral("top"));
+            store.setPlasmaPanelEdge(QStringLiteral("right"));
+        }
+        DockStore again(path, dir.filePath(QStringLiteral("autostart.desktop")), QStringLiteral("/usr/bin/wobbledock"));
+        QCOMPARE(again.plasmaPanelEdge(), QStringLiteral("right"));
     }
 
     /** <summary>Two main panels on one screen are not both put on its top edge.</summary> */

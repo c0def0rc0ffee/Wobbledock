@@ -13,6 +13,8 @@ namespace {
 /** <summary>The edges a panel can be on, as Plasma's scripting names them.</summary> */
 const QStringList kLocations{QStringLiteral("top"), QStringLiteral("bottom"), QStringLiteral("left"), QStringLiteral("right"),
                              QStringLiteral("floating")};
+/** <summary>The edges a panel can be moved to, to be out of the way. The first is the one used when none is chosen.</summary> */
+const QStringList kHideEdges{QStringLiteral("top"), QStringLiteral("bottom"), QStringLiteral("left"), QStringLiteral("right")};
 /** <summary>The ways a panel can sit with windows, as Plasma's scripting names them.</summary> */
 const QStringList kHidings{QStringLiteral("none"), QStringLiteral("autohide"), QStringLiteral("dodgewindows"),
                            QStringLiteral("windowsgobelow"), QStringLiteral("windowsbelow"), QStringLiteral("windowscover")};
@@ -32,6 +34,17 @@ bool validMove(const Move &move)
 bool validLocation(const QString &location)
 {
     return kLocations.contains(location);
+}
+
+bool validHideEdge(const QString &edge)
+{
+    return kHideEdges.contains(edge);
+}
+
+QString cleanHideEdge(const QString &word)
+{
+    const QString edge = word.trimmed().toLower();
+    return validHideEdge(edge) ? edge : kHideEdges.first();
 }
 
 bool validHiding(const QString &hiding)
@@ -97,18 +110,19 @@ QList<Panel> mainPanels(const QList<Panel> &all)
     return chosen;
 }
 
-QList<Move> outOfTheWay(const QList<Panel> &chosen, const QList<Panel> &all)
+QList<Move> outOfTheWay(const QList<Panel> &chosen, const QList<Panel> &all, const QString &edge)
 {
     QList<Move> moves;
-    QList<int> topTaken;
-    // The screens whose top edge holds a panel that is not being moved.
+    const QString target = cleanHideEdge(edge);
+    QList<int> taken;
+    // The screens whose target edge holds a panel that is not being moved.
     for (const Panel &panel : all) {
         bool moving = false;
         for (const Panel &c : chosen) {
             moving = moving || c.id == panel.id;
         }
-        if (!moving && panel.location == QLatin1String("top")) {
-            topTaken.append(panel.screen);
+        if (!moving && panel.location == target) {
+            taken.append(panel.screen);
         }
     }
     for (const Panel &panel : chosen) {
@@ -116,12 +130,12 @@ QList<Move> outOfTheWay(const QList<Panel> &chosen, const QList<Panel> &all)
         move.id = panel.id;
         move.hiding = QStringLiteral("autohide");
         move.height = panel.height > kThinnest ? kThinnest : -1;
-        if (topTaken.contains(panel.screen) && validLocation(panel.location)) {
+        if (taken.contains(panel.screen) && validLocation(panel.location)) {
             move.location = panel.location;
         } else {
-            move.location = QStringLiteral("top");
+            move.location = target;
             // A second chosen panel on the same screen does not join it there.
-            topTaken.append(panel.screen);
+            taken.append(panel.screen);
         }
         moves.append(move);
     }

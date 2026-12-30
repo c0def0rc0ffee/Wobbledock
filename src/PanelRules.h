@@ -8,10 +8,11 @@
  * <remarks>
  * Plasma has no setting that hides a panel outright: a panel can be always
  * shown, hide itself, dodge windows or let windows go below. So "out of the
- * way" means the main panel, the one holding a task manager, moved to the
- * top edge of its screen, set to hide itself and made as thin as Plasma
- * allows, 20 pixels, where it cannot pop up over a dock on the bottom edge
- * and takes as little room as it can when it does show. What it was before is remembered in the
+ * way" means the main panel, the one holding a task manager, moved to an
+ * edge of its screen chosen in the settings, the top unless another is
+ * chosen, set to hide itself and made as thin as Plasma allows, 20 pixels,
+ * where it cannot pop up over a dock on another edge and takes as little
+ * room as it can when it does show. What it was before is remembered in the
  * settings file, so it can be put back when the program quits, when the
  * option is switched off, or at the next start after the program was
  * stopped without quitting. Everything read back from that file is checked
@@ -73,6 +74,20 @@ bool validHeight(int height);
 bool validLocation(const QString &location);
 
 /**
+ * <summary>Whether a word is one of the edges a panel can be moved to, to be out of the way.</summary>
+ * <param name="edge">The word.</param>
+ * <returns>True for top, bottom, left and right, exactly as written. Not for floating, which is not an edge to hide on.</returns>
+ */
+bool validHideEdge(const QString &edge);
+
+/**
+ * <summary>Makes a word from the settings file into an edge to hide on.</summary>
+ * <param name="word">The word, possibly typed by hand.</param>
+ * <returns>The word trimmed and in small letters when that is top, bottom, left or right; "top" for anything else, empty included.</returns>
+ */
+QString cleanHideEdge(const QString &word);
+
+/**
  * <summary>Whether a word is one of the ways a panel can sit with windows.</summary>
  * <param name="hiding">The word.</param>
  * <returns>True for none, autohide, dodgewindows, windowsgobelow, windowsbelow and windowscover, exactly as written.</returns>
@@ -103,15 +118,16 @@ QList<Panel> mainPanels(const QList<Panel> &all);
  * <summary>Where each chosen panel goes to be out of the way.</summary>
  * <param name="chosen">The panels to move.</param>
  * <param name="all">Every panel, to see which edges are already taken.</param>
+ * <param name="edge">The edge to hide on: top, bottom, left or right. Any other word is taken as top.</param>
  * <returns>
- * One move for each chosen panel: the top edge, hiding itself, kThinnest
- * pixels thick. A panel whose screen already has another panel on its top
- * edge stays on its own edge, so that two panels are never put on one edge.
- * A panel already thinner than kThinnest, or of unknown thickness, keeps
- * its thickness.
+ * One move for each chosen panel: that edge, hiding itself, kThinnest
+ * pixels thick. A panel whose screen already has another panel on that
+ * edge stays on the edge it is on now, so that two panels are never put on
+ * one edge. A panel already thinner than kThinnest, or of unknown
+ * thickness, keeps its thickness.
  * </returns>
  */
-QList<Move> outOfTheWay(const QList<Panel> &chosen, const QList<Panel> &all);
+QList<Move> outOfTheWay(const QList<Panel> &chosen, const QList<Panel> &all, const QString &edge = QStringLiteral("top"));
 
 /**
  * <summary>What to remember so the panels can be put back.</summary>

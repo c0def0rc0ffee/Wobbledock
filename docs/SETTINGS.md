@@ -70,7 +70,7 @@ inUse=Dock, Dock2
 - **Stacked docks move as one.** Docks on the same edge of the same screen that overlap along it, such as one set further from the edge than the other with "From the edge", count as one stack. Resting the pointer on the edge brings out every hidden dock of the stack; while the pointer is over any of them, or one of them has a menu open, all of them stay out; and they hide together. Each still uses its own two waits. A dock that does not hide (in any mode but "Hide when not in use") still counts: using it brings out the hiding docks stacked with it. Where two stacked docks are both showing, the one nearer the edge takes the pointer over its own area, and the farther one only beyond it, so neither can take the other's clicks. Docks side by side on one edge, not overlapping, stay apart as before.
 - At 0 and 100 a dock stops short of the corner by the room its icons need to grow, so a zoomed icon is never cut off by the edge of the screen. If a dock is too wide to move at all, it stays in the middle whatever `position` says.
 - `startWithSession` belongs to the program, not to a dock. It is kept in `[Dock]`, where it always was.
-- The program's other settings, since 3.3.0, are in a part of their own, `[Program]`: `trayIcon` (`true` or `false`, `true` unless set) for its icon in the system tray, and `hidePlasmaPanel` (`true` or `false`, `false` unless set) for moving Plasma's panel out of the way. Since 3.4.0 it also holds `checkForUpdates` (`true` or `false`, `true` unless set) and `skippedUpdate`, the version you said "Not this version" to; see "Updates" below. `plasmaPanelSaved` is the program's own record of what that panel was, to put it back; leave it alone.
+- The program's other settings, since 3.3.0, are in a part of their own, `[Program]`: `trayIcon` (`true` or `false`, `true` unless set) for its icon in the system tray, and `hidePlasmaPanel` (`true` or `false`, `false` unless set) for moving Plasma's panel out of the way, with `plasmaPanelEdge` (`top`, `bottom`, `left` or `right`, `top` unless set or for any other word) for the edge it hides on. Since 3.4.0 it also holds `checkForUpdates` (`true` or `false`, `true` unless set) and `skippedUpdate`, the version you said "Not this version" to; see "Updates" below. `plasmaPanelSaved` is the program's own record of what that panel was, to put it back; leave it alone.
 - The first time a file from before several docks is opened, it is copied beside itself as `wobbledockrc.before-3.0.0`. That copy is made once and never written again.
 
 ## How values are read
@@ -226,17 +226,18 @@ With "Show an icon in the system tray" ticked, under "The whole program, every d
 
 ## Plasma's panel
 
-Plasma's own panel and a dock on the same edge get in each other's way: an autohiding panel pops up over the dock whenever the pointer touches that edge. Tick "Move Plasma's panel out of the way while Wobbledock runs" and the panel with the task manager in it moves to the top edge of its screen, hides itself and is made 20 pixels thick, the thinnest Plasma allows. Plasma has no setting that hides a panel completely, so this is as far out of the way as it goes.
+Plasma's own panel and a dock on the same edge get in each other's way: an autohiding panel pops up over the dock whenever the pointer touches that edge. Tick "Move Plasma's panel out of the way while Wobbledock runs" and the panel with the task manager in it moves to an edge of its screen, hides itself and is made 20 pixels thick, the thinnest Plasma allows. "Hide the panel on:", beneath the box, chooses the edge: top, bottom, left or right, the top unless you choose another. It is greyed out until the box is ticked. Plasma has no setting that hides a panel completely, so this is as far out of the way as it goes.
 
 - Before anything is changed, the panel's edge, hiding and thickness are written to the settings file. Quitting Wobbledock, or unticking the box, puts all three back.
 - Wobbledock stopped without quitting, as at logging out, leaves the panel where it is, so it is already out of the way at the next login. If the box has been unticked by then, the next start puts it back.
-- Only a panel holding a task manager is moved; any other panel is left alone. If the top edge of that screen already has a panel, the main panel stays on its own edge and only hides itself and gets thinner.
+- Only a panel holding a task manager is moved; any other panel is left alone. If the chosen edge of that screen already has a panel, the main panel stays on the edge it is on and only hides itself and gets thinner.
+- Choosing another edge while the panel is moved takes it to the new edge at once. What is put back afterwards is still the panel as it was before it was first moved.
 - A panel already 20 pixels thick or thinner keeps its thickness.
 - Changes you make to the panel yourself while it is moved are undone when it is put back.
 - Do not clear `plasmaPanelSaved` by hand while the panel is moved: Wobbledock would then take the moved panel as the original.
 - If the settings file cannot be written, the panel is not moved at all, since there would be nowhere to remember it.
 - Before removing Wobbledock, untick the box or quit it, so the panel is put back. If it is too late for that, set the panel's edge, hiding and size again in Plasma's own panel settings.
-- A dock of your own on the top edge shares it with the moved panel, which pops up there when the pointer touches that edge.
+- A dock of your own on the chosen edge shares it with the moved panel, which pops up there when the pointer touches that edge. Choose an edge with no dock on it.
 
 ## Updates
 

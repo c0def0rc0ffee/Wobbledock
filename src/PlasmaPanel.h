@@ -10,6 +10,9 @@
  * Quitting the program, or switching the option off, puts it back at once.
  * Only a panel whose state was written down is ever moved, and nothing is
  * moved while the settings file may not be written.
+ * The edge the panel hides on is the store's too; changing it while the
+ * panel is out of the way moves the panel to the new edge, and the record
+ * of what it was before is kept as it is.
  * Plasma may start after the program, or be restarted; the bus is watched
  * for it, and the option is carried out again when it appears.
  * </remarks>
@@ -24,7 +27,7 @@
 class DockStore;
 class QDBusServiceWatcher;
 
-/** <summary>Carries out the store's "move Plasma's panel out of the way" option.</summary> */
+/** <summary>Carries out the store's "move Plasma's panel out of the way" option, on the edge the store names.</summary> */
 class PlasmaPanel : public QObject
 {
     Q_OBJECT

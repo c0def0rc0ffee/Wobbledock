@@ -49,6 +49,8 @@ void PlasmaPanel::start()
     m_watcher = new QDBusServiceWatcher(kService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration, this);
     connect(m_watcher, &QDBusServiceWatcher::serviceRegistered, this, &PlasmaPanel::sync);
     connect(m_store, &DockStore::hidePlasmaPanelChanged, this, &PlasmaPanel::sync);
+    // A new edge moves a panel already out of the way across to it.
+    connect(m_store, &DockStore::plasmaPanelEdgeChanged, this, &PlasmaPanel::sync);
     sync();
 }
 
@@ -150,7 +152,7 @@ void PlasmaPanel::sync()
             return;
         }
         QList<PanelRules::Move> moves;
-        const QList<PanelRules::Move> wanted = PanelRules::outOfTheWay(chosen, all);
+        const QList<PanelRules::Move> wanted = PanelRules::outOfTheWay(chosen, all, m_store->plasmaPanelEdge());
         for (const PanelRules::Move &move : wanted) {
             // A panel already where it should be is not touched again.
             bool already = false;
