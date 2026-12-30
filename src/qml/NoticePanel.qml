@@ -54,7 +54,8 @@ InScenePopup {
         Switch {
             text: qsTr("Do not disturb")
             checked: panel.notices.quietByDock
-            Accessible.description: qsTr("Holds new notifications back until switched off, or until the dock stops.")
+            Accessible.description: Platform.cinnamon ? qsTr("Holds new notifications back until switched off, here or in Cinnamon. It stays as you leave it when the dock stops.")
+                                                       : qsTr("Holds new notifications back until switched off, or until the dock stops.")
             /** <summary>Switches the dock's do not disturb.</summary> */
             onToggled: panel.notices.quietByDock = checked
         }
@@ -117,6 +118,8 @@ InScenePopup {
 
                         Label {
                             text: app !== "" ? qsTr("%1 · %2").arg(app).arg(time) : time
+                            // The name is whatever the sending program wrote.
+                            textFormat: Text.PlainText
                             opacity: 0.7
                             font.pointSize: Application.font.pointSize * 0.85
                             elide: Text.ElideRight

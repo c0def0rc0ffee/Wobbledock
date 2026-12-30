@@ -24,17 +24,33 @@
  * inhibition while it is switched on, and the server lets it go if the dock
  * stops. The bell shows the server's own Inhibited property, so do not
  * disturb switched on some other way also shows.
+ *
+ * Cinnamon's server has neither. There the hub runs `busctl --user monitor`
+ * while a dock has a bell and NoticeFeed reads what it prints. The monitor is
+ * told to pass on Notify calls, the server's replies and its closing signals
+ * and nothing else. What it says is kept in memory only, as on Plasma. Do
+ * not disturb is Cinnamon's own "display-notifications" setting, the one its
+ * panel's switch uses: the dock shows it and changes it but never holds it,
+ * so it stays as it was left when the dock stops. Cinnamon gives no way to
+ * take a notification's action from outside, so choosing one starts, or
+ * brings forward, the program that sent it, where its launcher entry is
+ * known.
  * </remarks>
  */
 #pragma once
+
+#include "NoticeFeed.h"
 
 #include <QAbstractListModel>
 #include <QDBusContext>
 #include <QDateTime>
 #include <QList>
 #include <QObject>
+#include <QPointer>
+#include <QProcess>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -58,6 +74,8 @@ struct Notice {
     QDateTime when;
     /** <summary>Whether the server still has it open, so that its default action can still be taken.</summary> */
     bool live = true;
+    /** <summary>The full path of the sending program's launcher entry, on a desktop where choosing the notification starts that. Empty otherwise.</summary> */
+    QString launcher;
 };
 
 /** <summary>The program's one notification watcher. Not seen by QML; NoticeModel reads from it.</summary> */
@@ -84,8 +102,8 @@ public:
     int unread() const { return m_unread; }
     /** <summary>Whether the server says notifications are held back now, for any reason.</summary> <returns>The server's Inhibited property as last read.</returns> */
     bool quiet() const { return m_quiet; }
-    /** <summary>Whether the dock itself holds do not disturb on.</summary> <returns>True while the dock holds an inhibition.</returns> */
-    bool quietByDock() const { return m_cookie != 0; }
+    /** <summary>Whether the dock itself holds do not disturb on.</summary> <returns>True while the dock holds an inhibition. On Cinnamon, where there is one switch for all, the same as quiet().</returns> */
+    bool quietByDock() const { return m_cinnamon ? m_quiet : m_cookie != 0; }
 
     /** <summary>Marks everything as looked at.</summary> */
     void markRead();
@@ -93,7 +111,9 @@ public:
     void clear();
     /** <summary>Switches the dock's do not disturb on or off.</summary> <param name="on">True to hold notifications back.</param> */
     void setQuiet(bool on);
-    /** <summary>Takes a notification's default action, if it still has one.</summary> <param name="row">Its place in the list.</param> <returns>True when the action was asked for.</returns> */
+    /** <summary>Whether choosing a notification does something.</summary> <param name="n">The notification.</param> <returns>True while its default action can be taken, or when its program can be started.</returns> */
+    static bool openable(const Notice &n);
+    /** <summary>Takes a notification's default action, if it still has one, or on Cinnamon starts its program.</summary> <param name="row">Its place in the list.</param> <returns>True when the action was asked for.</returns> */
     bool open(int row);
 
 public Q_SLOTS:
@@ -134,6 +154,20 @@ Q_SIGNALS:
 private:
     /** <summary>Makes the hub; only instance() does.</summary> */
     NoticeHub();
+    /** <summary>Adds a notification at the top, in place of one it updates, and counts it if it is new.</summary> <param name="n">The notification, its body still as sent.</param> <param name="replacesId">The number of one it replaces, or 0.</param> */
+    void take(Notice n, uint replacesId);
+    /** <summary>Marks a notification as closed by the server.</summary> <param name="id">Its number.</param> */
+    void closed(uint id);
+    /** <summary>Starts the two helpers Cinnamon needs: the bus monitor and the watch on its do not disturb setting. One already running is left alone.</summary> */
+    void startCinnamon();
+    /** <summary>Stops them and forgets what they had half said.</summary> */
+    void stopCinnamon();
+    /** <summary>Reads what the bus monitor has printed.</summary> */
+    void readMonitor();
+    /** <summary>Reads what the setting's watcher has printed.</summary> */
+    void readSetting();
+    /** <summary>Starts one helper, which ends with the dock and is started again, later each time, should it stop.</summary> <param name="program">The program's name.</param> <param name="arguments">Its arguments.</param> <param name="read">Called when it has printed something.</param> <returns>The helper, or null when it is not installed.</returns> */
+    QProcess *startHelper(const QString &program, const QStringList &arguments, void (NoticeHub::*read)());
     /** <summary>Asks the server to pass notifications on.</summary> */
     void registerWatcher();
     /** <summary>Asks the server whether notifications are held back.</summary> */
@@ -157,6 +191,23 @@ private:
     bool m_wantQuiet = false;
     /** <summary>Registers again when the server starts again.</summary> */
     QDBusServiceWatcher *m_serverWatch = nullptr;
+
+    /** <summary>Whether this is Cinnamon, settled when the hub is made.</summary> */
+    bool m_cinnamon = false;
+    /** <summary>The bus monitor, on Cinnamon.</summary> */
+    QPointer<QProcess> m_monitor;
+    /** <summary>The watch on Cinnamon's do not disturb setting.</summary> */
+    QPointer<QProcess> m_setting;
+    /** <summary>What the monitor has printed of a line not yet ended.</summary> */
+    QByteArray m_partLine;
+    /** <summary>Whether the line being printed is too long, so the rest of it is thrown away.</summary> */
+    bool m_skipLine = false;
+    /** <summary>Reads the monitor's lines.</summary> */
+    Wobbledock::NoticeFeed m_feed;
+    /** <summary>Starts the helpers again after one stopped.</summary> */
+    QTimer m_again;
+    /** <summary>How long to wait before that, in milliseconds.</summary> */
+    int m_againWait = 5000;
 };
 
 /** <summary>One dock's bell, exposed to QML as NoticeModel.</summary> */

@@ -213,8 +213,8 @@ Item {
     TrayModel {
         id: tray
         running: dock.settings.showTray
-        // Plasma only: a click opens one of Plasma's own widgets.
-        status: dock.settings.trayStatus && Platform.kde
+        // Only where a click has something of the desktop's own to open.
+        status: dock.settings.trayStatus && (Platform.kde || Platform.cinnamon)
         /** <summary>An item that would not activate itself has a menu to show instead.</summary> */
         onMenuWanted: row => dock.openTrayMenu(row)
     }
@@ -1242,7 +1242,8 @@ Item {
     DockIcon {
         id: startButton
         visible: slotMap.startSlot === 0
-        // The desktop's own mark for its application menu, from the icon theme.
+        // Plasma's mark for its application menu. IconItem finds what another
+        // desktop's theme has in its place.
         source: "start-here-kde"
         customImage: dock.iconPictureFor(dock.settings.startButtonKey)
         backgroundImage: dock.backgroundPictureFor(dock.settings.startButtonKey)

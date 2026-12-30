@@ -47,7 +47,7 @@ later. Order is not priority.
 - (Done: a show desktop button, the system tray and a notifications bell, 3.3.0.)
 - Calendar, weather, battery, bin, system monitor.
 - (Done: battery, network, volume, USB devices and Bluetooth, as icons in the tray, on Plasma.)
-- The status icons: Cinnamon, where a click needs something other than Plasma's widgets to open.
+- (Done: the status icons, the notifications bell and moving the panel, on Cinnamon.)
 - The status icons: a phone connected for its files, which is not a drive to UDisks.
 - The system tray: the XDG activation token some programs need before they will bring their window forward on Wayland.
 - The system tray: the older org.freedesktop.StatusNotifierWatcher name, for desktops other than Plasma.

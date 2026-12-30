@@ -24,6 +24,11 @@ bool isKde(const QStringList &names)
     return names.contains(QStringLiteral("KDE"));
 }
 
+bool isCinnamon(const QStringList &names)
+{
+    return names.contains(QStringLiteral("X-Cinnamon"));
+}
+
 bool shownOn(const QStringList &onlyShowIn, bool hasOnlyShowIn, const QStringList &notShowIn, const QStringList &names)
 {
     const auto any = [&names](const QStringList &list) {

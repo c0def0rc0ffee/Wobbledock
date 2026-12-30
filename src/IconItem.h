@@ -90,6 +90,13 @@ Q_SIGNALS:
     void maxSizeChanged();
 
 private:
+    /**
+     * <summary>Finds a theme icon, trying other themes' names for it when this theme has no icon of that very name.</summary>
+     * <param name="name">The name asked for.</param>
+     * <returns>The icon, possibly null.</returns>
+     * <remarks>The other names are IconNames'. They are never tried on Plasma, whose own theme the names come from.</remarks>
+     */
+    static QIcon themedIcon(const QString &name);
     /** <summary>Turns the source into an icon, falling back to the placeholder. May still be null if there is no icon theme at all.</summary> */
     QIcon resolvedIcon() const;
     /** <summary>Sets the texture to the largest size in physical pixels.</summary> */

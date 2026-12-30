@@ -2,7 +2,7 @@
 
 Choose Settings from the dock's right click menu. Every change takes effect and is saved as you make it. Open settings file, at the foot of the window, opens the file itself.
 
-The window has five sections, chosen from the list down its left side: Placement (screen, edge, place along it, distance from it, how the dock sits with windows and the waits for hiding, and, for every dock, starting at login, the tray icon and, on Plasma, Plasma's panel), Appearance (start button, icon size, background), Effects (zoom, swing, glow and hop), Docklets (clock, show desktop, system tray, notifications bell, and which running applications show) and About. Add a dock is at the foot of the list. Once there is more than one dock, the dock chooser and Remove this dock appear at the top; with one dock they are hidden, since there is nothing to choose or remove. Choosing another dock in the box shows its settings at once in the same window, on the same section: there is one settings window for every dock. So you can see which dock the settings are for, that dock flashes a blue outline three times when the window opens on it and whenever you switch to it. With the desktop's animations switched off it shows the outline steadily for a moment instead of flashing. Defaults, Open settings file and Close stay at the foot. With the list chosen, the up and down arrows move between sections; Control and Page Down or Page Up, or Control and Tab, do so from anywhere in the window.
+The window has five sections, chosen from the list down its left side: Placement (screen, edge, place along it, distance from it, how the dock sits with windows and the waits for hiding, and, for every dock, starting at login, the tray icon and, on Plasma and Cinnamon, the desktop's own panel), Appearance (start button, icon size, background), Effects (zoom, swing, glow and hop), Docklets (clock, show desktop, system tray, notifications bell, and which running applications show) and About. Add a dock is at the foot of the list. Once there is more than one dock, the dock chooser and Remove this dock appear at the top; with one dock they are hidden, since there is nothing to choose or remove. Choosing another dock in the box shows its settings at once in the same window, on the same section: there is one settings window for every dock. So you can see which dock the settings are for, that dock flashes a blue outline three times when the window opens on it and whenever you switch to it. With the desktop's animations switched off it shows the outline steadily for a moment instead of flashing. Defaults, Open settings file and Close stay at the foot. With the list chosen, the up and down arrows move between sections; Control and Page Down or Page Up, or Control and Tab, do so from anywhere in the window.
 
 The settings window is built to be worked from the keyboard alone once it is open, but that has not yet been checked by hand (see [MANUAL-CHECKS.md](MANUAL-CHECKS.md)).
 
@@ -42,7 +42,7 @@ Edits to the file are read while the dock runs, whether or not the settings wind
 | `showDesktopButton` | A show desktop button | yes or no | no |
 | `desktopPlace` | Which end of the dock the show desktop button sits at. Kept while the button is off | `left`, `right` | `right` |
 | `showTray` | The system tray, one icon for each item | yes or no | no |
-| `trayStatus` | The dock's own icons for the network, USB devices, volume, Bluetooth and battery, in the tray. Plasma only. Kept while the tray is off | yes or no | yes |
+| `trayStatus` | The dock's own icons for the network, USB devices, volume, Bluetooth and battery, in the tray. Plasma and Cinnamon. Kept while the tray is off | yes or no | yes |
 | `trayPlace` | Which end of the dock the tray sits at. Kept while the tray is off | `left`, `right` | `right` |
 | `showNotifications` | A notifications bell | yes or no | no |
 | `notificationsPlace` | Which end of the dock the bell sits at. Kept while the bell is off | `left`, `right` | `right` |
@@ -129,7 +129,7 @@ On the Docklets tab a dock can have three more things beside its applications, e
 
 The order is fixed. At the right end, from the applications outwards: the tray, the clock, the bell, the show desktop button. At the left end it is the mirror, after the start button: the show desktop button, the bell, the clock, the tray. So the tray always sits next to the applications and the show desktop button always at the very end. Defaults leaves all of them alone, as it does the clock.
 
-All three were written for Plasma. Since 3.5.0, on Cinnamon on X11 the show desktop button and the tray work as well; the bell needs Plasma, and the settings window says so there. On any other desktop the button does nothing and the tray and the bell stay empty, each saying so once in the log.
+All three were written for Plasma. Since 3.5.0, on Cinnamon on X11 the show desktop button and the tray work as well, and since the version after 3.6.4 so does the bell. On any other desktop the button does nothing and the tray and the bell stay empty, each saying so once in the log.
 
 ### Show desktop
 
@@ -150,6 +150,7 @@ The icons programs put in the system tray, one on the dock for each, beside the 
 Plasma's own icons for these are widgets inside its panel, not tray items, so no other tray can show them. On Plasma the dock draws its own, after the programs' items, with "Show status icons too" ticked under "Show the system tray". They are on unless you untick them.
 
 - Each shows only when there is something to show: the devices icon while a USB stick, a card or a disc is in, Bluetooth when the computer has an adapter, the battery when it has one.
+- On Cinnamon a left click opens Cinnamon's settings for the network, sound or power, the Bluetooth manager, or your files for USB. A right click opens the network connections editor, the disks tool or the volume control where they are installed. The rest of this list about Plasma's windows does not apply there.
 - A left click opens Plasma's own widget for it in a window, and a second click closes it. Only one such window is open at a time, and KWin decides where it goes.
 - A right click opens its page of System Settings.
 - The wheel over the volume changes it by 5% a notch, up to 100%, and a middle click mutes it. Turning it up unmutes it.
@@ -161,6 +162,7 @@ Plasma's own icons for these are widgets inside its panel, not tray items, so no
 
 A bell with a count in its corner of the notifications that have arrived since you last looked. A click opens a list of them, newest first, with the program, the time, the heading and the text. Opening the list clears the count.
 
+- On Cinnamon the dock reads notifications from the session bus, using systemd's `busctl`, only while a dock has a bell. They are kept in memory, never written to a file, and forgotten when the bell is switched off or the dock stops. "Do not disturb" there is Cinnamon's own switch, so it stays as you leave it when the dock stops. Clicking a notification opens the program that sent it, where it says which that is, not the exact message.
 - The bell sees only what arrives while the dock runs. It does not read Plasma's own history, and it keeps at most 50.
 - Clicking a notification whose program is still waiting for an answer does what clicking it in Plasma's popup would, which usually brings the program forward.
 - "Clear" forgets every notification the dock holds. It does not touch Plasma's own history.
@@ -225,6 +227,8 @@ With `startWithSession` on, the dock keeps an entry in your autostart folder; sw
 With "Show an icon in the system tray" ticked, under "The whole program, every dock" in Placement, Wobbledock puts its own icon in the system tray. A click opens the settings. A middle click hides every dock, and a second brings them back; nothing in the settings changes, and the docks come back as they were. A right click gives a menu: Settings, Add a dock, Hide the docks or Show the docks, and Quit Wobbledock. It is also a way to the settings when no dock can be reached, such as a dock that stays behind windows under a window that covers it. Untick it and the icon goes at once.
 
 ## Plasma's panel
+
+On Cinnamon the same option moves the panel holding the window list and sets it to hide itself; its thickness is left alone. What it was is remembered in `cinnamonPanelSaved`. If another panel has taken its old edge meanwhile, it stays where it is.
 
 Plasma's own panel and a dock on the same edge get in each other's way: an autohiding panel pops up over the dock whenever the pointer touches that edge. Tick "Move Plasma's panel out of the way while Wobbledock runs" and the panel with the task manager in it moves to an edge of its screen, hides itself and is made 20 pixels thick, the thinnest Plasma allows. "Hide the panel on:", beneath the box, chooses the edge: top, bottom, left or right, the top unless you choose another. It is greyed out until the box is ticked. Plasma has no setting that hides a panel completely, so this is as far out of the way as it goes.
 

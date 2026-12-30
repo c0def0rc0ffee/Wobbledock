@@ -59,12 +59,12 @@ public:
     QList<Entry> shown() const;
 
     /**
-     * <summary>A left click: opens Plasma's widget in a window, or closes it if it is the one open.</summary>
+     * <summary>A left click: opens Plasma's widget in a window, or closes it if it is the one open. On Cinnamon it opens the matching settings window instead.</summary>
      * <param name="kind">The icon.</param>
      * <remarks>At most one such window is open at a time, because plasmawindowed is a program that runs once and hands any later request to the first. Where it is missing the settings page opens instead.</remarks>
      */
     void open(Wobbledock::StatusRules::Kind kind);
-    /** <summary>A right click: opens the icon's page of System Settings.</summary> <param name="kind">The icon.</param> */
+    /** <summary>A right click: opens the icon's page of System Settings, or Cinnamon's own tool for it.</summary> <param name="kind">The icon.</param> */
     void openSettings(Wobbledock::StatusRules::Kind kind);
     /** <summary>A middle click: mutes or unmutes the volume. Nothing for any other icon.</summary> <param name="kind">The icon.</param> */
     void secondary(Wobbledock::StatusRules::Kind kind);
@@ -119,6 +119,13 @@ private:
     void runPactl(const QStringList &arguments, std::function<void(const QString &)> then);
     /** <summary>Sends the change of volume asked for so far, one at a time so that they cannot overtake each other. Sent as a difference, which keeps the balance between the channels.</summary> */
     void sendVolume();
+    /**
+     * <summary>Opens Cinnamon's own window for an icon, when the desktop is Cinnamon.</summary>
+     * <param name="kind">The icon.</param>
+     * <param name="settings">True for a right click.</param>
+     * <returns>True on Cinnamon, whether or not anything could be opened, since Plasma's windows are no use there. False on any other desktop.</returns>
+     */
+    bool openOnCinnamon(Wobbledock::StatusRules::Kind kind, bool settings);
     /** <summary>Starts the widget window for an icon.</summary> <param name="kind">The icon.</param> */
     void startWindow(Wobbledock::StatusRules::Kind kind);
 

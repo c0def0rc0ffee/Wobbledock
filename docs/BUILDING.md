@@ -34,7 +34,7 @@ The same command. Where the archive has no KDE Frameworks 6, as on Mint 22, it i
 
 ## Other distributions
 
-`dev/install-build-deps.sh` works on Ubuntu or Kubuntu only. Elsewhere, install your distribution's packages for the same things:
+`dev/install-build-deps.sh` works on Ubuntu, Kubuntu or Linux Mint only. Elsewhere, install your distribution's packages for the same things:
 
 - CMake and Ninja
 - KDE Extra CMake Modules

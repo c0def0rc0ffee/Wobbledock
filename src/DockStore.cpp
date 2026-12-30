@@ -29,6 +29,8 @@ const QString kHidePanelKey = QStringLiteral("Program/hidePlasmaPanel");
 const QString kPanelEdgeKey = QStringLiteral("Program/plasmaPanelEdge");
 /** <summary>What Plasma's panels were before they were moved, to put them back.</summary> */
 const QString kPanelSavedKey = QStringLiteral("Program/plasmaPanelSaved");
+/** <summary>What Cinnamon's panels were before they were moved, to put them back.</summary> */
+const QString kCinnamonSavedKey = QStringLiteral("Program/cinnamonPanelSaved");
 /** <summary>Whether the program looks for a new version once a day. Since 3.4.0.</summary> */
 const QString kCheckUpdatesKey = QStringLiteral("Program/checkForUpdates");
 /** <summary>The version the user said "Not this version" to. Since 3.4.0.</summary> */
@@ -61,6 +63,7 @@ DockStore::DockStore(const QString &filePath, const QString &autostartPath, cons
         m_hidePlasmaPanel = DockSettings::readYesNo(settings.value(kHidePanelKey).toString(), false);
         m_plasmaPanelEdge = Wobbledock::PanelRules::cleanHideEdge(settings.value(kPanelEdgeKey).toString());
         m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
+        m_cinnamonPanelSaved = settings.value(kCinnamonSavedKey).toString();
         m_checkForUpdates = DockSettings::readYesNo(settings.value(kCheckUpdatesKey).toString(), true);
         m_skippedUpdate = settings.value(kSkippedUpdateKey).toString().trimmed();
     }
@@ -375,6 +378,9 @@ void DockStore::writeEverything()
     if (!m_plasmaPanelSaved.isEmpty()) {
         settings.setValue(kPanelSavedKey, m_plasmaPanelSaved);
     }
+    if (!m_cinnamonPanelSaved.isEmpty()) {
+        settings.setValue(kCinnamonSavedKey, m_cinnamonPanelSaved);
+    }
     settings.setValue(kCheckUpdatesKey, m_checkForUpdates);
     if (!m_skippedUpdate.isEmpty()) {
         settings.setValue(kSkippedUpdateKey, m_skippedUpdate);
@@ -455,6 +461,15 @@ void DockStore::setPlasmaPanelSaved(const QString &saved)
     }
     m_plasmaPanelSaved = saved;
     writeProgramKey(kPanelSavedKey, saved.isEmpty() ? QVariant() : QVariant(saved));
+}
+
+void DockStore::setCinnamonPanelSaved(const QString &saved)
+{
+    if (saved == m_cinnamonPanelSaved) {
+        return;
+    }
+    m_cinnamonPanelSaved = saved;
+    writeProgramKey(kCinnamonSavedKey, saved.isEmpty() ? QVariant() : QVariant(saved));
 }
 
 void DockStore::setStartWithSession(bool start)
@@ -575,6 +590,7 @@ void DockStore::reload()
         // What the panels were is the program's own record, not a setting:
         // it is read back only to follow a hand edit that clears it.
         m_plasmaPanelSaved = settings.value(kPanelSavedKey).toString();
+        m_cinnamonPanelSaved = settings.value(kCinnamonSavedKey).toString();
         checkUpdates = DockSettings::readYesNo(settings.value(kCheckUpdatesKey).toString(), true);
         skipped = settings.value(kSkippedUpdateKey).toString().trimmed();
     }

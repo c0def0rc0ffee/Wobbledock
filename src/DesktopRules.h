@@ -35,6 +35,13 @@ QStringList desktopNames(const QString &xdgCurrentDesktop);
 bool isKde(const QStringList &names);
 
 /**
+ * <summary>Whether the desktop is Cinnamon.</summary>
+ * <param name="names">From desktopNames.</param>
+ * <returns>True when any name is "X-Cinnamon", compared exactly as the specification asks.</returns>
+ */
+bool isCinnamon(const QStringList &names);
+
+/**
  * <summary>Whether a launcher entry is meant to be shown on this desktop.</summary>
  * <param name="onlyShowIn">The entry's OnlyShowIn list, or empty when the key is absent.</param>
  * <param name="hasOnlyShowIn">Whether the entry has an OnlyShowIn key at all, even an empty one.</param>

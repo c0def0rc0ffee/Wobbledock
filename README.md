@@ -4,7 +4,7 @@
 
 Wobbledock is a dock for KDE Plasma 6 on Wayland, and since 3.5.0 for Cinnamon on X11, whose icons grow and swing under the pointer, for people who want an animated launcher and window list in place of a plain panel.
 
-Status: version 3.6.4, early. A `.deb` and a zip with a per user install script are on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases), or build it from source as below.
+Status: version 3.6.4, early. The `.deb` and the zip with a per user install script on the [Releases page](https://github.com/c0def0rc0ffee/Wobbledock/releases) are for Plasma only. There is no release for Cinnamon yet, so there build it from source as below.
 
 <p align="center"><img src="docs/media/zoom-swing.gif" width="499" alt="Wobbledock, its icons tilting and swinging as the pointer sweeps along them and settling once it leaves"></p>
 
@@ -33,14 +33,16 @@ dev/run.sh
 - Drag an icon to reorder.
 - A right click menu and a settings window.
 - A clock for any dock, at either end: a round face with hands, or the time in figures with the date, on a square tile or across two or three icons so it reads even when the icons are small. Click it for the date in full.
-- A show desktop button, the system tray and a notifications bell with do not disturb, each at either end of any dock. On Plasma the tray has the network, USB devices, volume, Bluetooth and battery too. The bell needs Plasma.
+- A show desktop button, the system tray and a notifications bell with do not disturb, each at either end of any dock, on Plasma and on Cinnamon. The tray has the network, USB devices, volume, Bluetooth and battery too. On Cinnamon, while the bell is on, the dock reads every notification as it arrives and keeps them in memory only.
 - A glow round the icon under the pointer, and a hop as the pointer arrives, if you want them.
 - Any edge of the screen of your choice, bottom, top, left or right, anywhere along it, touching the edge or standing up to 200 pixels off it. A dock on a side edge runs down the screen.
 - More than one dock, each with its own settings and its own pinned applications. Docks stacked on one edge come out and hide together.
 - Four ways of sitting with windows: keep its own space, stay in front, stay behind windows until you use it, or hide when not in use, with your own waits before it comes out and before it hides.
-- Its own icon in the system tray, and an option to move Plasma's panel out of the way while it runs, to the top, bottom, left or right edge, put back when it quits.
+- Its own icon in the system tray, and an option to move the desktop's own panel, Plasma's or Cinnamon's, out of the way while it runs, to the top, bottom, left or right edge, put back when it quits.
 - A background as solid or as faint as you like, and a choice of showing every running application or only the pinned ones.
-- Looks once a day for a new release and offers to install it, from the release zip with no password or from the `.deb` with one. It can be switched off; see [docs/SETTINGS.md](docs/SETTINGS.md#updates).
+- Looks once a day for a new release and offers to install it, from the release zip with no password or from the `.deb` with one. A copy built from source is only told. It can be switched off; see [docs/SETTINGS.md](docs/SETTINGS.md#updates).
+
+On Cinnamon the status icons, the notifications bell and moving the panel are newer than 3.6.4, and are in the source only for now.
 
 <table>
 <tr>

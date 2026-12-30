@@ -1013,22 +1013,24 @@ ApplicationWindow {
                                     /** <summary>Shows or takes away the program's tray icon.</summary> */
                                     onToggled: win.store.trayIcon = checked
                                 }
-                                // Plasma's own panel moved out of the docks' way.
-                                // Only on Plasma, the one desktop whose panel it can move.
+                                // The desktop's own panel moved out of the docks' way, on
+                                // the two desktops whose panel the program can move.
                                 CheckBox {
                                     id: hidePanelBox
-                                    visible: Platform.kde
-                                    text: qsTr("Move Plasma's panel out of the way while Wobbledock runs")
+                                    visible: Platform.kde || Platform.cinnamon
+                                    text: Platform.cinnamon ? qsTr("Move Cinnamon's panel out of the way while Wobbledock runs")
+                                                           : qsTr("Move Plasma's panel out of the way while Wobbledock runs")
                                     Accessible.description: hidePanelNote.text
                                     checked: win.store.hidePlasmaPanel
-                                    /** <summary>Moves Plasma's main panel out of the way, or puts it back.</summary> */
+                                    /** <summary>Moves the desktop's main panel out of the way, or puts it back.</summary> */
                                     onToggled: win.store.hidePlasmaPanel = checked
                                 }
                                 // Says what that does, and that it is undone.
                                 Label {
                                     id: hidePanelNote
-                                    visible: Platform.kde
-                                    text: qsTr("The panel with the task manager moves to the edge chosen below, hides itself and is made as thin as Plasma allows. Its edge, hiding and size are put back when you quit Wobbledock or untick this.")
+                                    visible: Platform.kde || Platform.cinnamon
+                                    text: Platform.cinnamon ? qsTr("The panel with the window list moves to the edge chosen below and hides itself. If another panel is already on that edge it hides where it is. Its edge and hiding are put back when you quit Wobbledock or untick this, unless another panel has taken its edge.")
+                                                           : qsTr("The panel with the task manager moves to the edge chosen below, hides itself and is made as thin as Plasma allows. Its edge, hiding and size are put back when you quit Wobbledock or untick this.")
                                     wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
                                     Layout.leftMargin: hidePanelBox.indicator ? hidePanelBox.indicator.width + hidePanelBox.spacing : 0
@@ -1039,7 +1041,7 @@ ApplicationWindow {
                                 // until the box above is ticked, since it does
                                 // nothing before then.
                                 RowLayout {
-                                    visible: Platform.kde
+                                    visible: Platform.kde || Platform.cinnamon
                                     Layout.fillWidth: true
                                     Layout.leftMargin: hidePanelBox.indicator ? hidePanelBox.indicator.width + hidePanelBox.spacing : 0
 
@@ -1060,7 +1062,7 @@ ApplicationWindow {
                                         Accessible.name: qsTr("Hide the panel on")
                                         // A greyed out box is passed over by Tab, so its reason travels with it.
                                         // The hint beneath is given whole either way, since it is wanted before the box above is ticked.
-                                        Accessible.description: (enabled ? qsTr("The screen edge Plasma's panel moves to and hides on. A panel already moved goes to the new edge at once.") : qsTr("Tick the box above to choose the edge.")) + " " + panelEdgeNote.text
+                                        Accessible.description: (enabled ? qsTr("The screen edge the panel moves to and hides on. A panel already moved goes to the new edge at once.") : qsTr("Tick the box above to choose the edge.")) + " " + panelEdgeNote.text
                                         model: [qsTr("The top edge"), qsTr("The bottom edge"), qsTr("The left edge"), qsTr("The right edge")]
                                         currentIndex: Math.max(0, choices.indexOf(win.store.plasmaPanelEdge))
                                         /** <summary>Stores the edge; a panel already out of the way moves to it.</summary> */
@@ -1073,7 +1075,7 @@ ApplicationWindow {
                                 // wanted before ticking, which moves the panel at once.
                                 Label {
                                     id: panelEdgeNote
-                                    visible: Platform.kde
+                                    visible: Platform.kde || Platform.cinnamon
                                     text: qsTr("Choose an edge with no dock on it: the hidden panel pops up when the pointer touches its edge.")
                                     wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
@@ -1533,7 +1535,8 @@ ApplicationWindow {
                         Label {
                             // What each docklet needs, said for the desktop in use (PLAN.md section 25).
                             text: Platform.kde ? qsTr("Each docklet sits at the end of the dock you choose. They work with Plasma: show desktop needs KWin, and the tray and the bell need Plasma's own services.")
-                                               : qsTr("Each docklet sits at the end of the dock you choose. On this desktop the clock, show desktop and the tray work; the notifications bell needs Plasma.")
+                                 : Platform.cinnamon ? qsTr("Each docklet sits at the end of the dock you choose. All of them work with Cinnamon.")
+                                               : qsTr("Each docklet sits at the end of the dock you choose. On this desktop the clock, show desktop and the tray work; the notifications bell needs Plasma or Cinnamon.")
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
@@ -1717,19 +1720,19 @@ ApplicationWindow {
                                     }
                                     Label {
                                         id: trayNote
-                                        text: qsTr("One icon for each item, beside the applications. Items with nothing to say just now are left out, as Plasma's own panel does. A right click opens an item's menu.")
+                                        text: qsTr("One icon for each item, beside the applications. Items with nothing to say just now are left out, as the desktop's own panel does. A right click opens an item's menu.")
                                         wrapMode: Text.WordWrap
                                         Accessible.ignored: true
                                         Layout.columnSpan: 3
                                         Layout.fillWidth: true
                                     }
-                                    // The dock's own icons for what Plasma's panel keeps to itself.
+                                    // The dock's own icons for what the desktop's panel keeps to itself.
                                     CheckBox {
                                         id: trayStatusBox
                                         text: qsTr("Show status icons too")
                                         Accessible.description: trayStatusNote.text
                                         Layout.columnSpan: 3
-                                        visible: Platform.kde
+                                        visible: Platform.kde || Platform.cinnamon
                                         enabled: win.settings.showTray
                                         checked: win.settings.trayStatus
                                         /** <summary>Adds the status icons to this dock's tray or takes them out.</summary> */
@@ -1737,9 +1740,10 @@ ApplicationWindow {
                                     }
                                     Label {
                                         id: trayStatusNote
-                                        text: qsTr("Network, USB devices, volume, Bluetooth and battery. Each shows only when the computer has it, and USB only while something is plugged in. A click opens Plasma's own window for it, a right click its settings. The wheel over the volume changes it and a middle click mutes it.")
+                                        text: Platform.cinnamon ? qsTr("Network, USB devices, volume, Bluetooth and battery. Each shows only when the computer has it, and USB only while something is plugged in. A click opens Cinnamon's settings for it, or your files for USB; a right click opens a second tool where one is installed. The wheel over the volume changes it and a middle click mutes it.")
+                                                               : qsTr("Network, USB devices, volume, Bluetooth and battery. Each shows only when the computer has it, and USB only while something is plugged in. A click opens Plasma's own window for it, a right click its settings. The wheel over the volume changes it and a middle click mutes it.")
                                         wrapMode: Text.WordWrap
-                                        visible: Platform.kde
+                                        visible: Platform.kde || Platform.cinnamon
                                         enabled: win.settings.showTray
                                         Accessible.ignored: true
                                         Layout.columnSpan: 3
@@ -1781,9 +1785,9 @@ ApplicationWindow {
                                         id: bellBox
                                         text: qsTr("Show a notifications bell")
                                         Accessible.description: bellNote.text
-                                        // Plasma only: no other desktop lets a program watch its
-                                        // notifications (PLAN.md section 25.6, settled by the owner).
-                                        enabled: Platform.kde || win.settings.showNotifications
+                                        // Plasma passes them on itself; on Cinnamon they are read
+                                        // from the session bus (Notices.h).
+                                        enabled: Platform.kde || Platform.cinnamon || win.settings.showNotifications
                                         Layout.columnSpan: 3
                                         checked: win.settings.showNotifications
                                         /** <summary>Switches this dock's notifications bell on or off.</summary> */
@@ -1792,7 +1796,8 @@ ApplicationWindow {
                                     Label {
                                         id: bellNote
                                         text: Platform.kde ? qsTr("Counts the notifications that arrive while the dock runs. A click lists them, with a switch for do not disturb.")
-                                                           : qsTr("Needs Plasma, whose notification server lets the dock see each notification. This desktop has no such way, so the bell is not available here.")
+                                             : Platform.cinnamon ? qsTr("Counts the notifications that arrive while the dock runs. A click lists them, with Cinnamon's own switch for do not disturb. While the bell is on, the dock reads every notification as it arrives; they are kept in memory only and forgotten when the bell is switched off or the dock stops. Choosing one opens the program that sent it.")
+                                                           : qsTr("Needs Plasma or Cinnamon. On this desktop the dock has no way to see notifications, so the bell is not available here.")
                                         wrapMode: Text.WordWrap
                                         Accessible.ignored: true
                                         Layout.columnSpan: 3

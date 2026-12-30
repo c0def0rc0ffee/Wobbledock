@@ -25,7 +25,8 @@ target_include_directories(wobbledockcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # only, no Qt Quick, so these are unit tested without a display as well.
 add_library(wobbledocksettings STATIC DockSettings.cpp DockSettings.h LauncherList.cpp LauncherList.h DesktopMotion.cpp DesktopMotion.h
     AppList.cpp AppList.h DockList.cpp DockList.h DockStore.cpp DockStore.h TrayRules.cpp TrayRules.h StatusRules.cpp StatusRules.h PanelRules.cpp PanelRules.h
-    UpdateRules.cpp UpdateRules.h WindowMatch.cpp WindowMatch.h DesktopRules.cpp DesktopRules.h ItemImages.cpp ItemImages.h)
+    UpdateRules.cpp UpdateRules.h WindowMatch.cpp WindowMatch.h DesktopRules.cpp DesktopRules.h ItemImages.cpp ItemImages.h
+    IconNames.cpp IconNames.h NoticeFeed.cpp NoticeFeed.h CinnamonPanelRules.cpp CinnamonPanelRules.h)
 target_include_directories(wobbledocksettings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(wobbledocksettings PUBLIC Qt6::Core)
 
@@ -36,6 +37,7 @@ qt_add_executable(wobbledock
     Surfaces.cpp Surfaces.h
     ProgramTray.cpp ProgramTray.h
     PlasmaPanel.cpp PlasmaPanel.h
+    CinnamonPanel.cpp CinnamonPanel.h
     Updater.cpp Updater.h
 )
 

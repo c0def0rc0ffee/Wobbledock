@@ -172,6 +172,29 @@ QString settingsPageFor(Kind kind)
     return {};
 }
 
+QList<QStringList> cinnamonCommands(Kind kind, bool settings)
+{
+    const QStringList networkSettings{QStringLiteral("cinnamon-settings"), QStringLiteral("network")};
+    const QStringList connections{QStringLiteral("nm-connection-editor")};
+    const QStringList computer{QStringLiteral("nemo"), QStringLiteral("computer:///")};
+    const QStringList soundSettings{QStringLiteral("cinnamon-settings"), QStringLiteral("sound")};
+    const QStringList mixer{QStringLiteral("pavucontrol")};
+    switch (kind) {
+    case Kind::Network:
+        return settings ? QList<QStringList>{connections, networkSettings} : QList<QStringList>{networkSettings, connections};
+    case Kind::Devices:
+        return settings ? QList<QStringList>{{QStringLiteral("gnome-disks")}, computer}
+                        : QList<QStringList>{computer, {QStringLiteral("xdg-open"), QStringLiteral("computer:///")}};
+    case Kind::Volume:
+        return settings ? QList<QStringList>{mixer, soundSettings} : QList<QStringList>{soundSettings, mixer};
+    case Kind::Bluetooth:
+        return {{QStringLiteral("blueman-manager")}, {QStringLiteral("blueberry")}};
+    case Kind::Battery:
+        return {{QStringLiteral("cinnamon-settings"), QStringLiteral("power")}};
+    }
+    return {};
+}
+
 QString keyFor(Kind kind)
 {
     switch (kind) {

@@ -42,6 +42,7 @@
 #include "DockSettings.h"
 #include "DockStore.h"
 #include "FrameMeter.h"
+#include "CinnamonPanel.h"
 #include "PlasmaPanel.h"
 #include "ProgramTray.h"
 #include "ScreenFollower.h"
@@ -247,6 +248,10 @@ int main(int argc, char *argv[])
     PlasmaPanel panel(&store, qEnvironmentVariableIsSet("WOBBLEDOCK_VERBOSE_PANEL"));
     panel.start();
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &panel, &PlasmaPanel::putBackNow);
+    // The same option on Cinnamon. Each does nothing on the other's desktop.
+    CinnamonPanel cinnamonPanel(&store, qEnvironmentVariableIsSet("WOBBLEDOCK_VERBOSE_PANEL"));
+    cinnamonPanel.start();
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &cinnamonPanel, &CinnamonPanel::putBackNow);
     QObject::connect(&tray, &ProgramTray::quitRequested, &app, &QCoreApplication::quit);
 
     // Looks for a new version once a day while the option is on, and

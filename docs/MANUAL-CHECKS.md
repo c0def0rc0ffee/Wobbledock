@@ -406,6 +406,21 @@ software OpenGL because the NVIDIA driver needed a restart after an upgrade.
 - [ ] Plasma on Wayland, first: the 3.5.0 Plasma build compiles, and the dock and the start menu come up as layer shell surfaces (anchored at the edge, keeping their space) while the settings window is an ordinary window (PLAN.md section 25.13).
 - [ ] Plasma on Wayland: every check above this section, again, on the 3.5.0 Plasma build.
 
+## Cinnamon's icons, bell and panel (after 3.6.4)
+
+Checked on Linux Mint 22.3, Cinnamon 6.6, on the NVIDIA driver, with a test dock apart from the owner's.
+
+- [x] The start button shows the Mint logo, and the network, volume and bell icons show. 30/12/2026, picture of the dock's window.
+- [x] The bell counts new notifications and a click lists them. 30/12/2026, test click.
+- [ ] The list no longer says "No notifications" above them, and Clear works, on a screen. The model was checked on its own on 30/12/2026.
+- [x] Do not disturb follows and changes Cinnamon's own setting. 30/12/2026, through the model, not by a click.
+- [ ] Choosing a notification opens the program that sent it.
+- [x] The panel moves to the chosen edge, and comes back when the option is unticked and when the dock quits. 30/12/2026, by its settings.
+- [ ] A click and a right click on each status icon open the right window, and the wheel changes the volume.
+- [ ] USB, Bluetooth and battery icons, on a computer that has them.
+- [ ] A screen reader's press on the bell opens its list. It did not on 30/12/2026, on a dock whose bell had not been clicked yet.
+- [ ] Plasma on Wayland: icons, bell and panel as before.
+
 ## Menu size, dragging out and pictures (3.5.0)
 
 None of this has been seen on a screen yet. It was written on 4th December 2026 on a machine where the program could not be linked, for want of the `qt6-base-private-dev` package; the unit tests pass and the QML compiles, and that is all that is known.

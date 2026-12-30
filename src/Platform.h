@@ -37,6 +37,8 @@ class Platform : public QObject
     Q_PROPERTY(bool x11 READ x11 CONSTANT)
     /** <summary>True when the desktop is Plasma, by XDG_CURRENT_DESKTOP.</summary> */
     Q_PROPERTY(bool kde READ kde CONSTANT)
+    /** <summary>True when the desktop is Cinnamon, by XDG_CURRENT_DESKTOP.</summary> */
+    Q_PROPERTY(bool cinnamon READ cinnamon CONSTANT)
     /** <summary>Whether Plasma's task manager QML module was compiled in and is used for the window list.</summary> */
     Q_PROPERTY(bool kdeTasks READ kdeTasks CONSTANT)
     /** <summary>"plasma" or "x11": which release files belong to this build.</summary> */
@@ -66,6 +68,8 @@ public:
     bool x11() const;
     /** <summary>Whether the desktop is Plasma.</summary> <returns>DesktopRules::isKde of the desktop's names, or true when no desktop is named, as before 3.5.0.</returns> */
     bool kde() const;
+    /** <summary>Whether the desktop is Cinnamon.</summary> <returns>DesktopRules::isCinnamon of the desktop's names.</returns> */
+    bool cinnamon() const;
     /** <summary>The desktop's names, from XDG_CURRENT_DESKTOP.</summary> <returns>Such as ("X-Cinnamon"). Empty when the variable is not set.</returns> */
     QStringList desktopNames() const;
     /**

@@ -154,6 +154,10 @@ public:
      * <remarks>Kept in memory only when the file may not be written.</remarks>
      */
     void setPlasmaPanelSaved(const QString &saved);
+    /** <summary>What Cinnamon's panels were before they were moved out of the way, as CinnamonPanelRules::encodeSaved wrote it.</summary> <returns>The record, empty when nothing is moved. Apart from Plasma's, whose panels have other numbers.</returns> */
+    QString cinnamonPanelSaved() const { return m_cinnamonPanelSaved; }
+    /** <summary>Remembers, or forgets, what Cinnamon's panels were, and saves at once.</summary> <param name="saved">The record, or empty to forget it.</param> */
+    void setCinnamonPanelSaved(const QString &saved);
 
     bool writable() const { return m_writable; }
 
@@ -385,6 +389,8 @@ private:
     QString m_skippedUpdate;
     /** <summary>What Plasma's panels were before being moved; empty when nothing is moved.</summary> */
     QString m_plasmaPanelSaved;
+    /** <summary>What Cinnamon's panels were before being moved; empty when nothing is moved.</summary> */
+    QString m_cinnamonPanelSaved;
     /**
      * <summary>Writes one of the program's own keys at once, when the file may be written.</summary>
      * <param name="key">The key, in the program's part.</param>

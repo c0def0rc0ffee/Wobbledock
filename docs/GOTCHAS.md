@@ -364,3 +364,28 @@ Measurements behind them are in the work record, which is kept outside this repo
 93. **`pactl` refuses a runtime folder whose `pulse` is a link.** A test dock given
     a runtime folder of its own needs `PULSE_SERVER` set to the real socket, or it
     has no volume icon.
+
+## Cinnamon's icons, notifications and panel
+
+94. **Breeze's icon names are not everyone's.** `start-here-kde`,
+    `network-unavailable`, `notifications` and others are missing from Mint's
+    themes. Qt cuts a name short at its hyphens until something fits, so a
+    missing name can also come back as a vaguer icon: compare the icon's own
+    `name()` with what was asked. `IconNames` lists the stand ins, tried on any
+    desktop but Plasma. A symbolic one is black in some themes, so `IconItem`
+    colours it.
+95. **Cinnamon's notifications can be read, though it offers no way to watch
+    them.** The session bus lets a program of the same user monitor it, and
+    `busctl --user monitor --json=short` does. A rule on the sender takes in all
+    of the `cinnamon` program, which owns several names, so its other replies
+    arrive too and are dropped. The Notify call does not hold the notification's
+    number; the reply does.
+96. **A notification's icon is whatever its sender wrote.** Opening a path that is
+    a pipe never returns, and a name with 100,000 hyphens took Qt 6 seconds.
+    `cleanIcon` in `Notices.cpp` lets neither through.
+97. **A gsettings write can land after its caller has given up.** Seen once as a
+    panel left hidden for good after the dock quit, on a machine busy with a
+    build; the cause is inferred, not traced, and a stand in `gsettings` with late
+    writes was used to test the cure. `CinnamonPanel` waits three seconds, always
+    writes when putting back, reads back what it wrote, and keeps its record
+    until that agrees.

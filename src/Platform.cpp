@@ -61,6 +61,11 @@ bool Platform::kde() const
     return names.isEmpty() || Wobbledock::DesktopRules::isKde(names);
 }
 
+bool Platform::cinnamon() const
+{
+    return Wobbledock::DesktopRules::isCinnamon(desktopNames());
+}
+
 bool Platform::kdeTasks() const
 {
 #ifdef WOBBLEDOCK_HAVE_KDE_TASKS

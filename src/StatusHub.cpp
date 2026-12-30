@@ -4,6 +4,8 @@
  */
 #include "StatusHub.h"
 
+#include "DesktopRules.h"
+
 #include <QCoreApplication>
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -598,8 +600,27 @@ void StatusHub::secondary(Kind kind)
 // Clicks
 // ----------------------------------------------------------------------
 
+bool StatusHub::openOnCinnamon(Kind kind, bool settings)
+{
+    if (!DesktopRules::isCinnamon(DesktopRules::desktopNames(qEnvironmentVariable("XDG_CURRENT_DESKTOP")))) {
+        return false;
+    }
+    const QList<QStringList> commands = StatusRules::cinnamonCommands(kind, settings);
+    for (const QStringList &command : commands) {
+        const QString program = QStandardPaths::findExecutable(command.first());
+        if (!program.isEmpty() && QProcess::startDetached(program, command.mid(1))) {
+            return true;
+        }
+    }
+    qWarning("wobbledock: nothing installed here can open that icon's settings");
+    return true;
+}
+
 void StatusHub::open(Kind kind)
 {
+    if (openOnCinnamon(kind, false)) {
+        return;
+    }
     if (!m_window) {
         startWindow(kind);
         return;
@@ -652,6 +673,9 @@ void StatusHub::startWindow(Kind kind)
 
 void StatusHub::openSettings(Kind kind)
 {
+    if (openOnCinnamon(kind, true)) {
+        return;
+    }
     const QString program = QStandardPaths::findExecutable(QStringLiteral("systemsettings"));
     if (program.isEmpty() || !QProcess::startDetached(program, {StatusRules::settingsPageFor(kind)})) {
         qWarning("wobbledock: System Settings could not be opened");

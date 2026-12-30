@@ -2,6 +2,15 @@
 
 One line per build, newest first. Dates are day, month, year.
 
+## Not yet given a version
+
+- On Cinnamon the start button has a picture: the Mint logo, or the theme's own menu icon where there is none. It had asked for a Plasma icon that other themes lack and shown a plain gear instead.
+- On Cinnamon the system tray has the network, USB devices, volume, Bluetooth and battery, as on Plasma. A click opens Cinnamon's settings for it, or your files for USB. The wheel and a middle click work the volume.
+- On Cinnamon the notifications bell works, with its list and Cinnamon's own do not disturb switch. It reads notifications as they arrive while the bell is on, and keeps them in memory only. Choosing one opens the program that sent it.
+- On Cinnamon the panel can be moved out of the way while the dock runs, and is put back when it quits.
+- The bell's list no longer says there are no notifications when there are, and its Clear button can be pressed.
+- A notification with an unusual icon, such as a pipe in place of a picture or a name thousands of characters long, no longer holds the dock up.
+
 ## 3.6.4, 30/12/2026
 
 - "Move Plasma's panel out of the way" has a choice of edge: "Hide the panel on:", beneath it in Placement, sends the panel to the top, bottom, left or right edge of its screen. The top unless you choose another, as before. Changing it while the panel is moved takes the panel to the new edge at once.

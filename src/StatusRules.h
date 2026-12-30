@@ -10,11 +10,12 @@
  * other tray host can show them, and the dock draws its own instead.
  * StatusHub reads the state from the system; everything decided from it is
  * here, with Qt Core only, so it is tested on its own. The icon names are
- * ones Breeze has.
+ * ones Breeze has; IconNames.h has what other themes call them.
  * </remarks>
  */
 #pragma once
 
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -137,6 +138,23 @@ int volumeAfter(int percent, int notches);
 QString widgetFor(Kind kind);
 /** <summary>The System Settings page a right click opens, and a left click where the widget cannot be opened.</summary> <param name="kind">The icon.</param> <returns>The page's name.</returns> */
 QString settingsPageFor(Kind kind);
+/**
+ * <summary>What a click opens on Cinnamon, which has no window of its own for one of its panel's icons.</summary>
+ * <param name="kind">The icon.</param>
+ * <param name="settings">False for a left click, true for a right click.</param>
+ * <returns>
+ * The commands to try in order, each a program and its arguments; the first
+ * whose program is installed is started. Left click: network
+ * "cinnamon-settings network", "nm-connection-editor"; devices
+ * "nemo computer:///", "xdg-open computer:///"; volume
+ * "cinnamon-settings sound", "pavucontrol"; Bluetooth "blueman-manager",
+ * "blueberry"; battery "cinnamon-settings power". Right click: network
+ * "nm-connection-editor", "cinnamon-settings network"; devices
+ * "gnome-disks", "nemo computer:///"; volume "pavucontrol",
+ * "cinnamon-settings sound"; Bluetooth and battery as for a left click.
+ * </returns>
+ */
+QList<QStringList> cinnamonCommands(Kind kind, bool settings);
 /** <summary>The icon's key among the tray's rows.</summary> <param name="kind">The icon.</param> <returns>Such as "status/network". No real tray item can have it, since a bus name always holds a dot or a colon.</returns> */
 QString keyFor(Kind kind);
 

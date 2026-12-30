@@ -69,6 +69,11 @@ wobbledock_add_test(tst_spec_windowmatch wobbledocksettings)
 wobbledock_add_test(tst_spec_desktoprules wobbledocksettings)
 wobbledock_add_test(tst_spec_buildkind wobbledocksettings)
 wobbledock_add_test(tst_spec_itemimages wobbledocksettings)
+# What Cinnamon needs of its own, written from the specification alone.
+wobbledock_add_test(tst_spec_iconnames wobbledocksettings)
+wobbledock_add_test(tst_spec_noticefeed wobbledocksettings)
+wobbledock_add_test(tst_spec_cinnamonpanelrules wobbledocksettings)
+wobbledock_add_test(tst_spec_cinnamon wobbledocksettings)
 wobbledock_add_test(tst_spec_startmenu_settings wobbledocksettings)
 
 # The swing's QML element is part of the program, not of a library, so its
@@ -108,6 +113,6 @@ set_tests_properties(tst_sessionactions PROPERTIES ENVIRONMENT "WOBBLEDOCK_NO_PO
 find_package(Qt6 REQUIRED COMPONENTS Quick)
 qt_add_executable(tst_iconitem tst_iconitem.cpp ../src/IconItem.cpp ../src/IconItem.h)
 target_include_directories(tst_iconitem PRIVATE ../src)
-target_link_libraries(tst_iconitem PRIVATE Qt6::Quick Qt6::Qml Qt6::Test)
+target_link_libraries(tst_iconitem PRIVATE wobbledocksettings Qt6::Quick Qt6::Qml Qt6::Test)
 add_test(NAME tst_iconitem COMMAND tst_iconitem)
 set_tests_properties(tst_iconitem PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
