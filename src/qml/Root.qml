@@ -50,6 +50,8 @@ QtObject {
 
     /** <summary>The program's own tray icon, whose menu asks for the settings, a new dock, the docks hidden or shown, and quitting. Null when run without one.</summary> */
     property QtObject tray: null
+    /** <summary>The question asked before quitting from a dock's menu. Null when run without one, and a dock's Quit then quits at once.</summary> */
+    property QtObject quitPrompt: null
     /** <summary>The updater, which looks for a new version and installs it when asked. Shown in the settings window's About section. Null when run without one.</summary> */
     property QtObject updater: null
 
@@ -252,6 +254,7 @@ QtObject {
             store: root.store
             surfaces: root.surfaces
             motion: root.motion
+            quitPrompt: root.quitPrompt
             verbose: root.verbose
             demoSweepSeconds: index === 0 ? root.demoSweepSeconds : 0
             quitAfterSeconds: index === 0 ? root.quitAfterSeconds : 0

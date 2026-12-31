@@ -9,6 +9,7 @@ One line per build, newest first. Dates are day, month, year.
 - On Cinnamon the notifications bell works, with its list and Cinnamon's own do not disturb switch. It reads notifications as they arrive while the bell is on, and keeps them in memory only. Choosing one opens the program that sent it.
 - On Cinnamon the panel can be moved out of the way while the dock runs, and is put back when it quits.
 - The bell's list no longer says there are no notifications when there are, and its Clear button can be pressed.
+- "Quit Wobbledock", in the dock's menu and the tray icon's menu, now asks "Are you sure?" first. Cancel is the button Enter and Escape press, so a slip on Quit no longer closes the docks.
 - A notification with an unusual icon, such as a pipe in place of a picture or a name thousands of characters long, no longer holds the dock up.
 
 ## 3.6.4, 30/12/2026

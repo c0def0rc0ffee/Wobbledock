@@ -36,6 +36,7 @@ qt_add_executable(wobbledock
     ScreenFollower.cpp ScreenFollower.h
     Surfaces.cpp Surfaces.h
     ProgramTray.cpp ProgramTray.h
+    QuitPrompt.cpp QuitPrompt.h
     PlasmaPanel.cpp PlasmaPanel.h
     CinnamonPanel.cpp CinnamonPanel.h
     Updater.cpp Updater.h
@@ -202,7 +203,8 @@ endif()
 # the docklets: KWin's show desktop (ShowDesktop.h), the system tray
 # (TrayHost.h) and Plasma's notification server (Notices.h).
 find_package(Qt6 REQUIRED COMPONENTS DBus)
-# The program's own tray icon's menu (ProgramTray.h) is drawn with widgets.
+# The program's own tray icon's menu (ProgramTray.h) and the question asked
+# before quitting (QuitPrompt.h) are drawn with widgets.
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 # The updater (Updater.h) asks GitHub for the latest release over HTTPS.
 # Qt's TLS support is a plugin in the same system package as the library.

@@ -137,6 +137,8 @@ Window {
     }
     /** <summary>The desktop's "animations off" state, created in main. Read again each time the settings window opens.</summary> */
     required property QtObject motion
+    /** <summary>The question asked before quitting, created in main and shared by every dock. Null when run without one.</summary> */
+    property QtObject quitPrompt: null
     /** <summary>When true, menu and drag events are logged with positions. For testing.</summary> */
     property bool verbose: false
     /** <summary>When true, the menu opens by itself on the first icon shortly after start, so it can be checked in a screenshot.</summary> */
@@ -312,7 +314,13 @@ Window {
         stackHeld: root.store.stackRevision >= 0 && root.store.stackHeld(root.settings)
         stackEdge: root.store.stackRevision >= 0 && root.store.stackOnEdge(root.settings)
         holdMenu: root.demoMenu
-        onQuitRequested: Qt.quit()
+        /** <summary>"Quit Wobbledock" in the dock's menu asks first, and then only the question's own Quit button ends the program. Run without a prompt, it quits at once.</summary> */
+        onQuitRequested: {
+            if (root.quitPrompt)
+                root.quitPrompt.ask();
+            else
+                Qt.quit();
+        }
         onSettingsRequested: root.openSettings()
         settingsOpen: root.settingsShowing
         /** <summary>A click on the start button opens the menu of applications, or closes it.</summary> */

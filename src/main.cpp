@@ -45,6 +45,7 @@
 #include "CinnamonPanel.h"
 #include "PlasmaPanel.h"
 #include "ProgramTray.h"
+#include "QuitPrompt.h"
 #include "ScreenFollower.h"
 #include "Surfaces.h"
 #include "Updater.h"
@@ -252,7 +253,10 @@ int main(int argc, char *argv[])
     CinnamonPanel cinnamonPanel(&store, qEnvironmentVariableIsSet("WOBBLEDOCK_VERBOSE_PANEL"));
     cinnamonPanel.start();
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &cinnamonPanel, &CinnamonPanel::putBackNow);
-    QObject::connect(&tray, &ProgramTray::quitRequested, &app, &QCoreApplication::quit);
+    // Both Quit entries, the tray's here and each dock's through QML, ask
+    // first (QuitPrompt.h). Only its Quit button ends the program.
+    QuitPrompt quitPrompt;
+    QObject::connect(&tray, &ProgramTray::quitRequested, &quitPrompt, &QuitPrompt::ask);
 
     // Looks for a new version once a day while the option is on, and
     // installs it when asked (PLAN.md section 24).
@@ -277,6 +281,7 @@ int main(int argc, char *argv[])
         {QStringLiteral("surfaces"), QVariant::fromValue<QObject *>(&surfaces)},
         {QStringLiteral("motion"), QVariant::fromValue<QObject *>(&motion)},
         {QStringLiteral("tray"), QVariant::fromValue<QObject *>(&tray)},
+        {QStringLiteral("quitPrompt"), QVariant::fromValue<QObject *>(&quitPrompt)},
         {QStringLiteral("updater"), QVariant::fromValue<QObject *>(&updater)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(2); },

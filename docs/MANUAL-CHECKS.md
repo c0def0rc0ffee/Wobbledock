@@ -27,7 +27,9 @@ before a release depends on it.
 - [x] Right click opens the menu above the strip. 26/11/2026, owner and log.
 - [x] Pin to dock, Unpin from dock, Close and Edit settings file each work. 26/11/2026, log.
 - [ ] New instance works.
-- [ ] Quit Wobbledock closes the dock.
+- [ ] Quit Wobbledock asks "Are you sure you want to quit Wobbledock?" and closes the dock only on its Quit Wobbledock button.
+- [ ] Cancel, Escape, Enter and closing the question's window each leave the dock running.
+- [ ] Choosing Quit Wobbledock again while the question is open brings that one forward; no second one opens.
 - [ ] The menu closes about a second after the pointer leaves the dock.
 - [ ] A pin survives a restart of the dock.
 
