@@ -2,7 +2,7 @@
 
 One line per build, newest first. Dates are day, month, year.
 
-## Not yet given a version
+## 3.6.5, 31/12/2026
 
 - On Cinnamon the start button has a picture: the Mint logo, or the theme's own menu icon where there is none. It had asked for a Plasma icon that other themes lack and shown a plain gear instead.
 - On Cinnamon the system tray has the network, USB devices, volume, Bluetooth and battery, as on Plasma. A click opens Cinnamon's settings for it, or your files for USB. The wheel and a middle click work the volume.
